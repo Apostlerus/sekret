@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useVault, VaultProvider } from '@/entities/vault'
+import { JoinRequests } from '@/features/admit-member'
 import { api, type VaultInfo } from '@/shared/api'
 import { Text } from '@/shared/ui'
 import { EntryBoard } from '@/widgets/entry-board'
@@ -14,6 +15,7 @@ export function VaultPage({ info, version, onLock }: { info: VaultInfo; version?
       <div className={s.root}>
         <VaultHeader query={query} onQuery={setQuery} onLock={onLock} />
         <main className={s.main}>
+          <JoinRequests />
           <EntryBoard query={query} />
         </main>
         <Footer version={version} />

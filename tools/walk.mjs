@@ -1,8 +1,8 @@
 // Проход двух окон Секретницы без мыши: через отладочный порт WebView2 (CDP).
 // Окна запускать с WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<порт>.
-// Сценарий: main создаёт сундук, b входит по приглашению, main добавляет запись с сайтом и своим полем «Токен»,
+// Сценарий: main создаёт сундук и делает код приглашения, b вводит его с именем и ждёт, main нажимает «Пустить»; main добавляет запись с сайтом и своим полем «Токен»,
 // b видит её и через «Изменить» меняет пароль и добавляет открытое поле, main видит версию 2; личная запись main до b не доходит;
-// корзина (возврат общей, «навсегда» для личной), замок кнопкой и по простою, пин-код; глаз у пароля и выбор скина в настройках работают. Окно — React (renderer/), элементы ищем по data-role и name.
+// корзина (возврат общей, «навсегда» для личной), main делает b «только просмотр» — у b пропадают правки общих, ядро их не принимает; замок кнопкой и по простою, пин-код; глаз у пароля и выбор скина в настройках работают. Окно — React (renderer/), элементы ищем по data-role и name.
 // Запуск: sekret.exe --name wa, sekret.exe --name wb, затем node tools/walk.mjs 9301
 const ports = process.argv.slice(2).map(Number)
 if (ports.length === 0) ports.push(9301)
@@ -91,23 +91,39 @@ await b.until('экран входа в b', has('[data-role=create]'))
 // Пин-код у каждого устройства свой
 const PIN_A = '271828'
 const PIN_B = '3141'
+await main.eval(fill('[name=name]', 'Владимир, ПК'))
 await main.eval(fill('[name=pin]', PIN_A))
 await main.eval(fill('[name=pin2]', PIN_A))
 await main.eval(click('[data-role=create]'))
 await main.until('main открыл сундук', has(LIST))
-say('main: сундук создан')
+say('main: сундук создан, статус «' + (await main.eval(text('[data-role=status]'))) + '»')
 
-// Приглашение — то же, что копирует кнопка «Пригласить»
-const invite = await main.eval("window.__TAURI__.core.invoke('core_call', { method: 'info' }).then((i) => i.invite)")
-say('приглашение: ' + invite.length + ' знаков')
+// «Пригласить» → роль «участник» → «Создать код»
+await main.eval(click('[data-role=invite]'))
+await main.until('диалог приглашения', has('[data-role=invite-create]'), 3000)
+await main.eval(click('[data-role=invite-create]'))
+await main.until('код приглашения', has('[name=inviteCode]'), 5000)
+const invite = await main.eval(`document.querySelector('[name=inviteCode]').value`)
+await main.eval(`(document.querySelector('dialog[open]').close(), true)`)
+say('код приглашения: ' + invite.length + ' знаков')
 
+await b.eval(fill('[name=name]', 'Мария, ноутбук'))
 await b.eval(fill('input[name=invite]', invite))
 await b.eval(fill('[name=pin]', PIN_B))
 await b.eval(fill('[name=pin2]', PIN_B))
+const asked = Date.now()
 await b.eval(click('[data-role=join]'))
-await b.until('b вошёл', has(LIST))
-await b.until('b принят', `${text('[data-role=status]')}.includes('принято')`)
-say('b: вошёл, статус «' + (await b.eval(text('[data-role=status]'))) + '»')
+await b.until('b ждёт', has('[data-role=wait-page]'), 10000)
+// Ключа сундука у b до «Пустить» нет: ядро не отдаёт записей
+const early = await b.eval("window.__TAURI__.core.invoke('core_call', { method: 'list' }).then((l) => l.length)")
+if (early !== 0) throw new Error('b видит записи до «Пустить»: ' + early)
+await main.until('заявка в main', has('[data-role=requests] [data-role=admit]'), 90000)
+say(`заявка дошла до main через ${Date.now() - asked} мс: «${flat(await main.eval(text('[data-role=requests]')))}»`)
+const admitted = Date.now()
+await main.eval(click('[data-role=requests] [data-role=admit]'))
+await b.until('b вошёл', has(LIST), 60000)
+await b.until('b принят', `${text('[data-role=status]')}.includes('участник')`)
+say(`b пустили, сундук открылся через ${Date.now() - admitted} мс, статус «${await b.eval(text('[data-role=status]'))}»`)
 
 // Глаз в форме: пароль точками, по щелчку виден, по второму снова точками
 const pwType = () => main.eval(`document.querySelector('${ADD} [name=password]').type`)
@@ -167,7 +183,12 @@ const want = [
   { name: 'Токен', value: 'tok-123', secret: true },
   { name: 'Тариф', value: 'basic', secret: false }
 ]
-if (e.password !== 'novyi-parol' || e.site !== 'mail.example.com' || e.version !== 2 || JSON.stringify(e.fields.map(({ name, value, secret }) => ({ name, value, secret }))) !== JSON.stringify(want))
+if (
+  e.password !== 'novyi-parol' ||
+  e.site !== 'mail.example.com' ||
+  e.version !== 2 ||
+  JSON.stringify(e.fields.map(({ name, value, secret }) => ({ name, value, secret }))) !== JSON.stringify(want)
+)
   throw new Error('не та запись: ' + JSON.stringify(e))
 say('в main пароль новый, сайт на месте, поля «Токен» (скрытое) и «Тариф» (открытое), версия 2')
 
@@ -224,6 +245,24 @@ if (mainList.some((e) => e.site === 'bank.example.com')) throw new Error('лич
 say('личная запись: в корзину и навсегда, в ядре её больше нет; вкладки main: ' + (await tabs(main)))
 await main.eval(click('[role=tablist] [data-tab=all]'))
 
+// Роль: main делает b «только просмотр» в «Участниках»
+await main.eval(click('[data-role=members]'))
+await main.until('список участников', has('[data-member] select'), 5000)
+say('участники в main: ' + flat(await main.eval(text('[data-role=member-list]'))))
+await main.eval(
+  `(() => { const s = document.querySelector('[data-member] select'); s.value = 'viewer'; s.dispatchEvent(new Event('change', { bubbles: true })); return true })()`
+)
+await main.until('роль сменилась', `${text('[data-role=member-list]')}.includes('только просмотр')`, 5000)
+await main.eval(`(document.querySelector('dialog[open]').close(), true)`)
+await b.until('b стал «только просмотр»', `${text('[data-role=status]')}.includes('только просмотр')`, 30000)
+await b.until('у b пропали правки', `!document.querySelector('${LIST} [data-entry] [data-role=change]')`, 5000)
+const scopes = await b.eval(`[...document.querySelectorAll('${ADD} [name=scope] option')].map((o) => o.value).join(',')`)
+const viewerPut = await b.eval(
+  "window.__TAURI__.core.invoke('core_call', { method: 'put', params: { scope: 'shared', site: 'x.example', login: '', password: '', note: '', fields: [] } }).then(() => 'записало', (e) => String(e))"
+)
+if (scopes !== 'personal' || !viewerPut.includes('просмотр')) throw new Error(`b после «только просмотр»: форма ${scopes}, ядро «${viewerPut}»`)
+say(`b — только просмотр: правок у общих нет, форма только для личного, ядро: «${viewerPut}»`)
+
 // Замок: кнопка в шапке; под замком ядро записей не отдаёт; неверный пин-код — ошибка, верный — список
 await b.eval(click('[data-role=lock]'))
 await b.until('замок в b', has('[data-role=lock-page]'), 5000)
@@ -254,7 +293,9 @@ const skinBefore = await b.eval('document.documentElement.dataset.skin')
 await b.eval(click('[data-role=settings]'))
 await b.until('настройки со скинами', has('dialog[open] [data-role=skin-picker] [data-skin=cyberpunk]'))
 await b.eval(click('dialog[open] [data-skin=cyberpunk]'))
-const skinAfter = await b.eval("[document.documentElement.dataset.skin, localStorage.getItem('sekret.skin'), getComputedStyle(document.body).backgroundColor].join(' ')")
+const skinAfter = await b.eval(
+  "[document.documentElement.dataset.skin, localStorage.getItem('sekret.skin'), getComputedStyle(document.body).backgroundColor].join(' ')"
+)
 await b.eval("(document.querySelector('dialog[open]').dispatchEvent(new Event('cancel')), true)")
 if (!skinAfter.startsWith('cyberpunk cyberpunk')) throw new Error('скин не сменился: ' + skinAfter)
 say(`скин b: ${skinBefore} → ${skinAfter}`)

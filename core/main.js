@@ -10,6 +10,7 @@
 const fs = require('fs')
 const path = require('path')
 const Vault = require('./vault')
+const parseInviteOrThrow = Vault.parseInvite
 const { Pin } = require('./pin')
 
 const isBare = typeof Bare !== 'undefined'
@@ -84,6 +85,8 @@ const allWritten = () =>
 // Окну достаточно одного события на пачку изменений
 const timers = new Map()
 function emit(event, data) {
+  // Заявки на вход — с именами, поэтому под замком уходит пустой список
+  if (event === 'requests') return send({ event, data: unlocked ? data : [] })
   if (event !== 'update') return send({ event, data })
   if (timers.has(event)) return
   timers.set(
@@ -107,9 +110,9 @@ const pin = new Pin(dir)
 let unlocked = false
 let opened = false
 
-async function openBoth(invite = null) {
+async function openBoth(invite = null, name = '') {
   const blind = pin.blind()
-  const info = await vault.open(invite, { blind })
+  const info = await vault.open(invite, { blind, name })
   await personal.open(null, { blind })
   opened = true
   return info
@@ -126,8 +129,9 @@ const api = {
   // Новый сундук или вход по приглашению; params.pin — пин-код этого устройства
   open: async (params) => {
     if (vault.exists()) throw new Error('Сундук на этом устройстве уже есть')
+    if (params && params.invite) parseInviteOrThrow(params.invite)
     pin.create(params && params.pin)
-    const info = await openBoth(params && params.invite)
+    const info = await openBoth(params && params.invite, params && params.name)
     unlocked = true
     return info
   },
@@ -171,8 +175,7 @@ const api = {
     needUnlocked()
     return pick(params && params.scope).put(params)
   },
-  // Корзина: удалить и вернуть может любой. Навсегда — пока только личные записи:
-  // в общем сундуке это право админа, а ролей ещё нет
+  // Корзина: удалить и вернуть может любой, кроме «только просмотр». Навсегда: личные — всегда, общие — админ
   trash: (params) => {
     needUnlocked()
     return pick(params && params.scope).mark('entry.trash', params && params.id)
@@ -183,8 +186,36 @@ const api = {
   },
   purge: (params) => {
     needUnlocked()
-    if (!params || params.scope !== 'personal') throw new Error('Общие записи навсегда удаляет админ: появится вместе с ролями')
-    return personal.mark('entry.purge', params.id)
+    return pick(params && params.scope).mark('entry.purge', params && params.id)
+  },
+  // Роли и вход (core/vault.js): приглашение с ролью, заявки на вход, участники
+  invite: (params) => {
+    needUnlocked()
+    return vault.invite(params && params.role)
+  },
+  requests: () => {
+    needUnlocked()
+    return vault.requestList()
+  },
+  admit: (params) => {
+    needUnlocked()
+    return vault.admit(params && params.key)
+  },
+  refuse: (params) => {
+    needUnlocked()
+    return vault.refuse(params && params.key)
+  },
+  members: () => {
+    needUnlocked()
+    return vault.members()
+  },
+  setRole: (params) => {
+    needUnlocked()
+    return vault.setRole(params && params.key, params && params.role)
+  },
+  setName: (params) => {
+    needUnlocked()
+    return vault.setName(params && params.name)
   },
   list: async () => {
     needUnlocked()

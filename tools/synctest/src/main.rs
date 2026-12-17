@@ -95,13 +95,23 @@ fn until(what: &str, mut f: impl FnMut() -> Result<bool, String>) -> Result<u128
 fn run(bare: &Path, root: &Path, data: &Path) -> Result<(), String> {
     let t0 = Instant::now();
     let mut a = Core::start("a", bare, root, data);
-    let info_a = a.call("open", json!({ "pin": "271828" }))?;
+    a.call("open", json!({ "pin": "271828", "name": "A" }))?;
     println!("A открыл сундук за {} мс", t0.elapsed().as_millis());
-    let invite = info_a["invite"].as_str().ok_or("нет приглашения")?.to_string();
+    let invite = a.call("invite", json!({ "role": "member" }))?["code"].as_str().ok_or("нет кода приглашения")?.to_string();
 
     let mut b = Core::start("b", bare, root, data);
-    b.call("open", json!({ "invite": invite, "pin": "314159" }))?;
-    println!("B открыл сундук по приглашению");
+    b.call("open", json!({ "invite": invite, "pin": "314159", "name": "B" }))?;
+    println!("B ждёт, пока пустят");
+    let mut key = String::new();
+    let ms = until("заявка B у A", || {
+        let list = a.call("requests", json!({}))?;
+        if let Some(r) = list.as_array().and_then(|l| l.first()) {
+            key = r["key"].as_str().unwrap_or_default().to_string();
+        }
+        Ok(!key.is_empty())
+    })?;
+    println!("заявка B дошла до A через {} мс", ms);
+    a.call("admit", json!({ "key": key }))?;
 
     let ms = until("B принят писателем", || Ok(b.call("info", json!({}))?["accepted"] == json!(true)))?;
     println!("B принят писателем через {} мс", ms);

@@ -48,12 +48,42 @@ export interface CoreStatus {
 // Ввод пин-кода: вошли или нет; left — сколько попыток до паузы, wait — мс паузы
 export type UnlockResult = { ok: true; info: VaultInfo } | { ok: false; left?: number; wait?: number }
 
+// Роль в общем сундуке: админ, помощник, участник, только просмотр
+export type Role = 'admin' | 'helper' | 'member' | 'viewer'
+
+// Состояние сундука. waiting — вход по приглашению: ждём, пока пустят (name — как представились,
+// rejected — почему не пустили); role — роль этого устройства
 export interface VaultInfo {
-  invite: string
+  waiting: boolean
+  name?: string
+  rejected?: string | null
   writable: boolean
+  role: Role | null
   peers: number
   length: number
   accepted?: boolean
+}
+
+// Участник сундука: одно устройство. me — это устройство
+export interface Member {
+  key: string
+  role: Role
+  name: string
+  me: boolean
+}
+
+// Заявка на вход: кто просится и с какой ролью из приглашения
+export interface JoinRequest {
+  key: string
+  name: string
+  role: Role
+}
+
+// Одноразовый код приглашения; expires — до какого времени (мс)
+export interface InviteCode {
+  code: string
+  role: Role
+  expires: number
 }
 
 // Состояние обновления (src-tauri/src/update.rs)
@@ -68,4 +98,9 @@ export interface UpdateStatus {
 }
 
 // События ядра: update — сундук изменился; peers — сколько устройств на связи; stopped — ядро закрылось
-export type CoreEvent = { event: 'update'; data: VaultInfo } | { event: 'peers'; data: number } | { event: 'stopped' } | { event: 'ready' }
+export type CoreEvent =
+  | { event: 'update'; data: VaultInfo | null }
+  | { event: 'requests'; data: JoinRequest[] }
+  | { event: 'peers'; data: number }
+  | { event: 'stopped' }
+  | { event: 'ready' }

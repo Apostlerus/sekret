@@ -8,17 +8,19 @@ import s from './AddEntry.module.css'
 const empty = { site: '', login: '', password: '', note: '' }
 
 // Новая запись. Общая или личная: по умолчанию туда, где открыта вкладка; со вкладки «Все» — в общее
-export function AddEntry({ tab }: { tab: ScopeFilter }) {
+// sharedAllowed — можно ли писать в общий сундук («только просмотр» добавляет лишь личные записи)
+export function AddEntry({ tab, sharedAllowed = true }: { tab: ScopeFilter; sharedAllowed?: boolean }) {
   const { refresh } = useVault()
   const toast = useToast()
   const [form, setForm] = useState(empty)
   // Свои поля сверх логина и пароля: токен, ключ API
   const [fields, setFields] = useState<Field[]>([])
-  const [scope, setScope] = useState<Scope>(tab === 'personal' ? 'personal' : 'shared')
+  const initial = (): Scope => (tab === 'personal' || !sharedAllowed ? 'personal' : 'shared')
+  const [scope, setScope] = useState<Scope>(initial)
   // Пароль после добавления снова под точками: поле пересоздаётся с новым ключом
   const [round, setRound] = useState(0)
 
-  useEffect(() => setScope(tab === 'personal' ? 'personal' : 'shared'), [tab])
+  useEffect(() => setScope(initial()), [tab, sharedAllowed])
 
   const set = (key: keyof typeof empty) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
 
@@ -49,10 +51,14 @@ export function AddEntry({ tab }: { tab: ScopeFilter }) {
           title="Кто видит запись"
           value={scope}
           onChange={(e) => setScope(e.target.value as Scope)}
-          options={[
-            { value: 'shared', label: 'Общее' },
-            { value: 'personal', label: 'Личное' }
-          ]}
+          options={
+            sharedAllowed
+              ? [
+                  { value: 'shared', label: 'Общее' },
+                  { value: 'personal', label: 'Личное' }
+                ]
+              : [{ value: 'personal', label: 'Личное' }]
+          }
         />
         <Button type="submit" variant="primary" icon={<PlusIcon />}>
           Добавить

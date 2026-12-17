@@ -3,6 +3,7 @@ import { UpdateBanner } from '@/features/apply-update'
 import { LockPage } from '@/pages/lock'
 import { SetupPage } from '@/pages/setup'
 import { VaultPage } from '@/pages/vault'
+import { WaitPage } from '@/pages/wait'
 import { api, type UpdateStatus, type VaultInfo } from '@/shared/api'
 import { useIdle } from '@/shared/lib'
 import { Text, ToastProvider } from '@/shared/ui'
@@ -12,6 +13,7 @@ type Screen =
   | { kind: 'setup' }
   | { kind: 'set-pin' }
   | { kind: 'locked'; wait: number }
+  | { kind: 'waiting'; info: VaultInfo }
   | { kind: 'vault'; info: VaultInfo }
   | { kind: 'error'; message: string }
 
@@ -35,7 +37,8 @@ export function App() {
     void start()
   }, [start])
 
-  const open = useCallback((info: VaultInfo) => setScreen({ kind: 'vault', info }), [])
+  // По приглашению сундук открывается не сразу: сначала ждём «Пустить»
+  const open = useCallback((info: VaultInfo) => setScreen(info.waiting ? { kind: 'waiting', info } : { kind: 'vault', info }), [])
   const lock = useCallback(async () => {
     try {
       await api.lock()
@@ -51,6 +54,7 @@ export function App() {
       {screen.kind === 'setup' && <SetupPage onOpen={open} />}
       {screen.kind === 'set-pin' && <LockPage mode="set" onOpen={open} onReset={start} />}
       {screen.kind === 'locked' && <LockPage mode="unlock" wait={screen.wait} onOpen={open} onReset={start} />}
+      {screen.kind === 'waiting' && <WaitPage info={screen.info} onOpen={open} onRestart={start} />}
       {screen.kind === 'vault' && <OpenVault info={screen.info} version={version} onLock={lock} />}
       {screen.kind === 'error' && (
         <Text tone="danger" style={{ display: 'block', padding: 24 }}>

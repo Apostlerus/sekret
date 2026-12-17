@@ -39,11 +39,10 @@ export function RestoreButton({ entry }: { entry: Entry }) {
   )
 }
 
-// «Навсегда»: только личные записи. Общие удаляет навсегда админ, когда появятся роли
+// «Навсегда»: личные — сам человек, общие — админ (кнопку показывает доска, проверяет ядро)
 export function PurgeButton({ entry }: { entry: Entry }) {
   const act = useAct()
   const [open, setOpen] = useState(false)
-  if (entry.scope !== 'personal') return null
   return (
     <>
       <IconButton label="Удалить навсегда" size="s" data-role="purge" onClick={() => setOpen(true)}>

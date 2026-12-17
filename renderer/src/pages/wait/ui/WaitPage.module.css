@@ -1,0 +1,24 @@
+.root {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: var(--space-5);
+}
+
+.card {
+  width: min(460px, 100%);
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.side {
+  margin-left: auto;
+  align-self: flex-start;
+}

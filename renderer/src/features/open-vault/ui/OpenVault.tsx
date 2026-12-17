@@ -9,16 +9,19 @@ export function OpenVault({ onOpen }: { onOpen: (info: VaultInfo) => void }) {
   const [pin, setPin] = useState('')
   const [repeat, setRepeat] = useState('')
   const [invite, setInvite] = useState('')
+  // Как это устройство увидят в списке участников и в «Пустить?»
+  const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   const open = async (code?: string) => {
     const problem = pinProblem(pin, repeat)
     if (problem) return setError(problem)
+    if (code && !name.trim()) return setError('Напишите имя: по нему пригласивший поймёт, что пускает вас')
     setBusy(true)
     setError('')
     try {
-      onOpen(await api.open(code ? { pin, invite: code } : { pin }))
+      onOpen(await api.open(code ? { pin, invite: code, name } : { pin, name }))
     } catch (e) {
       setError(String(e))
       setBusy(false)
@@ -27,6 +30,7 @@ export function OpenVault({ onOpen }: { onOpen: (info: VaultInfo) => void }) {
 
   return (
     <div className={s.root}>
+      <Input name="name" placeholder="Ваше имя и устройство: «Мария, ноутбук»" value={name} onChange={(e) => setName(e.target.value)} />
       <PinFields pin={pin} repeat={repeat} onPin={setPin} onRepeat={setRepeat} />
       <Button variant="primary" size="l" block icon={<LockIcon />} disabled={busy} onClick={() => open()} data-role="create">
         Создать сундук
@@ -41,7 +45,7 @@ export function OpenVault({ onOpen }: { onOpen: (info: VaultInfo) => void }) {
           void open(invite.trim())
         }}
       >
-        <Input mono placeholder="Приглашение — 128 знаков" value={invite} onChange={(e) => setInvite(e.target.value)} name="invite" />
+        <Input mono placeholder="Код приглашения" value={invite} onChange={(e) => setInvite(e.target.value)} name="invite" />
         <Button type="submit" disabled={busy || invite.trim().length === 0} data-role="join">
           Войти
         </Button>

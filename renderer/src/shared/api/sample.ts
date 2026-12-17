@@ -1,7 +1,7 @@
 // Ядро-образец для витрины UI kit: те же запросы, что у настоящего, данные в памяти страницы.
 // В приложение не попадает: его подключает только app/kit.tsx.
 import type { Backend } from './bridge'
-import type { Entry, NewEntry, UpdateStatus, VaultInfo } from './types'
+import type { Entry, JoinRequest, Member, NewEntry, Role, UpdateStatus, VaultInfo } from './types'
 
 const entryName = (e: Entry) => (e.site || e.title || e.login).replace(/^https?:\/\/(www\.)?/i, '').toLowerCase()
 
@@ -104,12 +104,21 @@ entries.push({
 })
 
 const info: VaultInfo = {
-  invite: 'a'.repeat(128),
+  waiting: false,
   writable: true,
+  role: 'admin',
   peers: 2,
   length: 42,
   accepted: true
 }
+
+const members: Member[] = [
+  { key: 'k1', role: 'admin', name: 'Владимир, ПК', me: true },
+  { key: 'k2', role: 'helper', name: 'Ольга, ноутбук', me: false },
+  { key: 'k3', role: 'member', name: 'Иван, офис', me: false },
+  { key: 'k4', role: 'viewer', name: 'Подрядчик', me: false }
+]
+const requests: JoinRequest[] = [{ key: 'k5', name: 'Мария, ноутбук', role: 'member' }]
 
 export function sampleBackend(
   update: UpdateStatus = {
@@ -146,6 +155,34 @@ export function sampleBackend(
           return info as T
         case 'list':
           return [...entries].sort((a, b) => entryName(a).localeCompare(entryName(b))) as T
+        case 'invite':
+          return { code: 'yry' + 'x8k3qm1n'.repeat(13), role: (args?.params as { role: Role }).role, expires: Date.now() + 86400000 } as T
+        case 'requests':
+          return [...requests] as T
+        case 'admit':
+        case 'refuse': {
+          const { key } = args?.params as { key: string }
+          const i = requests.findIndex((r) => r.key === key)
+          if (i >= 0) {
+            const [r] = requests.splice(i, 1)
+            if (method === 'admit') members.push({ key: r.key, role: r.role, name: r.name, me: false })
+          }
+          return true as T
+        }
+        case 'members':
+          return members.map((m) => ({ ...m })) as T
+        case 'setRole': {
+          const { key, role } = args?.params as { key: string; role: Role }
+          if (role === 'helper') members.forEach((m) => m.role === 'helper' && (m.role = 'member'))
+          const m = members.find((x) => x.key === key)
+          if (m) m.role = role
+          return true as T
+        }
+        case 'setName': {
+          const me = members.find((x) => x.me)
+          if (me) me.name = (args?.params as { name: string }).name
+          return true as T
+        }
         case 'trash':
         case 'restore':
         case 'purge': {

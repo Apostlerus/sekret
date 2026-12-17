@@ -32,7 +32,7 @@ export function VaultProvider({ initial, children }: { initial: VaultInfo; child
     let alive = true
     api
       .onCore((e) => {
-        if (e.event === 'update') void refresh()
+        if (e.event === 'update' && e.data) void refresh()
         if (e.event === 'peers') setInfo((i) => (i ? { ...i, peers: e.data } : i))
         if (e.event === 'stopped') setStopped(true)
       })

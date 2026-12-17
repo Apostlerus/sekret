@@ -2,7 +2,7 @@
 //
 // В приложении запросы идут в Tauri: core_call — в ядро (core/main.js), остальное — в Rust (src-tauri/src).
 // На витрине UI kit (kit.html, обычный браузер) Tauri нет: там стоит образец (sample.ts) — setBackend.
-import type { CoreEvent, CoreStatus, Entry, NewEntry, UnlockResult, UpdateStatus, VaultInfo } from './types'
+import type { CoreEvent, CoreStatus, Entry, InviteCode, JoinRequest, Member, NewEntry, Role, UnlockResult, UpdateStatus, VaultInfo } from './types'
 
 export interface Backend {
   invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>
@@ -31,7 +31,8 @@ export const api = {
   // Ядро
   status: () => call<CoreStatus>('status'),
   // Новый сундук (без invite) или вход по приглашению; pin — пин-код этого устройства
-  open: (params: { pin: string; invite?: string }) => call<VaultInfo>('open', params),
+  // name — как устройство увидят другие: «Мария, ноутбук»
+  open: (params: { pin: string; invite?: string; name?: string }) => call<VaultInfo>('open', params),
   // Сундук до пин-кода: задать пин-код
   setPin: (pin: string) => call<VaultInfo>('setPin', { pin }),
   unlock: (pin: string) => call<UnlockResult>('unlock', { pin }),
@@ -45,6 +46,14 @@ export const api = {
   trash: (entry: Pick<Entry, 'id' | 'scope'>) => call<boolean>('trash', { id: entry.id, scope: entry.scope }),
   restore: (entry: Pick<Entry, 'id' | 'scope'>) => call<boolean>('restore', { id: entry.id, scope: entry.scope }),
   purge: (entry: Pick<Entry, 'id' | 'scope'>) => call<boolean>('purge', { id: entry.id, scope: entry.scope }),
+  // Роли и вход
+  invite: (role: Role) => call<InviteCode>('invite', { role }),
+  requests: () => call<JoinRequest[]>('requests'),
+  admit: (key: string) => call<boolean>('admit', { key }),
+  refuse: (key: string) => call<boolean>('refuse', { key }),
+  members: () => call<Member[]>('members'),
+  setRole: (key: string, role: Role) => call<boolean>('setRole', { key, role }),
+  setName: (name: string) => call<boolean>('setName', { name }),
 
   // Окно
   // Сайт записи — в браузере системы (только http и https, проверяет и Rust)

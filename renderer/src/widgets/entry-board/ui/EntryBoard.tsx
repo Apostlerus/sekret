@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { countBy, EntryRow, matches, type ScopeFilter } from '@/entities/entry'
+import { canWrite, isAdmin } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { AddEntry } from '@/features/add-entry'
 import { CopyLogin, CopyPassword, FieldList } from '@/features/copy-secret'
@@ -11,7 +12,11 @@ import s from './EntryBoard.module.css'
 
 // Записи сундука: вкладки «Все · Общее · Личное · Корзина», форма новой записи, список
 export function EntryBoard({ query }: { query: string }) {
-  const { entries, loaded } = useVault()
+  const { entries, loaded, info } = useVault()
+  // «Только просмотр» меняет лишь свои личные записи; общие — смотреть и копировать
+  const writeShared = canWrite(info?.role)
+  const mayWrite = (scope: 'shared' | 'personal') => scope === 'personal' || writeShared
+  const mayPurge = (scope: 'shared' | 'personal') => scope === 'personal' || isAdmin(info?.role)
   const [tab, setTab] = useState<ScopeFilter>('all')
   const count = countBy(entries)
   const shown = entries.filter((e) => matches(e, tab, query))
@@ -31,11 +36,11 @@ export function EntryBoard({ query }: { query: string }) {
       />
       {tab === 'trash' ? (
         <Text tone="muted" size="s">
-          Удалённые записи. Вернуть может любой в команде. Личные можно удалить навсегда; общие навсегда удаляет админ — появится вместе с ролями.
+          Удалённые записи. Вернуть может любой в команде, кроме «только просмотр». Навсегда: личные — вы сами, общие — админ.
         </Text>
       ) : (
         <Card>
-          <AddEntry tab={tab} />
+          <AddEntry tab={tab} sharedAllowed={writeShared} />
         </Card>
       )}
       <Card className={s.list} data-role="list">
@@ -48,10 +53,10 @@ export function EntryBoard({ query }: { query: string }) {
             password={<CopyPassword password={e.password} />}
             fields={e.fields.length > 0 && <FieldList fields={e.fields} />}
             actions={
-              e.trashed ? (
+              !mayWrite(e.scope) ? null : e.trashed ? (
                 <>
                   <RestoreButton entry={e} />
-                  <PurgeButton entry={e} />
+                  {mayPurge(e.scope) && <PurgeButton entry={e} />}
                 </>
               ) : (
                 <>
