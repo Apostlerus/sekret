@@ -63,8 +63,11 @@ const call = (method, params) =>
 
 const pong = await call('ping')
 if (pong !== 'pong') fail('ping вернул ' + JSON.stringify(pong))
-const info = await call('open', { pin: '271828' })
-if (!info || info.invite?.length !== 128) fail('open вернул ' + JSON.stringify(info))
+const info = await call('open', { pin: '271828', name: 'smoke' })
+if (!info || info.role !== 'admin' || info.waiting) fail('open вернул ' + JSON.stringify(info))
+// Код приглашения: одноразовый, с ролью (blind-pairing, z32)
+const invite = await call('invite', { role: 'member' })
+if (!invite || invite.role !== 'member' || !(invite.code?.length > 50)) fail('invite вернул ' + JSON.stringify(invite))
 // Пин-код: под замком записи не отдаются, после верного пин-кода — снова да (Argon2id и secretbox на этой системе)
 await call('lock')
 if (!(await call('list').then(() => false, () => true))) fail('под замком ядро отдало записи')
