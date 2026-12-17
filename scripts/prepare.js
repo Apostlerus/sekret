@@ -60,7 +60,10 @@ const exe = process.platform === 'win32' ? '.exe' : ''
 const bare = path.join(root, 'node_modules', 'bare-runtime-' + platform, 'bin', 'bare' + exe)
 const binDir = path.join(root, 'src-tauri', 'binaries')
 fs.mkdirSync(binDir, { recursive: true })
-fs.copyFileSync(bare, path.join(binDir, 'sekret-core-' + triple + exe))
+const sidecar = path.join(binDir, 'sekret-core-' + triple + exe)
+fs.copyFileSync(bare, sidecar)
+// npm ставит Bare без права на запуск (на macOS и Linux это важно): даём его копии в программе
+fs.chmodSync(sidecar, 0o755)
 
 console.log('dist-core: пакетов ' + listed.length + ', файлов ' + files + ', ' + (bytes / 1048576).toFixed(1) + ' МБ')
 console.log('Bare: ' + path.join('src-tauri', 'binaries', 'sekret-core-' + triple + exe) + ', ' + (fs.statSync(bare).size / 1048576).toFixed(1) + ' МБ')

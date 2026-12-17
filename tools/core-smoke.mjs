@@ -19,6 +19,9 @@ const bare = path.join(root, 'node_modules', `bare-runtime-${process.platform}-$
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'sekret-smoke-'))
 const sock = path.join(os.tmpdir(), `sekret-smoke-${process.pid}.sock`)
 
+// npm ставит Bare без права на запуск
+fs.chmodSync(bare, 0o755)
+
 const core = spawn(bare, [path.join(root, 'core', 'main.js'), data, sock], { stdio: ['pipe', 'ignore', 'inherit'] })
 const fail = (text) => {
   console.error('ЯДРО НЕ ПРОШЛО: ' + text)
