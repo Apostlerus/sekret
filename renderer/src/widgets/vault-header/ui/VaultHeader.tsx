@@ -27,7 +27,7 @@ export function VaultHeader({ query, onQuery, onLock }: { query: string; onQuery
       />
       <MembersButton />
       <InviteButton />
-      <SettingsButton labeled />
+      <SettingsButton labeled unlocked />
       <LockButton onLock={onLock} />
       <div className={s.status}>
         <VaultStatus />

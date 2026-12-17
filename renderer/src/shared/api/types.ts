@@ -45,7 +45,7 @@ export interface CoreStatus {
   wait: number
 }
 
-// Ввод пин-кода: вошли или нет; left — сколько попыток до паузы, wait — мс паузы
+// Ввод пин-кода: вошли или нет; left — попыток до следующей ступени паузы, wait — мс паузы перед следующей попыткой
 export type UnlockResult = { ok: true; info: VaultInfo } | { ok: false; left?: number; wait?: number }
 
 // Роль в общем сундуке: админ, помощник, участник, только просмотр

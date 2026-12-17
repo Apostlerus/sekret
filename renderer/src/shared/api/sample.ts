@@ -103,6 +103,9 @@ entries.push({
   by: '3799c76d'
 })
 
+// Пин-код образца; меняется «Сменить пин-код» в настройках
+let samplePin = '000000'
+
 const info: VaultInfo = {
   waiting: false,
   writable: true,
@@ -145,7 +148,13 @@ export function sampleBackend(
         case 'status':
           return { exists: true, pin: true, unlocked: true, wait: 0 } as T
         case 'unlock':
-          return ((args?.params as { pin: string }).pin === '000000' ? { ok: true, info } : { ok: false, left: 4 }) as T
+          return ((args?.params as { pin: string }).pin === samplePin ? { ok: true, info } : { ok: false, left: 9 }) as T
+        case 'changePin': {
+          const { old, pin } = args?.params as { old: string; pin: string }
+          if (old !== samplePin) return { ok: false, left: 9 } as T
+          samplePin = pin
+          return { ok: true } as T
+        }
         case 'lock':
         case 'reset':
           return true as T

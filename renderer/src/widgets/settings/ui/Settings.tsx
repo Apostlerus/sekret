@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { ChangePin } from '@/features/change-pin'
 import { SkinPicker } from '@/features/switch-skin'
 import { api } from '@/shared/api'
 import { LOCK_AFTER_OPTIONS, lockAfterMinutes, setLockAfterMinutes } from '@/shared/lib'
@@ -8,7 +9,8 @@ import s from './Settings.module.css'
 // Кнопка-шестерёнка и окно «Настройки»: скин и сведения о программе.
 // Настройки этого устройства: в сундук и на другие устройства не уходят
 // labeled — кнопка с подписью (шапка), без неё — только значок (экран входа)
-export function SettingsButton({ labeled = false }: { labeled?: boolean }) {
+// unlocked — сундук открыт пин-кодом: только тогда можно сменить пин-код
+export function SettingsButton({ labeled = false, unlocked = false }: { labeled?: boolean; unlocked?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -21,15 +23,18 @@ export function SettingsButton({ labeled = false }: { labeled?: boolean }) {
           <SettingsIcon />
         </IconButton>
       )}
-      {open && <SettingsDialog onClose={() => setOpen(false)} />}
+      {open && <SettingsDialog unlocked={unlocked} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-function SettingsDialog({ onClose }: { onClose: () => void }) {
+function SettingsDialog({ unlocked, onClose }: { unlocked: boolean; onClose: () => void }) {
   const [version, setVersion] = useState<string>()
   useEffect(() => {
-    api.updateStatus().then((u) => setVersion(u.current), () => {})
+    api.updateStatus().then(
+      (u) => setVersion(u.current),
+      () => {}
+    )
   }, [])
   return (
     <Dialog title="Настройки" onClose={onClose} wide>
@@ -39,6 +44,11 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
       <Section title="Блокировка" hint="После простоя окно закрывается, нужен пин-код">
         <LockAfter />
       </Section>
+      {unlocked && (
+        <Section title="Пин-код" hint="Только для этого устройства">
+          <ChangePin />
+        </Section>
+      )}
       <Section title="О программе">
         <Text tone="muted" size="s">
           Секретница{version ? `, версия ${version}` : ''}. Обновления приходят с GitHub, ставятся по кнопке «Обновить» над списком.

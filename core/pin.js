@@ -6,7 +6,12 @@
 //
 // Ключ из пин-кода — Argon2id (crypto_pwhash), соль и параметры в lock.json. Там же «проверка»: известный текст,
 // зашифрованный тем же ключом, — по ней ядро узнаёт, верен ли пин-код, не трогая хранилище.
-// Неверные попытки считаются в lock.json: после пятой — пауза, дальше она растёт. Это защита от того, кто сидит
+// Смена пин-кода: ключ сундука в хранилище Autobase зашифрован старым ключом. Новый lock.json хранит старый ключ,
+// зашифрованный новым (rotateFrom); при следующем открытии базы blind.decrypt расшифровывает им и отвечает
+// rotated: true — Autobase сам перешифровывает ключ сундука новым ключом. После этого rotateFrom стирается.
+// Если ядро упадёт посередине, rotateFrom остаётся, и перешифровка случится при следующем открытии.
+// Неверные попытки считаются в lock.json; пауза после каждой неверной растёт ступенями (STEPS): опечатки не мешают,
+// а перебор упирается в сутки. Верный пин-код обнуляет счёт. Это защита от того, кто сидит
 // за компьютером; от того, кто скопировал папку, защищает только длина пин-кода (не меньше 4 знаков: 4 цифры перебираются быстро, длиннее — надёжнее).
 const fs = require('fs')
 const path = require('path')
@@ -14,9 +19,23 @@ const sodium = require('sodium-native')
 const b4a = require('b4a')
 
 const MIN_LENGTH = 4
-const FREE_TRIES = 5
-const BASE_WAIT = 30 * 1000
-const MAX_WAIT = 15 * 60 * 1000
+// После скольких неверных подряд — какая пауза перед следующей попыткой (выбор Владимира, 18.12.2026)
+const SEC = 1000
+const STEPS = [
+  [10, 1 * SEC],
+  [100, 5 * SEC],
+  [200, 60 * SEC],
+  [300, 5 * 60 * SEC],
+  [500, 60 * 60 * SEC],
+  [1000, 24 * 60 * 60 * SEC]
+]
+// Пауза после failures неверных подряд и сколько ещё попыток до следующей ступени
+function pauseAfter(failures) {
+  let pause = 0
+  for (const [from, ms] of STEPS) if (failures >= from) pause = ms
+  const next = STEPS.find(([from]) => failures < from)
+  return { pause, left: next ? next[0] - failures : 0 }
+}
 const CHECK = b4a.from('sekret-pin-check-v1')
 // Argon2id: 3 прохода, 64 МБ — около полусекунды на обычном компьютере
 const OPS = 3
@@ -104,25 +123,55 @@ class Pin {
       return { ok: true }
     }
     const failures = (lock.failures || 0) + 1
-    const over = failures - FREE_TRIES
-    const pause = over >= 0 ? Math.min(MAX_WAIT, BASE_WAIT * 2 ** over) : 0
+    const { pause, left } = pauseAfter(failures)
     this.write({ ...lock, failures, waitUntil: pause ? Date.now() + pause : 0 })
-    return { ok: false, left: Math.max(0, FREE_TRIES - failures), wait: pause }
+    return { ok: false, left, wait: pause }
+  }
+
+  // Сменить пин-код: старый проверяется как обычная попытка ({ ok: false, left, wait } — неверный).
+  // Ключ сундука перешифрует Autobase при следующем открытии базы — см. rotateFrom выше
+  change(oldPin, newPin) {
+    checkPin(newPin)
+    const res = this.verify(oldPin)
+    if (!res.ok) return res
+    const lock = this.read()
+    // Старый ключ: если прошлая смена не дошла до конца, ключ сундука всё ещё под ним
+    const pending = lock.rotateFrom ? unseal(unhex(lock.rotateFrom), this.key) : null
+    const oldKey = pending || this.key
+    const salt = b4a.alloc(sodium.crypto_pwhash_SALTBYTES)
+    sodium.randombytes_buf(salt)
+    const key = derive(newPin, salt, OPS, MEM)
+    this.write({ v: 1, salt: hex(salt), ops: OPS, mem: MEM, check: hex(seal(CHECK, key)), failures: 0, waitUntil: 0, rotateFrom: hex(seal(oldKey, key)) })
+    this.key = key
+    return { ok: true }
+  }
+
+  // Ключ сундука перешифрован новым ключом: старый больше не нужен
+  rotated() {
+    const lock = this.read()
+    if (lock && lock.rotateFrom) {
+      delete lock.rotateFrom
+      this.write(lock)
+    }
   }
 
   // Для Autobase: как шифровать и расшифровывать ключ сундука в его хранилище
   blind() {
     const key = this.key
     if (!key) throw new Error('Пин-код не введён')
+    const lock = this.read()
+    const oldKey = lock && lock.rotateFrom ? unseal(unhex(lock.rotateFrom), key) : null
     return {
       encrypt: async (value) => ({ type: 1, value: seal(value, key) }),
       decrypt: async ({ value }) => {
         const plain = unseal(value, key)
-        if (!plain) throw new Error('Ключ сундука не расшифровался: пин-код не тот')
-        return { value: plain, rotated: false }
+        if (plain) return { value: plain, rotated: false }
+        const old = oldKey && unseal(value, oldKey)
+        if (old) return { value: old, rotated: true }
+        throw new Error('Ключ сундука не расшифровался: пин-код не тот')
       }
     }
   }
 }
 
-module.exports = { Pin, MIN_LENGTH }
+module.exports = { Pin, MIN_LENGTH, pauseAfter }

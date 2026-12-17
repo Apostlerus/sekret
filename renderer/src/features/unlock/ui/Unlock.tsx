@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react'
-import { PinFields, pinProblem } from '@/entities/pin'
+import { pauseText, PinFields, pinProblem, wrongPinText } from '@/entities/pin'
 import { api, type VaultInfo } from '@/shared/api'
 import { Button, Dialog, DialogActions, LockIcon, PasswordInput, Text, useToast } from '@/shared/ui'
 import s from './Unlock.module.css'
 
-const seconds = (ms: number) => Math.ceil(ms / 1000)
-
-// Ввод пин-кода. После пяти неверных — пауза: кнопка ждёт, пока она пройдёт
+// Ввод пин-кода. После десяти неверных подряд — пауза, растёт ступенями: кнопка ждёт, пока она пройдёт
 export function UnlockForm({ onUnlock, initialWait = 0 }: { onUnlock: (info: VaultInfo) => void; initialWait?: number }) {
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
@@ -34,7 +32,7 @@ export function UnlockForm({ onUnlock, initialWait = 0 }: { onUnlock: (info: Vau
           if (res.ok) return onUnlock(res.info)
           setPin('')
           if (res.wait) setUntil(Date.now() + res.wait)
-          setError(res.wait ? 'Неверный пин-код.' : `Неверный пин-код. Осталось попыток до паузы: ${res.left ?? 0}`)
+          setError(wrongPinText(res))
         } catch (err) {
           setError(String(err))
         } finally {
@@ -44,7 +42,7 @@ export function UnlockForm({ onUnlock, initialWait = 0 }: { onUnlock: (info: Vau
     >
       <PasswordInput autoFocus name="pin" placeholder="Пин-код" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />
       <Button type="submit" variant="primary" icon={<LockIcon />} disabled={busy || !!wait || pin.length === 0} data-role="unlock">
-        {wait ? `Подождите ${seconds(wait)} с` : 'Открыть'}
+        {wait ? `Подождите ${pauseText(wait)}` : 'Открыть'}
       </Button>
       {error && (
         <Text tone="danger" size="s" className={s.wide} data-role="pin-error">
@@ -104,8 +102,8 @@ export function ForgotPin({ onReset }: { onReset: () => void }) {
       {open && (
         <Dialog title="Забыли пин-код" onClose={() => setOpen(false)}>
           <Text>
-            Пин-код не восстановить: им зашифрован сундук на этом устройстве. Можно стереть сундук отсюда и войти заново по приглашению — общие записи
-            вернутся от команды.
+            Пин-код не восстановить: им зашифрован сундук на этом устройстве. Можно стереть сундук отсюда и войти заново по приглашению — общие записи вернутся
+            от команды.
           </Text>
           <Text tone="danger">Личные записи этого устройства пропадут насовсем.</Text>
           <DialogActions>

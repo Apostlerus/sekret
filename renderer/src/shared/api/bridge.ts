@@ -36,6 +36,8 @@ export const api = {
   // Сундук до пин-кода: задать пин-код
   setPin: (pin: string) => call<VaultInfo>('setPin', { pin }),
   unlock: (pin: string) => call<UnlockResult>('unlock', { pin }),
+  // Сменить пин-код этого устройства; неверный старый — { ok: false, left, wait }
+  changePin: (old: string, pin: string) => call<{ ok: true } | { ok: false; left?: number; wait?: number }>('changePin', { old, pin }),
   lock: () => call<boolean>('lock'),
   // «Забыли пин-код»: стереть сундук с устройства
   reset: () => call<boolean>('reset'),

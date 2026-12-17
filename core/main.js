@@ -115,6 +115,8 @@ async function openBoth(invite = null, name = '') {
   const info = await vault.open(invite, { blind, name })
   await personal.open(null, { blind })
   opened = true
+  // После смены пин-кода Autobase при открытии перешифровал ключи обоих сундуков новым ключом
+  pin.rotated()
   return info
 }
 
@@ -155,6 +157,18 @@ const api = {
   lock: () => {
     unlocked = false
     return true
+  },
+  // Сменить пин-код: { ok: true } или, если старый неверный, { ok: false, left, wait }.
+  // Сундуки закрываются и открываются заново — при открытии Autobase перешифровывает их ключи новым ключом
+  changePin: async (params) => {
+    needUnlocked()
+    const res = pin.change(params && params.old, params && params.pin)
+    if (!res.ok) return res
+    await Promise.allSettled([vault.close(), personal.close()])
+    opened = false
+    await openBoth()
+    emit('update')
+    return { ok: true }
   },
   // «Забыли пин-код»: стереть сундук с этого устройства. Общие записи вернутся при новом входе по
   // приглашению, личные пропадут. Только из заблокированного состояния

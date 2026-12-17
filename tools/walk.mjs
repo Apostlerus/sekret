@@ -2,7 +2,7 @@
 // Окна запускать с WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<порт>.
 // Сценарий: main создаёт сундук и делает код приглашения, b вводит его с именем и ждёт, main нажимает «Пустить»; main добавляет запись с сайтом и своим полем «Токен»,
 // b видит её и через «Изменить» меняет пароль и добавляет открытое поле, main видит версию 2; личная запись main до b не доходит;
-// корзина (возврат общей, «навсегда» для личной), main делает b «только просмотр» — у b пропадают правки общих, ядро их не принимает; замок кнопкой и по простою, пин-код; глаз у пароля и выбор скина в настройках работают. Окно — React (renderer/), элементы ищем по data-role и name.
+// корзина (возврат общей, «навсегда» для личной), main делает b «только просмотр» — у b пропадают правки общих, ядро их не принимает; замок кнопкой и по простою, пин-код и его смена в настройках; глаз у пароля и выбор скина в настройках работают. Окно — React (renderer/), элементы ищем по data-role и name.
 // Запуск: sekret.exe --name wa, sekret.exe --name wb, затем node tools/walk.mjs 9301
 const ports = process.argv.slice(2).map(Number)
 if (ports.length === 0) ports.push(9301)
@@ -270,7 +270,7 @@ const lockedList = await b.eval("window.__TAURI__.core.invoke('core_call', { met
 if (!String(lockedList).includes('заблокирована')) throw new Error('под замком ядро ответило: ' + lockedList)
 await b.eval(fill('[data-role=unlock-form] [name=pin]', '000000'))
 await b.eval(`(document.querySelector('[data-role=unlock-form]').requestSubmit(), true)`)
-await b.until('ошибка неверного пин-кода', `${text('[data-role=pin-error]')}.includes('Осталось')`, 5000)
+await b.until('ошибка неверного пин-кода', `${text('[data-role=pin-error]')}.includes('Неверный')`, 5000)
 say('замок: ядро не отдаёт записи («' + lockedList + '»), неверный пин-код: «' + (await b.eval(text('[data-role=pin-error]'))) + '»')
 await b.eval(fill('[data-role=unlock-form] [name=pin]', PIN_B))
 await b.eval(`(document.querySelector('[data-role=unlock-form]').requestSubmit(), true)`)
@@ -287,6 +287,41 @@ await b.eval(`(localStorage.setItem('sekret.lockAfter', '1'), true)`)
 await b.eval(fill('[data-role=unlock-form] [name=pin]', PIN_B))
 await b.eval(`(document.querySelector('[data-role=unlock-form]').requestSubmit(), true)`)
 await b.until('b открыт после простоя', has(LIST), 10000)
+
+// Смена пин-кода в «Настройках»: неверный нынешний — ошибка; верный — сменён, после замка открывает только новый
+const PIN_B2 = '2718'
+await b.eval(click('[data-role=settings]'))
+await b.until('настройки с пин-кодом', has('dialog[open] [data-role=change-pin]'), 5000)
+const changeForm = 'dialog[open] [data-role=change-pin]'
+await b.eval(fill(`${changeForm} [name=oldPin]`, '9999'))
+await b.eval(fill(`${changeForm} [name=pin]`, PIN_B2))
+await b.eval(fill(`${changeForm} [name=pin2]`, PIN_B2))
+await b.eval(`(document.querySelector('${changeForm}').requestSubmit(), true)`)
+await b.until('ошибка старого пин-кода', has('[data-role=change-pin-error]'), 15000)
+const wrongOld = flat(await b.eval(text('[data-role=change-pin-error]')))
+await b.eval(fill(`${changeForm} [name=oldPin]`, PIN_B))
+await b.eval(fill(`${changeForm} [name=pin]`, PIN_B2))
+await b.eval(fill(`${changeForm} [name=pin2]`, PIN_B2))
+const changedAt = Date.now()
+await b.eval(`(document.querySelector('${changeForm}').requestSubmit(), true)`)
+await b.until(
+  'пин-код сменён',
+  `!document.querySelector('[data-role=change-pin-error]') && document.querySelector('${changeForm} [name=oldPin]').value === ''`,
+  30000
+)
+const changeMs = Date.now() - changedAt
+await b.eval("(document.querySelector('dialog[open]').dispatchEvent(new Event('cancel')), true)")
+await b.until('записи после смены', `${text(LIST)}.includes('Почта бухгалтерии')`, 10000)
+await b.eval(click('[data-role=lock]'))
+await b.until('замок после смены', has('[data-role=lock-page]'), 5000)
+await b.eval(fill('[data-role=unlock-form] [name=pin]', PIN_B))
+await b.eval(`(document.querySelector('[data-role=unlock-form]').requestSubmit(), true)`)
+await b.until('старый не подходит', `${text('[data-role=pin-error]')}.includes('Неверный')`, 5000)
+await b.eval(fill('[data-role=unlock-form] [name=pin]', PIN_B2))
+await b.eval(`(document.querySelector('[data-role=unlock-form]').requestSubmit(), true)`)
+await b.until('новый открыл b', has(LIST), 10000)
+await b.until('записи с новым пин-кодом', `${text(LIST)}.includes('Почта бухгалтерии')`, 10000)
+say(`смена пин-кода: неверный нынешний — «${wrongOld}»; смена за ${changeMs} мс; старый после замка не подходит, новый открыл, записи на месте`)
 
 // Скин: шестерёнка в шапке открывает «Настройки», щелчок по образцу меняет окно и запоминается
 const skinBefore = await b.eval('document.documentElement.dataset.skin')
