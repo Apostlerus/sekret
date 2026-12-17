@@ -2,7 +2,7 @@
   "name": "sekret",
   "productName": "Секретница",
   "private": true,
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Общее хранилище паролей команды на Autobase. Шаг 0: прототип Tauri + Bare + Autobase",
   "type": "commonjs",
   "scripts": {
