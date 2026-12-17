@@ -1,0 +1,8 @@
+node_modules/
+dist-core/
+.data/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/binaries/
+tools/*/target/
+.idea/
