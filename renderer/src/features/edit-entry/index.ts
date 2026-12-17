@@ -1,1 +1,1 @@
-export { EditEntry } from "./ui/EditEntry";
+export { EditEntry } from './ui/EditEntry'
