@@ -5,6 +5,11 @@
 //
 // Приглашение — строка: ключ базы и ключ шифрования базы, по 64 знака hex.
 //
+// Ключ шифрования на диске открытым не лежит: Autobase хранит его зашифрованным ключом из пин-кода
+// (blind, core/pin.js). В state.json только ключ базы и признак входа. У сундуков до пин-кода ключ шифрования
+// лежал в state.json и открытым в хранилище: при первом открытии с blind Autobase шифрует его сам,
+// а ключ из state.json убирается.
+//
 // Тот же класс держит и личную базу человека (network: false): её видят только его устройства,
 // в сеть команды она не выходит и при отзыве в команде не меняется. В прототипе устройство одно,
 // связку своих устройств для личной базы делает первая версия.
@@ -111,34 +116,45 @@ class Vault {
     return this.readState() !== null
   }
 
-  // invite — строка приглашения, если сундука на устройстве ещё нет и нужно войти в чужой
-  async open(invite = null) {
+  // invite — строка приглашения, если сундука на устройстве ещё нет и нужно войти в чужой.
+  // blind — шифрование ключа сундука ключом из пин-кода (Pin.blind)
+  async open(invite = null, { blind }) {
     if (this.base !== null) return this.info()
     fs.mkdirSync(this.dir, { recursive: true })
 
     let state = this.readState()
     let fresh = false
+    let encryptionKey = null
     if (state === null) {
       if (invite) {
         if (!/^[0-9a-f]{128}$/.test(invite)) throw new Error('Приглашение не похоже на приглашение')
-        state = { key: invite.slice(0, 64), encryptionKey: invite.slice(64), joined: false }
+        state = { key: invite.slice(0, 64), joined: false }
+        encryptionKey = invite.slice(64)
       } else {
-        state = { key: null, encryptionKey: hex(crypto.randomBytes(32)), joined: true }
+        state = { key: null, joined: true }
+        encryptionKey = hex(crypto.randomBytes(32))
         fresh = true
       }
+    } else if (state.encryptionKey) {
+      // Сундук до пин-кода: ключ отдаём Autobase один раз, он перешифрует его сам
+      encryptionKey = state.encryptionKey
     }
 
     this.store = new Corestore(path.join(this.dir, 'store'))
     this.wakeup = new Wakeup()
     this.base = await openBase(this.store, {
       key: state.key ? unhex(state.key) : null,
-      encryptionKey: unhex(state.encryptionKey),
+      encryptionKey: encryptionKey ? unhex(encryptionKey) : null,
+      blindEncryption: blind,
       wakeup: this.wakeup,
       apply
     })
-    state.key = hex(this.base.key)
+    const migrated = !!state.encryptionKey
+    state = { key: hex(this.base.key), joined: state.joined }
     this.state = state
     fs.writeFileSync(this.stateFile, JSON.stringify(state))
+    // Сундук до пин-кода: открытый ключ ещё лежит в старых файлах базы. Уплотняем её сразу, чтобы их не осталось
+    if (migrated) await this.store.storage.compact({ reclaim: true })
 
     if (fresh) await this.base.append({ type: 'init' })
     else if (!state.joined && !this.base.writable) {
@@ -177,7 +193,7 @@ class Vault {
 
   info() {
     return {
-      invite: this.state.key + this.state.encryptionKey,
+      invite: this.state.key + hex(this.base.encryptionKey),
       writable: this.base.writable,
       peers: this.swarm ? this.swarm.connections.size : 0,
       length: this.base.length
@@ -204,6 +220,8 @@ class Vault {
     if (this.wakeup) this.wakeup.destroy()
     if (this.base) await this.base.close()
     if (this.store) await this.store.close()
+    // После close тот же объект можно открыть снова (после «Забыли пин-код» — уже новый сундук)
+    this.swarm = this.wakeup = this.base = this.store = this.state = null
   }
 }
 

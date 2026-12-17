@@ -1,137 +1,138 @@
 // Ядро-образец для витрины UI kit: те же запросы, что у настоящего, данные в памяти страницы.
 // В приложение не попадает: его подключает только app/kit.tsx.
-import type { Backend } from "./bridge";
-import type { Entry, NewEntry, UpdateStatus, VaultInfo } from "./types";
+import type { Backend } from './bridge'
+import type { Entry, NewEntry, UpdateStatus, VaultInfo } from './types'
 
 const entries: Entry[] = [
   {
-    id: "a1",
-    scope: "shared",
-    title: "Почта бухгалтерии",
-    site: "mail.example.com",
-    login: "buh@example.com",
-    password: "odin-dva-tri",
+    id: 'a1',
+    scope: 'shared',
+    title: 'Почта бухгалтерии',
+    site: 'mail.example.com',
+    login: 'buh@example.com',
+    password: 'odin-dva-tri',
     fields: [],
     version: 3,
-    by: "3799c76d",
+    by: '3799c76d'
   },
   {
-    id: "a2",
-    scope: "shared",
-    title: "Хостинг",
-    site: "panel.hosting.example",
-    login: "admin",
-    password: "Tr0ub4dor&3",
+    id: 'a2',
+    scope: 'shared',
+    title: 'Хостинг',
+    site: 'panel.hosting.example',
+    login: 'admin',
+    password: 'Tr0ub4dor&3',
     fields: [],
     version: 1,
-    by: "3bf93056",
+    by: '3bf93056'
   },
   {
-    id: "a3",
-    scope: "shared",
-    title: "Wi-Fi офис",
-    site: "Офис-5G",
-    login: "",
-    password: "kofe-i-pechenki",
+    id: 'a3',
+    scope: 'shared',
+    title: 'Wi-Fi офис',
+    site: 'Офис-5G',
+    login: '',
+    password: 'kofe-i-pechenki',
     fields: [],
     version: 2,
-    by: "3799c76d",
+    by: '3799c76d'
   },
   {
-    id: "a4",
-    scope: "personal",
-    title: "Мой банк",
-    site: "bank.example.com",
-    login: "vladimir",
-    password: "lichnyi",
+    id: 'a4',
+    scope: 'personal',
+    title: 'Мой банк',
+    site: 'bank.example.com',
+    login: 'vladimir',
+    password: 'lichnyi',
     fields: [],
     version: 1,
-    by: "c95c9058",
+    by: 'c95c9058'
   },
   {
-    id: "a6",
-    scope: "shared",
-    title: "api-cloud",
-    site: "api-cloud.ru",
-    login: "ocenka@example.com",
-    password: "kabinet-parol",
+    id: 'a6',
+    scope: 'shared',
+    title: 'api-cloud',
+    site: 'api-cloud.ru',
+    login: 'ocenka@example.com',
+    password: 'kabinet-parol',
     fields: [
-      { name: "Токен", value: "ac_7f3e9b2d41c8a6e05f1b", secret: true },
-      { name: "Тариф", value: "Росреестр, 0,35 ₽ за объект", secret: false },
+      { name: 'Токен', value: 'ac_7f3e9b2d41c8a6e05f1b', secret: true },
+      { name: 'Тариф', value: 'Росреестр, 0,35 ₽ за объект', secret: false }
     ],
     version: 2,
-    by: "3bf93056",
+    by: '3bf93056'
   },
   {
-    id: "a5",
-    scope: "shared",
-    title: "Сервер базы",
-    site: "db.example.com:22",
-    login: "deploy",
-    password: "ssh-key-tozhe-mozhno",
+    id: 'a5',
+    scope: 'shared',
+    title: 'Сервер базы',
+    site: 'db.example.com:22',
+    login: 'deploy',
+    password: 'ssh-key-tozhe-mozhno',
     fields: [],
     version: 4,
-    by: "3bf93056",
-  },
-];
+    by: '3bf93056'
+  }
+]
 
 const info: VaultInfo = {
-  invite: "a".repeat(128),
+  invite: 'a'.repeat(128),
   writable: true,
   peers: 2,
   length: 42,
-  accepted: true,
-};
+  accepted: true
+}
 
 export function sampleBackend(
   update: UpdateStatus = {
-    state: "available",
-    current: "0.0.4",
-    version: "0.1.0",
-    notes: "Скины как в Winamp, новый интерфейс.",
-  },
+    state: 'available',
+    current: '0.0.4',
+    version: '0.1.0',
+    notes: 'Скины как в Winamp, новый интерфейс.'
+  }
 ): Backend {
   return {
-    async invoke<T>(
-      command: string,
-      args?: Record<string, unknown>,
-    ): Promise<T> {
-      if (command === "uptime_ms") return 640 as T;
-      if (command === "update_status") return update as T;
-      if (command === "update_now") return undefined as T;
-      if (command !== "core_call")
-        throw new Error("Нет такой команды: " + command);
-      const method = args?.method;
-      const params = args?.params as NewEntry | undefined;
+    async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+      if (command === 'uptime_ms') return 640 as T
+      if (command === 'update_status') return update as T
+      if (command === 'update_now') return undefined as T
+      if (command !== 'core_call') throw new Error('Нет такой команды: ' + command)
+      const method = args?.method
+      const params = args?.params as NewEntry | undefined
       switch (method) {
-        case "exists":
-          return true as T;
-        case "open":
-        case "info":
-          return info as T;
-        case "list":
-          return [...entries].sort((a, b) =>
-            a.title.localeCompare(b.title),
-          ) as T;
-        case "put": {
-          const p = params!;
-          const prev = entries.find((e) => e.id === p.id);
-          if (prev) Object.assign(prev, p, { version: prev.version + 1 });
+        // Образец: сундук есть, пин-код задан и введён; пин-код образца — 000000
+        case 'status':
+          return { exists: true, pin: true, unlocked: true, wait: 0 } as T
+        case 'unlock':
+          return ((args?.params as { pin: string }).pin === '000000' ? { ok: true, info } : { ok: false, left: 4 }) as T
+        case 'lock':
+        case 'reset':
+          return true as T
+        case 'open':
+        case 'setPin':
+        case 'info':
+          return info as T
+        case 'list':
+          return [...entries].sort((a, b) => a.title.localeCompare(b.title)) as T
+        case 'put': {
+          const p = params!
+          const prev = entries.find((e) => e.id === p.id)
+          if (prev) Object.assign(prev, p, { version: prev.version + 1 })
           else
             entries.push({
               ...p,
               id: String(Date.now()),
               fields: [],
               version: 1,
-              by: "c95c9058",
-            });
-          return (p.id ?? "new") as T;
+              by: 'c95c9058'
+            })
+          return (p.id ?? 'new') as T
         }
       }
-      throw new Error("Нет такого запроса: " + String(method));
+      throw new Error('Нет такого запроса: ' + String(method))
     },
     async listen() {
-      return () => {};
-    },
-  };
+      return () => {}
+    }
+  }
 }

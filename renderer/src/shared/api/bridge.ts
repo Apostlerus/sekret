@@ -2,7 +2,7 @@
 //
 // В приложении запросы идут в Tauri: core_call — в ядро (core/main.js), остальное — в Rust (src-tauri/src).
 // На витрине UI kit (kit.html, обычный браузер) Tauri нет: там стоит образец (sample.ts) — setBackend.
-import type { CoreEvent, Entry, NewEntry, UpdateStatus, VaultInfo } from './types'
+import type { CoreEvent, CoreStatus, Entry, NewEntry, UnlockResult, UpdateStatus, VaultInfo } from './types'
 
 export interface Backend {
   invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>
@@ -29,8 +29,15 @@ const call = async <T>(method: string, params?: unknown) => (await current()).in
 
 export const api = {
   // Ядро
-  exists: () => call<boolean>('exists'),
-  open: (invite?: string) => call<VaultInfo>('open', invite ? { invite } : undefined),
+  status: () => call<CoreStatus>('status'),
+  // Новый сундук (без invite) или вход по приглашению; pin — пин-код этого устройства
+  open: (params: { pin: string; invite?: string }) => call<VaultInfo>('open', params),
+  // Сундук до пин-кода: задать пин-код
+  setPin: (pin: string) => call<VaultInfo>('setPin', { pin }),
+  unlock: (pin: string) => call<UnlockResult>('unlock', { pin }),
+  lock: () => call<boolean>('lock'),
+  // «Забыли пин-код»: стереть сундук с устройства
+  reset: () => call<boolean>('reset'),
   info: () => call<VaultInfo>('info'),
   list: () => call<Entry[]>('list'),
   put: (entry: NewEntry) => call<string>('put', entry),

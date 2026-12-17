@@ -63,13 +63,18 @@ const call = (method, params) =>
 
 const pong = await call('ping')
 if (pong !== 'pong') fail('ping вернул ' + JSON.stringify(pong))
-const info = await call('open')
+const info = await call('open', { pin: '271828' })
 if (!info || info.invite?.length !== 128) fail('open вернул ' + JSON.stringify(info))
+// Пин-код: под замком записи не отдаются, после верного пин-кода — снова да (Argon2id и secretbox на этой системе)
+await call('lock')
+if (!(await call('list').then(() => false, () => true))) fail('под замком ядро отдало записи')
+if ((await call('unlock', { pin: '000000' })).ok) fail('неверный пин-код принят')
+if (!(await call('unlock', { pin: '271828' })).ok) fail('верный пин-код не принят')
 await call('put', { scope: 'shared', title: 'Проверка', site: 'example.com', login: 'a', password: 'b' })
 await call('put', { scope: 'personal', title: 'Личное', site: '', login: 'c', password: 'd' })
 const list = await call('list')
 if (list.length !== 2) fail('в списке ' + list.length + ' записей вместо 2')
-console.log(`ядро на ${process.platform}-${process.arch}: ping, сундук, две записи (${list.map((e) => e.scope).join(', ')})`)
+console.log(`ядро на ${process.platform}-${process.arch}: ping, сундук с пин-кодом, замок, две записи (${list.map((e) => e.scope).join(', ')})`)
 
 // Окно закрылось — ядро должно выйти само
 conn.end()

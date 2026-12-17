@@ -13,14 +13,18 @@ function openView(store) {
   })
 }
 
-async function openBase(store, { key = null, encryptionKey, ackInterval = 1000, wakeup, apply }) {
-  if (!encryptionKey) throw new Error('Базу без ключа шифрования открыть нельзя')
+// encryptionKey — ключ сундука: при создании и входе. Дальше Autobase берёт его из своего хранилища,
+// где он лежит зашифрованным через blindEncryption (core/pin.js)
+async function openBase(store, { key = null, encryptionKey = null, blindEncryption = null, ackInterval = 1000, wakeup, apply }) {
+  if (!encryptionKey && !blindEncryption) throw new Error('Базу без ключа шифрования открыть нельзя')
   const base = new Autobase(store, key, {
     open: openView,
     apply,
     optimistic: true,
     valueEncoding: 'json',
+    encrypted: true,
     encryptionKey,
+    blindEncryption,
     ackInterval,
     wakeup
   })

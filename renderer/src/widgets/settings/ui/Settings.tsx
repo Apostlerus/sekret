@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { SkinPicker } from '@/features/switch-skin'
 import { api } from '@/shared/api'
-import { Button, Dialog, Heading, IconButton, SettingsIcon, Text } from '@/shared/ui'
+import { LOCK_AFTER_OPTIONS, lockAfterMinutes, setLockAfterMinutes } from '@/shared/lib'
+import { Button, Dialog, Heading, IconButton, Select, SettingsIcon, Text } from '@/shared/ui'
 import s from './Settings.module.css'
 
 // Кнопка-шестерёнка и окно «Настройки»: скин и сведения о программе.
@@ -35,12 +36,36 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
       <Section title="Скин" hint="Только на этом устройстве">
         <SkinPicker />
       </Section>
+      <Section title="Блокировка" hint="После простоя окно закрывается, нужен пин-код">
+        <LockAfter />
+      </Section>
       <Section title="О программе">
         <Text tone="muted" size="s">
           Секретница{version ? `, версия ${version}` : ''}. Обновления приходят с GitHub, ставятся по кнопке «Обновить» над списком.
         </Text>
       </Section>
     </Dialog>
+  )
+}
+
+const minutes = (n: number) => (n === 1 ? '1 минуту' : `${n} минут`)
+
+function LockAfter() {
+  const [value, setValue] = useState(lockAfterMinutes())
+  return (
+    <div className={s.row}>
+      <Text>Блокировать через</Text>
+      <Select
+        name="lockAfter"
+        value={String(value)}
+        onChange={(e) => {
+          const n = Number(e.target.value)
+          setLockAfterMinutes(n)
+          setValue(n)
+        }}
+        options={LOCK_AFTER_OPTIONS.map((n) => ({ value: String(n), label: minutes(n) }))}
+      />
+    </div>
   )
 }
 

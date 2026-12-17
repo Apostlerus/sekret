@@ -2,7 +2,7 @@
 // Окна запускать с WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<порт>.
 // Сценарий: main создаёт сундук, b входит по приглашению, main добавляет запись с сайтом и своим полем «Токен»,
 // b видит её и через «Изменить» меняет пароль и добавляет открытое поле, main видит версию 2; личная запись main до b не доходит;
-// глаз у пароля и выбор скина в настройках работают. Окно — React (renderer/), элементы ищем по data-role и name.
+// замок кнопкой и по простою, пин-код; глаз у пароля и выбор скина в настройках работают. Окно — React (renderer/), элементы ищем по data-role и name.
 // Запуск: sekret.exe --name wa, sekret.exe --name wb, затем node tools/walk.mjs 9301
 const ports = process.argv.slice(2).map(Number)
 if (ports.length === 0) ports.push(9301)
@@ -88,6 +88,11 @@ const flat = (s) => s.replace(/\s+/g, ' ').trim()
 await main.until('экран входа в main', has('[data-role=create]'))
 await b.until('экран входа в b', has('[data-role=create]'))
 
+// Пин-код у каждого устройства свой
+const PIN_A = '271828'
+const PIN_B = '314159'
+await main.eval(fill('[name=pin]', PIN_A))
+await main.eval(fill('[name=pin2]', PIN_A))
 await main.eval(click('[data-role=create]'))
 await main.until('main открыл сундук', has(LIST))
 say('main: сундук создан')
@@ -97,6 +102,8 @@ const invite = await main.eval("window.__TAURI__.core.invoke('core_call', { meth
 say('приглашение: ' + invite.length + ' знаков')
 
 await b.eval(fill('input[name=invite]', invite))
+await b.eval(fill('[name=pin]', PIN_B))
+await b.eval(fill('[name=pin2]', PIN_B))
 await b.eval(click('[data-role=join]'))
 await b.until('b вошёл', has(LIST))
 await b.until('b принят', `${text('[data-role=status]')}.includes('принято')`)
@@ -174,6 +181,31 @@ if (bList.some((e) => e.title === 'Мой банк')) throw new Error('личн�
 say('через 8 с у b записей: ' + bList.length + ', личной записи main среди них нет')
 const tabs = (p) => p.eval("[...document.querySelectorAll('[role=tablist] button')].map((b) => b.innerText.replace(/\\s+/g, ' ')).join(' | ')")
 say('вкладки main: ' + (await tabs(main)) + '; b: ' + (await tabs(b)))
+
+// Замок: кнопка в шапке; под замком ядро записей не отдаёт; неверный пин-код — ошибка, верный — список
+await b.eval(click('[data-role=lock]'))
+await b.until('замок в b', has('[data-role=lock-page]'), 5000)
+const lockedList = await b.eval("window.__TAURI__.core.invoke('core_call', { method: 'list' }).then(() => 'отдало', (e) => String(e))")
+if (!String(lockedList).includes('заблокирована')) throw new Error('под замком ядро ответило: ' + lockedList)
+await b.eval(fill('[data-role=unlock-form] [name=pin]', '000000'))
+await b.eval(`(document.querySelector('[data-role=unlock-form]').requestSubmit(), true)`)
+await b.until('ошибка неверного пин-кода', `${text('[data-role=pin-error]')}.includes('Осталось')`, 5000)
+say('замок: ядро не отдаёт записи («' + lockedList + '»), неверный пин-код: «' + (await b.eval(text('[data-role=pin-error]'))) + '»')
+await b.eval(fill('[data-role=unlock-form] [name=pin]', PIN_B))
+await b.eval(`(document.querySelector('[data-role=unlock-form]').requestSubmit(), true)`)
+await b.until('b открыт пин-кодом', has(LIST), 10000)
+await b.until('записи после замка', `${text(LIST)}.includes('Почта бухгалтерии')`, 10000)
+say('верный пин-код открыл b, записи на месте')
+
+// Простой: блокировка через 6 с (в настройках минимум минута — здесь короче, через то же хранилище)
+await b.eval(`(localStorage.setItem('sekret.lockAfter', '0.1'), true)`)
+const idleFrom = Date.now()
+await b.until('замок по простою', has('[data-role=lock-page]'), 20000)
+say(`простой: замок через ${((Date.now() - idleFrom) / 1000).toFixed(1)} с`)
+await b.eval(`(localStorage.setItem('sekret.lockAfter', '1'), true)`)
+await b.eval(fill('[data-role=unlock-form] [name=pin]', PIN_B))
+await b.eval(`(document.querySelector('[data-role=unlock-form]').requestSubmit(), true)`)
+await b.until('b открыт после простоя', has(LIST), 10000)
 
 // Скин: шестерёнка в шапке открывает «Настройки», щелчок по образцу меняет окно и запоминается
 const skinBefore = await b.eval('document.documentElement.dataset.skin')

@@ -32,6 +32,17 @@ export interface NewEntry {
   fields: Field[]
 }
 
+// Что показать при запуске: есть ли сундук, задан ли пин-код, введён ли. wait — мс до следующей попытки
+export interface CoreStatus {
+  exists: boolean
+  pin: boolean
+  unlocked: boolean
+  wait: number
+}
+
+// Ввод пин-кода: вошли или нет; left — сколько попыток до паузы, wait — мс паузы
+export type UnlockResult = { ok: true; info: VaultInfo } | { ok: false; left?: number; wait?: number }
+
 export interface VaultInfo {
   invite: string
   writable: boolean

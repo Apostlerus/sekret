@@ -7,12 +7,12 @@ import { VaultHeader } from '@/widgets/vault-header'
 import s from './VaultPage.module.css'
 
 // Открытый сундук: шапка, записи, внизу время запуска и версия
-export function VaultPage({ info, version }: { info: VaultInfo; version?: string }) {
+export function VaultPage({ info, version, onLock }: { info: VaultInfo; version?: string; onLock: () => void }) {
   const [query, setQuery] = useState('')
   return (
     <VaultProvider initial={info}>
       <div className={s.root}>
-        <VaultHeader query={query} onQuery={setQuery} />
+        <VaultHeader query={query} onQuery={setQuery} onLock={onLock} />
         <main className={s.main}>
           <EntryBoard query={query} />
         </main>

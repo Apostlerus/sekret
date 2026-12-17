@@ -1,19 +1,24 @@
 import { useState } from 'react'
+import { PinFields, pinProblem } from '@/entities/pin'
 import { api, type VaultInfo } from '@/shared/api'
 import { Button, Input, LockIcon, Text } from '@/shared/ui'
 import s from './OpenVault.module.css'
 
-// Первый запуск: создать свой сундук или войти в чужой по приглашению
+// Первый запуск: пин-код этого устройства, затем создать свой сундук или войти в чужой по приглашению
 export function OpenVault({ onOpen }: { onOpen: (info: VaultInfo) => void }) {
+  const [pin, setPin] = useState('')
+  const [repeat, setRepeat] = useState('')
   const [invite, setInvite] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   const open = async (code?: string) => {
+    const problem = pinProblem(pin, repeat)
+    if (problem) return setError(problem)
     setBusy(true)
     setError('')
     try {
-      onOpen(await api.open(code))
+      onOpen(await api.open(code ? { pin, invite: code } : { pin }))
     } catch (e) {
       setError(String(e))
       setBusy(false)
@@ -22,6 +27,7 @@ export function OpenVault({ onOpen }: { onOpen: (info: VaultInfo) => void }) {
 
   return (
     <div className={s.root}>
+      <PinFields pin={pin} repeat={repeat} onPin={setPin} onRepeat={setRepeat} />
       <Button variant="primary" size="l" block icon={<LockIcon />} disabled={busy} onClick={() => open()} data-role="create">
         Создать сундук
       </Button>

@@ -1,11 +1,12 @@
 import { VaultStatus } from '@/entities/vault'
 import { InviteButton } from '@/features/invite-member'
+import { LockButton } from '@/features/lock-vault'
 import { Bar, Heading, Input, Logo, SearchIcon } from '@/shared/ui'
 import { SettingsButton } from '@/widgets/settings'
 import s from './VaultHeader.module.css'
 
-// Шапка сундука: значок, поиск, «Пригласить», настройки, строка состояния
-export function VaultHeader({ query, onQuery }: { query: string; onQuery: (query: string) => void }) {
+// Шапка сундука: значок, поиск, «Пригласить», настройки, замок, строка состояния
+export function VaultHeader({ query, onQuery, onLock }: { query: string; onQuery: (query: string) => void; onLock: () => void }) {
   return (
     <Bar>
       <div className={s.brand}>
@@ -25,6 +26,7 @@ export function VaultHeader({ query, onQuery }: { query: string; onQuery: (query
       />
       <InviteButton />
       <SettingsButton labeled />
+      <LockButton onLock={onLock} />
       <div className={s.status}>
         <VaultStatus />
       </div>

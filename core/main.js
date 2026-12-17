@@ -7,8 +7,10 @@
 //
 // Запуск: bare core/main.js <папка данных>
 // Под Node тоже запускается (так работают проверки): node core/main.js <папка данных>
+const fs = require('fs')
 const path = require('path')
 const Vault = require('./vault')
+const { Pin } = require('./pin')
 
 const isBare = typeof Bare !== 'undefined'
 const argv = isBare ? Bare.argv : process.argv
@@ -88,7 +90,8 @@ function emit(event, data) {
     event,
     setTimeout(() => {
       timers.delete(event)
-      send({ event, data: vault.info() })
+      // Пока заблокировано, приглашение и прочее в окно не уходит: только знак, что сундук изменился
+      send({ event, data: unlocked ? vault.info() : null })
     }, 50)
   )
 }
@@ -97,16 +100,79 @@ const vault = new Vault(dir, emit)
 const personal = new Vault(path.join(dir, 'personal'), () => {}, { network: false })
 const pick = (scope) => (scope === 'personal' ? personal : vault)
 
+// Пин-код устройства (core/pin.js). Сундук открывается только после него.
+// Заблокировано (lock, простой в окне): сундук остаётся открытым и синхронизируется с командой,
+// но записи ядро не отдаёт и не принимает, пока пин-код не введут снова
+const pin = new Pin(dir)
+let unlocked = false
+let opened = false
+
+async function openBoth(invite = null) {
+  const blind = pin.blind()
+  const info = await vault.open(invite, { blind })
+  await personal.open(null, { blind })
+  opened = true
+  return info
+}
+
+function needUnlocked() {
+  if (!unlocked) throw new Error('Секретница заблокирована: нужен пин-код')
+}
+
 const api = {
+  // Что показать в окне: exists — сундук на устройстве есть; pin — пин-код задан; unlocked — введён;
+  // wait — сколько мс ждать после неверных попыток
+  status: () => ({ exists: vault.exists(), pin: pin.exists(), unlocked, wait: pin.wait() }),
+  // Новый сундук или вход по приглашению; params.pin — пин-код этого устройства
   open: async (params) => {
-    const info = await vault.open(params && params.invite)
-    await personal.open()
+    if (vault.exists()) throw new Error('Сундук на этом устройстве уже есть')
+    pin.create(params && params.pin)
+    const info = await openBoth(params && params.invite)
+    unlocked = true
     return info
   },
-  info: async () => ({ ...vault.info(), accepted: await vault.accepted() }),
+  // Сундук без пин-кода (до 0.0.9): задать пин-код. Ключ сундука Autobase перешифрует сам при открытии
+  setPin: async (params) => {
+    if (!vault.exists()) throw new Error('Сундука на этом устройстве нет')
+    if (pin.exists()) throw new Error('Пин-код уже задан')
+    pin.create(params && params.pin)
+    const info = await openBoth()
+    unlocked = true
+    return info
+  },
+  // Ввод пин-кода: { ok: true, info } или { ok: false, left, wait }
+  unlock: async (params) => {
+    const res = pin.verify(params && params.pin)
+    if (!res.ok) return res
+    const info = opened ? vault.info() : await openBoth()
+    unlocked = true
+    return { ok: true, info }
+  },
+  lock: () => {
+    unlocked = false
+    return true
+  },
+  // «Забыли пин-код»: стереть сундук с этого устройства. Общие записи вернутся при новом входе по
+  // приглашению, личные пропадут. Только из заблокированного состояния
+  reset: async () => {
+    if (unlocked) throw new Error('Сначала заблокируйте Секретницу')
+    await Promise.allSettled([vault.close(), personal.close()])
+    fs.rmSync(dir, { recursive: true, force: true })
+    pin.key = null
+    opened = false
+    return true
+  },
+  info: async () => {
+    needUnlocked()
+    return { ...vault.info(), accepted: await vault.accepted() }
+  },
   // params.scope: 'shared' (по умолчанию) или 'personal'
-  put: (params) => pick(params && params.scope).put(params),
+  put: (params) => {
+    needUnlocked()
+    return pick(params && params.scope).put(params)
+  },
   list: async () => {
+    needUnlocked()
     const tag = (scope) => (e) => ({ ...e, scope })
     const all = [...(await vault.list()).map(tag('shared')), ...(await personal.list()).map(tag('personal'))]
     return all.sort((a, b) => a.title.localeCompare(b.title))

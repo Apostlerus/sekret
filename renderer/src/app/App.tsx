@@ -1,36 +1,57 @@
 import { useCallback, useEffect, useState } from 'react'
 import { UpdateBanner } from '@/features/apply-update'
+import { LockPage } from '@/pages/lock'
 import { SetupPage } from '@/pages/setup'
 import { VaultPage } from '@/pages/vault'
 import { api, type UpdateStatus, type VaultInfo } from '@/shared/api'
+import { useIdle } from '@/shared/lib'
 import { Text, ToastProvider } from '@/shared/ui'
 
-type Screen = { kind: 'loading' } | { kind: 'setup' } | { kind: 'vault'; info: VaultInfo } | { kind: 'error'; message: string }
+type Screen =
+  | { kind: 'loading' }
+  | { kind: 'setup' }
+  | { kind: 'set-pin' }
+  | { kind: 'locked'; wait: number }
+  | { kind: 'vault'; info: VaultInfo }
+  | { kind: 'error'; message: string }
 
-// Корень окна: плашка обновления над всеми экранами, дальше — вход или сундук
+// Корень окна: плашка обновления над всеми экранами, дальше — первый запуск, пин-код или сундук
 export function App() {
   const [screen, setScreen] = useState<Screen>({ kind: 'loading' })
   const [version, setVersion] = useState<string>()
 
-  useEffect(() => {
-    ;(async () => {
-      try {
-        // Сундук уже есть на устройстве — открываем сразу, без экрана входа
-        if (await api.exists()) setScreen({ kind: 'vault', info: await api.open() })
-        else setScreen({ kind: 'setup' })
-      } catch (e) {
-        setScreen({ kind: 'error', message: String(e) })
-      }
-    })()
+  const start = useCallback(async () => {
+    try {
+      const st = await api.status()
+      if (!st.exists) setScreen({ kind: 'setup' })
+      else if (!st.pin) setScreen({ kind: 'set-pin' })
+      else setScreen({ kind: 'locked', wait: st.wait })
+    } catch (e) {
+      setScreen({ kind: 'error', message: String(e) })
+    }
   }, [])
 
+  useEffect(() => {
+    void start()
+  }, [start])
+
+  const open = useCallback((info: VaultInfo) => setScreen({ kind: 'vault', info }), [])
+  const lock = useCallback(async () => {
+    try {
+      await api.lock()
+    } finally {
+      setScreen({ kind: 'locked', wait: 0 })
+    }
+  }, [])
   const onStatus = useCallback((u: UpdateStatus) => setVersion(u.current), [])
 
   return (
     <ToastProvider>
       <UpdateBanner onStatus={onStatus} />
-      {screen.kind === 'setup' && <SetupPage onOpen={(info) => setScreen({ kind: 'vault', info })} />}
-      {screen.kind === 'vault' && <VaultPage info={screen.info} version={version} />}
+      {screen.kind === 'setup' && <SetupPage onOpen={open} />}
+      {screen.kind === 'set-pin' && <LockPage mode="set" onOpen={open} onReset={start} />}
+      {screen.kind === 'locked' && <LockPage mode="unlock" wait={screen.wait} onOpen={open} onReset={start} />}
+      {screen.kind === 'vault' && <OpenVault info={screen.info} version={version} onLock={lock} />}
       {screen.kind === 'error' && (
         <Text tone="danger" style={{ display: 'block', padding: 24 }}>
           Ядро не открылось: {screen.message}
@@ -38,4 +59,10 @@ export function App() {
       )}
     </ToastProvider>
   )
+}
+
+// Открытый сундук закрывается после простоя (минуты — в «Настройках»)
+function OpenVault({ info, version, onLock }: { info: VaultInfo; version?: string; onLock: () => void }) {
+  useIdle(onLock)
+  return <VaultPage info={info} version={version} onLock={onLock} />
 }

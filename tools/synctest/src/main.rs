@@ -95,12 +95,12 @@ fn until(what: &str, mut f: impl FnMut() -> Result<bool, String>) -> Result<u128
 fn run(bare: &Path, root: &Path, data: &Path) -> Result<(), String> {
     let t0 = Instant::now();
     let mut a = Core::start("a", bare, root, data);
-    let info_a = a.call("open", json!({}))?;
+    let info_a = a.call("open", json!({ "pin": "271828" }))?;
     println!("A открыл сундук за {} мс", t0.elapsed().as_millis());
     let invite = info_a["invite"].as_str().ok_or("нет приглашения")?.to_string();
 
     let mut b = Core::start("b", bare, root, data);
-    b.call("open", json!({ "invite": invite }))?;
+    b.call("open", json!({ "invite": invite, "pin": "314159" }))?;
     println!("B открыл сундук по приглашению");
 
     let ms = until("B принят писателем", || Ok(b.call("info", json!({}))?["accepted"] == json!(true)))?;
