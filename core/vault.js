@@ -39,10 +39,12 @@
 //   { type: 'device.box', pk }                     открытый ключ ящика устройства: им запечатывают ключ новой эпохи
 //   { type: 'epoch.moved', key, epoch, seals }     сундук переехал; seals — { устройство: печать } (только админ, помощник)
 //   { type: 'epoch.join', key }                    в старой базе: мой журнал в новой — key
-//   { type: 'epoch.init', epoch, prev, role, name, members, revoked }   первая запись новой эпохи
+//   { type: 'epoch.init', epoch, prev, role, name, members, tabs, revoked }   первая запись новой эпохи
 //   { type: 'epoch.carry', entries }               записи, перенесённые из прежней эпохи (только создатель эпохи)
 //   { type: 'epoch.admit', old, key }              в новой базе: устройство old переехало с журналом key
 //   { type: 'entry.put', id, title, site, login, password, note, fields }   title — у записей до 0.1.0, новые его не задают
+//   { type: 'tab.put', id, name, order }          своя вкладка сундука (админ и помощник): создать или переименовать
+//   { type: 'tab.del', id }                        убрать вкладку; записи остаются, метка у них просто не показывается
 //   { type: 'entry.trash', id, at }                в корзину (at — часы того, кто удалил)
 //   { type: 'entry.restore', id }                  из корзины обратно
 //   { type: 'entry.purge', id }                    навсегда: из вида базы; в журнале остаётся зашифрованным до переезда
@@ -57,7 +59,10 @@
 //   meta/moved        { key, epoch, seals, by }        в старой базе: куда переехал сундук
 //   meta/init         { by, epoch, prev, revoked }     у новой эпохи — с какой базы она продолжается и кого отозвали
 //   meta/roles        {}                               роли включены: вход только по приглашению с подтверждением
-//   entry/<id>        { id, title, site, login, password, note, fields, version, by, trashed }
+//   tab/<id>          { name, order }                  своя вкладка
+//   entry/<id>        { id, title, site, login, password, note, fields, tabs, version, by, trashed }
+// tabs — в каких своих вкладках запись (id вкладок, как метки: может быть в нескольких). Старые версии tabs не присылают —
+// тогда у записи остаются прежние
 //   tochange/<id>     { done }                         запись, которую отозванный мог видеть: пароль надо сменить
 // trashed — { at, by }, пока запись в корзине; правка записи в корзине её не возвращает, возвращает только restore
 // fields — свои поля записи сверх логина и пароля: [{ name, value, secret }], например токен API.
@@ -120,6 +125,12 @@ function cleanFields(fields) {
     }))
     .filter((f) => f.name || f.value)
 }
+const MAX_TABS = 32
+const isTabId = (id) => typeof id === 'string' && /^[0-9a-z]{1,16}$/.test(id)
+function cleanTabs(tabs) {
+  if (!Array.isArray(tabs)) return []
+  return [...new Set(tabs.filter(isTabId))].slice(0, MAX_TABS)
+}
 const unhex = (str) => b4a.from(str, 'hex')
 const isKey = (str) => typeof str === 'string' && /^[0-9a-f]{64}$/.test(str)
 const cleanName = (name) =>
@@ -173,6 +184,9 @@ async function apply(nodes, view, host) {
       await view.put('meta/roles', {})
       await view.put('device/' + writer, {})
       await view.put('member/' + writer, { role: myRole, name: cleanName(op.name), by: writer })
+      for (const t of Array.isArray(op.tabs) ? op.tabs.slice(0, MAX_TABS) : []) {
+        if (t && isTabId(t.id) && t.name) await view.put('tab/' + t.id, { name: String(t.name).slice(0, 40), order: Number(t.order) || 0 })
+      }
       for (const m of Array.isArray(op.members) ? op.members.slice(0, 1000) : []) {
         if (!m || !isKey(m.old) || m.old === writer || !ROLES.includes(m.role)) continue
         await view.put('carry/' + m.old, { role: m.role, name: cleanName(m.name) })
@@ -193,6 +207,7 @@ async function apply(nodes, view, host) {
           password: String(e.password || ''),
           note: String(e.note || '').slice(0, 10000),
           fields: cleanFields(e.fields),
+          tabs: cleanTabs(e.tabs),
           version: Number(e.version) || 1,
           by: String(e.by || '').slice(0, 8),
           trashed: e.trashed && typeof e.trashed === 'object' ? { at: Number(e.trashed.at) || 0, by: String(e.trashed.by || '').slice(0, 8) } : null
@@ -316,10 +331,33 @@ async function apply(nodes, view, host) {
         password: String(op.password || ''),
         note: String(op.note || '').slice(0, 10000),
         fields: cleanFields(op.fields),
+        tabs: Array.isArray(op.tabs) ? cleanTabs(op.tabs) : prev === null ? [] : prev.value.tabs || [],
         version: prev === null ? 1 : prev.value.version + 1,
         by: writer.slice(0, 8),
         trashed: prev === null ? null : prev.value.trashed || null
       })
+      continue
+    }
+
+    if (op.type === 'tab.put') {
+      if (!can.invite(role) || !isTabId(op.id)) continue
+      const name = String(op.name || '')
+        .trim()
+        .slice(0, 40)
+      if (!name) continue
+      const prev = await view.get('tab/' + op.id)
+      if (prev === null) {
+        let count = 0
+        for await (const _ of view.createReadStream({ gt: 'tab/', lt: 'tab0' })) count++
+        if (count >= MAX_TABS) continue
+      }
+      await view.put('tab/' + op.id, { name, order: Number(op.order) || 0 })
+      continue
+    }
+
+    if (op.type === 'tab.del') {
+      if (!can.invite(role) || !isTabId(op.id)) continue
+      await view.del('tab/' + op.id)
       continue
     }
 
@@ -462,7 +500,8 @@ class Vault {
       const stream = this.store.replicate(conn)
       this.wakeup.addStream(stream)
       this.onchange('peers', this.swarm.connections.size)
-      conn.on('close', () => this.onchange('peers', this.swarm.connections.size))
+      // После close сундука swarm уже null: соединения закрываются позже
+      conn.on('close', () => this.swarm && this.onchange('peers', this.swarm.connections.size))
       conn.on('error', () => {})
     })
     this.pairing = new BlindPairing(this.swarm, { poll: 5000 })
@@ -712,6 +751,7 @@ class Vault {
     }
     const entries = []
     for await (const { value } of old.view.createReadStream({ gt: 'entry/', lt: 'entry0' })) entries.push(value)
+    const tabs = await this.tabs()
     const mine = await old.view.get('member/' + me)
     const myRole = this.role
     const encryptionKey = hex(crypto.randomBytes(32))
@@ -724,6 +764,7 @@ class Vault {
       role: myRole,
       name: mine ? mine.value.name : '',
       members,
+      tabs,
       revoked: [name || key.slice(0, 8)]
     })
     for (let i = 0; i < entries.length; i += 100) await next.append({ type: 'epoch.carry', entries: entries.slice(i, i + 100) })
@@ -918,10 +959,10 @@ class Vault {
     }
   }
 
-  async put({ id = null, title = '', site = '', login, password, note = '', fields = [] }) {
+  async put({ id = null, title = '', site = '', login, password, note = '', fields = [], tabs = [] }) {
     await this.needWrite()
     const entryId = id || hex(crypto.randomBytes(8))
-    await this.base.append({ type: 'entry.put', id: entryId, title, site, login, password, note, fields: cleanFields(fields) })
+    await this.base.append({ type: 'entry.put', id: entryId, title, site, login, password, note, fields: cleanFields(fields), tabs: cleanTabs(tabs) })
     await this.base.update()
     return entryId
   }
@@ -943,6 +984,36 @@ class Vault {
     return true
   }
 
+  // Свои вкладки сундука по порядку: [{ id, name, order }]
+  async tabs() {
+    if (!this.base) return []
+    const out = []
+    for await (const { key, value } of this.base.view.createReadStream({ gt: 'tab/', lt: 'tab0' })) out.push({ id: key.slice('tab/'.length), ...value })
+    return out.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+  }
+
+  // Создать или переименовать вкладку (id нет — новая); вкладки меняют админ и помощник
+  async putTab({ id = null, name, order = null }) {
+    await this.needWrite()
+    if (!can.invite(this.role)) throw new Error('Вкладки меняют админ и помощник')
+    if (!String(name || '').trim()) throw new Error('У вкладки нужно название')
+    const tabs = await this.tabs()
+    const tabId = id || hex(crypto.randomBytes(5))
+    const prev = tabs.find((t) => t.id === tabId)
+    const nextOrder = order !== null ? Number(order) : prev ? prev.order : tabs.reduce((m, t) => Math.max(m, t.order), 0) + 1
+    await this.base.append({ type: 'tab.put', id: tabId, name: String(name).trim(), order: nextOrder })
+    await this.base.update()
+    return tabId
+  }
+
+  async delTab(id) {
+    await this.needWrite()
+    if (!can.invite(this.role)) throw new Error('Вкладки меняют админ и помощник')
+    await this.base.append({ type: 'tab.del', id })
+    await this.base.update()
+    return true
+  }
+
   async list() {
     if (!this.base) return []
     await this.base.update()
@@ -951,7 +1022,14 @@ class Vault {
     for await (const { key, value } of this.base.view.createReadStream({ gt: 'tochange/', lt: 'tochange0' }))
       change.set(key.slice('tochange/'.length), value.done ? 'done' : 'todo')
     for await (const { value } of this.base.view.createReadStream({ gt: 'entry/', lt: 'entry0' }))
-      out.push({ ...value, note: value.note || '', fields: value.fields || [], trashed: value.trashed || null, change: change.get(value.id) || null })
+      out.push({
+        ...value,
+        note: value.note || '',
+        fields: value.fields || [],
+        tabs: value.tabs || [],
+        trashed: value.trashed || null,
+        change: change.get(value.id) || null
+      })
     return out
   }
 

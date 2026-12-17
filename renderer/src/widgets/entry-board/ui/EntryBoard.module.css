@@ -17,3 +17,9 @@
   padding: var(--space-5);
   text-align: center;
 }
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}

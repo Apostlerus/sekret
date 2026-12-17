@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FieldsEditor, filledFields, type ScopeFilter } from '@/entities/entry'
+import { customTab, FieldsEditor, filledFields, TabChips, type ScopeFilter } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
 import { api, type Field, type Scope } from '@/shared/api'
 import { Button, Input, PasswordInput, PlusIcon, Select, useToast } from '@/shared/ui'
@@ -10,17 +10,25 @@ const empty = { site: '', login: '', password: '', note: '' }
 // Новая запись. Общая или личная: по умолчанию туда, где открыта вкладка; со вкладки «Все» — в общее
 // sharedAllowed — можно ли писать в общий сундук («только просмотр» добавляет лишь личные записи)
 export function AddEntry({ tab, sharedAllowed = true }: { tab: ScopeFilter; sharedAllowed?: boolean }) {
-  const { refresh } = useVault()
+  const { refresh, tabs } = useVault()
+  // Со своей вкладки запись ложится в неё (и в её сундук — общий или личный)
+  const custom = customTab(tab)
   const toast = useToast()
   const [form, setForm] = useState(empty)
   // Свои поля сверх логина и пароля: токен, ключ API
   const [fields, setFields] = useState<Field[]>([])
-  const initial = (): Scope => (tab === 'personal' || !sharedAllowed ? 'personal' : 'shared')
+  const initial = (): Scope =>
+    custom ? (custom.scope === 'shared' && !sharedAllowed ? 'personal' : custom.scope) : tab === 'personal' || !sharedAllowed ? 'personal' : 'shared'
   const [scope, setScope] = useState<Scope>(initial)
+  const initialTabs = () => (custom && custom.scope === initial() ? [custom.id] : [])
+  const [inTabs, setInTabs] = useState<string[]>(initialTabs)
   // Пароль после добавления снова под точками: поле пересоздаётся с новым ключом
   const [round, setRound] = useState(0)
 
-  useEffect(() => setScope(initial()), [tab, sharedAllowed])
+  useEffect(() => {
+    setScope(initial())
+    setInTabs(initialTabs())
+  }, [tab, sharedAllowed])
 
   const set = (key: keyof typeof empty) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
 
@@ -31,9 +39,10 @@ export function AddEntry({ tab, sharedAllowed = true }: { tab: ScopeFilter; shar
       onSubmit={async (e) => {
         e.preventDefault()
         try {
-          await api.put({ scope, ...form, fields: filledFields(fields) })
+          await api.put({ scope, ...form, fields: filledFields(fields), tabs: inTabs })
           setForm(empty)
           setFields([])
+          setInTabs(initialTabs())
           setRound(round + 1)
           await refresh()
         } catch (err) {
@@ -50,7 +59,10 @@ export function AddEntry({ tab, sharedAllowed = true }: { tab: ScopeFilter; shar
           name="scope"
           title="Кто видит запись"
           value={scope}
-          onChange={(e) => setScope(e.target.value as Scope)}
+          onChange={(e) => {
+            setScope(e.target.value as Scope)
+            setInTabs([])
+          }}
           options={
             sharedAllowed
               ? [
@@ -65,6 +77,7 @@ export function AddEntry({ tab, sharedAllowed = true }: { tab: ScopeFilter; shar
         </Button>
       </div>
       <FieldsEditor fields={fields} onChange={setFields} />
+      <TabChips tabs={tabs.filter((t) => t.scope === scope)} value={inTabs} onChange={setInTabs} />
     </form>
   )
 }

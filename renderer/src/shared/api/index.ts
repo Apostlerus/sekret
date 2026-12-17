@@ -12,5 +12,6 @@ export type {
   Scope,
   UnlockResult,
   UpdateStatus,
-  VaultInfo
+  VaultInfo,
+  VaultTab
 } from './types'

@@ -1,3 +1,4 @@
+import type React from 'react'
 import { cx } from '../lib/cx'
 import s from './Tabs.module.css'
 
@@ -6,10 +7,12 @@ export interface TabsProps<T extends string> {
   onChange: (value: T) => void
   tabs: { value: T; label: string; count?: number }[]
   label: string
+  // В конце ряда: например, кнопка «+» для своих вкладок
+  extra?: React.ReactNode
 }
 
 // Вкладки над списком
-export function Tabs<T extends string>({ value, onChange, tabs, label }: TabsProps<T>) {
+export function Tabs<T extends string>({ value, onChange, tabs, label, extra }: TabsProps<T>) {
   return (
     <div className={s.root} role="tablist" aria-label={label}>
       {tabs.map((t) => (
@@ -26,6 +29,7 @@ export function Tabs<T extends string>({ value, onChange, tabs, label }: TabsPro
           {t.count ? <span className={s.count}>{t.count}</span> : null}
         </button>
       ))}
+      {extra}
     </div>
   )
 }

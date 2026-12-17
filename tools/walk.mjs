@@ -335,6 +335,42 @@ await b.eval("(document.querySelector('dialog[open]').dispatchEvent(new Event('c
 if (!skinAfter.startsWith('cyberpunk cyberpunk')) throw new Error('скин не сменился: ' + skinAfter)
 say(`скин b: ${skinBefore} → ${skinAfter}`)
 
+// Свои вкладки: main создаёт общую вкладку «Сервера» и кладёт в неё запись; у b вкладка появляется с этой записью
+if (await main.eval(has('[data-role=lock-page]'))) {
+  await main.eval(fill('[data-role=unlock-form] [name=pin]', PIN_A))
+  await main.eval(`(document.querySelector('[data-role=unlock-form]').requestSubmit(), true)`)
+  await main.until('main открыт', has(LIST), 10000)
+}
+await main.eval(click('[data-role=manage-tabs]'))
+await main.until('окно вкладок', has('dialog[open] [data-tabs-scope=shared] [name=newTab]'), 5000)
+await main.eval(fill('dialog[open] [data-tabs-scope=shared] [name=newTab]', 'Сервера'))
+await main.eval(`(document.querySelector('dialog[open] [data-tabs-scope=shared] form').requestSubmit(), true)`)
+await main.until(
+  'вкладка создана',
+  `[...document.querySelectorAll('[role=tablist] [role=tab]')].some((t) => t.innerText.toLowerCase().includes('сервера'))`,
+  10000
+)
+await main.eval(`(document.querySelector('dialog[open]').close(), true)`)
+await main.eval(`([...document.querySelectorAll('[role=tablist] [role=tab]')].find((t) => t.innerText.toLowerCase().includes('сервера')).click(), true)`)
+await main.eval(fill(`${ADD} [name=site]`, 'srv.example.com'))
+await main.eval(fill(`${ADD} [name=login]`, 'root'))
+await main.eval(fill(`${ADD} [name=password]`, 'srv-pass'))
+const tabAt = Date.now()
+await main.eval(`(document.querySelector('${ADD}').requestSubmit(), true)`)
+await main.until('запись во вкладке', `${text(LIST)}.includes('srv.example.com')`, 10000)
+await b.until(
+  'у b вкладка «Сервера» с записью',
+  `[...document.querySelectorAll('[role=tablist] [role=tab]')].some((t) => t.innerText.toLowerCase().includes('сервера') && t.innerText.trim().endsWith('1'))`,
+  30000
+)
+const bTabMs = Date.now() - tabAt
+await b.eval(`([...document.querySelectorAll('[role=tablist] [role=tab]')].find((t) => t.innerText.toLowerCase().includes('сервера')).click(), true)`)
+const bTabList = flat(await b.eval(text(LIST)))
+await b.eval(click('[role=tablist] [data-tab=all]'))
+await main.eval(click('[role=tablist] [data-tab=all]'))
+if (!bTabList.includes('srv.example.com') || bTabList.includes('mail.example.com')) throw new Error('вкладка у b: ' + bTabList)
+say(`своя вкладка: main создал «Сервера» и добавил в неё запись, b увидел через ${bTabMs} мс; во вкладке у b только она`)
+
 // Отзыв: main отзывает b в «Участниках» — у b общий сундук стёрт и плашка «отозван», личное на месте;
 // main переехал в новую базу, общие записи в «Что сменить».
 // Простой в b ставился через общее хранилище окон — main мог закрыться тоже

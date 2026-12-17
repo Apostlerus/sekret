@@ -1,10 +1,22 @@
 import type { Entry, Scope } from '@/shared/api'
 
 // Вкладка над списком: все записи, только общие, только личные или корзина
-export type ScopeFilter = 'all' | Scope | 'trash' | 'change'
+// Своя вкладка — 'tab:<общее или личное>:<id>'
+export type ScopeFilter = 'all' | Scope | 'trash' | 'change' | `tab:${Scope}:${string}`
+
+export const tabKey = (scope: Scope, id: string): ScopeFilter => `tab:${scope}:${id}`
+// Своя вкладка из значения фильтра: { scope, id } или null
+export const customTab = (tab: ScopeFilter): { scope: Scope; id: string } | null => {
+  if (!tab.startsWith('tab:')) return null
+  const [, scope, id] = tab.split(':')
+  return { scope: scope as Scope, id }
+}
 
 export const matches = (e: Entry, tab: ScopeFilter, query: string) => {
-  if (tab === 'change') {
+  const custom = customTab(tab)
+  if (custom) {
+    if (e.trashed || e.scope !== custom.scope || !(e.tabs || []).includes(custom.id)) return false
+  } else if (tab === 'change') {
     if (!e.change || e.trashed) return false
   } else if (tab === 'trash' ? !e.trashed : e.trashed) return false
   if ((tab === 'shared' || tab === 'personal') && e.scope !== tab) return false

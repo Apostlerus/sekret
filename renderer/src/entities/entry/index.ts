@@ -1,4 +1,5 @@
-export { countBy, matches, type ScopeFilter } from './model/filter'
+export { countBy, customTab, matches, tabKey, type ScopeFilter } from './model/filter'
+export { TabChips } from './ui/TabChips'
 export { entryName, entryNote, siteLabel, siteUrl } from './model/site'
 export { EntryRow } from './ui/EntryRow'
 export { FieldsEditor, filledFields } from './ui/FieldsEditor'

@@ -2,7 +2,21 @@
 //
 // В приложении запросы идут в Tauri: core_call — в ядро (core/main.js), остальное — в Rust (src-tauri/src).
 // На витрине UI kit (kit.html, обычный браузер) Tauri нет: там стоит образец (sample.ts) — setBackend.
-import type { CoreEvent, CoreStatus, Entry, InviteCode, JoinRequest, Member, NewEntry, Role, UnlockResult, UpdateStatus, VaultInfo } from './types'
+import type {
+  CoreEvent,
+  CoreStatus,
+  Entry,
+  InviteCode,
+  JoinRequest,
+  Member,
+  NewEntry,
+  Role,
+  Scope,
+  UnlockResult,
+  UpdateStatus,
+  VaultInfo,
+  VaultTab
+} from './types'
 
 export interface Backend {
   invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>
@@ -56,6 +70,10 @@ export const api = {
   members: () => call<Member[]>('members'),
   setRole: (key: string, role: Role) => call<boolean>('setRole', { key, role }),
   setName: (name: string) => call<boolean>('setName', { name }),
+  tabs: () => call<VaultTab[]>('tabs'),
+  // Создать (без id) или переименовать вкладку
+  tabPut: (tab: { scope: Scope; id?: string; name: string }) => call<string>('tabPut', tab),
+  tabDel: (tab: { scope: Scope; id: string }) => call<boolean>('tabDel', tab),
   // Отозвать устройство: сундук переезжает без него. moved — сколько устройств получили новый ключ, left — кто без него
   revoke: (key: string) => call<{ moved: number; left: string[] }>('revoke', { key }),
   // Войти заново по новому приглашению после отзыва

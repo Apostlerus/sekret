@@ -19,6 +19,8 @@ export interface Entry {
   password: string
   note: string
   fields: Field[]
+  // Свои вкладки, в которых лежит запись (id вкладок; как метки — может быть в нескольких)
+  tabs: string[]
   // В корзине: когда (часы удалившего) и кто; null — не в корзине
   trashed: { at: number; by: string } | null
   version: number
@@ -37,6 +39,15 @@ export interface NewEntry {
   password: string
   note: string
   fields: Field[]
+  tabs?: string[]
+}
+
+// Своя вкладка: общая (видна команде, меняют админ и помощник) или личная (видна только вам)
+export interface VaultTab {
+  id: string
+  name: string
+  order: number
+  scope: Scope
 }
 
 // Что показать при запуске: есть ли сундук, задан ли пин-код, введён ли. wait — мс до следующей попытки

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { entryName, entryNote, FieldsEditor, filledFields } from '@/entities/entry'
+import { entryName, entryNote, FieldsEditor, filledFields, TabChips } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
 import { api, type Entry, type Field } from '@/shared/api'
 import { Button, Dialog, DialogActions, Input, KeyIcon, PasswordInput, Text, useToast } from '@/shared/ui'
@@ -15,15 +15,17 @@ const toForm = (e: Entry) => ({
 
 // «Изменить»: сайт, логин, пароль, комментарий и свои поля записи. Прежние значения остаются в истории
 export function EditEntry({ entry }: { entry: Entry }) {
-  const { refresh } = useVault()
+  const { refresh, tabs } = useVault()
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(() => toForm(entry))
   const [fields, setFields] = useState<Field[]>(entry.fields)
+  const [inTabs, setInTabs] = useState<string[]>(entry.tabs || [])
 
   const start = () => {
     setForm(toForm(entry))
     setFields(entry.fields)
+    setInTabs(entry.tabs || [])
     setOpen(true)
   }
   const set = (key: keyof ReturnType<typeof toForm>) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
@@ -48,7 +50,8 @@ export function EditEntry({ entry }: { entry: Entry }) {
                   scope: entry.scope,
                   title: '',
                   ...form,
-                  fields: filledFields(fields)
+                  fields: filledFields(fields),
+                  tabs: inTabs
                 })
                 setOpen(false)
                 await refresh()
@@ -64,6 +67,7 @@ export function EditEntry({ entry }: { entry: Entry }) {
               <Input name="note" placeholder="Комментарий" value={form.note} onChange={set('note')} />
             </div>
             <FieldsEditor fields={fields} onChange={setFields} />
+            <TabChips tabs={tabs.filter((t) => t.scope === entry.scope)} value={inTabs} onChange={setInTabs} />
             <DialogActions>
               <Button variant="ghost" onClick={() => setOpen(false)}>
                 Отмена

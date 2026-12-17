@@ -1,7 +1,7 @@
 // Ядро-образец для витрины UI kit: те же запросы, что у настоящего, данные в памяти страницы.
 // В приложение не попадает: его подключает только app/kit.tsx.
 import type { Backend } from './bridge'
-import type { Entry, JoinRequest, Member, NewEntry, Role, UpdateStatus, VaultInfo } from './types'
+import type { Entry, JoinRequest, Member, NewEntry, Role, Scope, UpdateStatus, VaultInfo, VaultTab } from './types'
 
 const entryName = (e: Entry) => (e.site || e.title || e.login).replace(/^https?:\/\/(www\.)?/i, '').toLowerCase()
 
@@ -15,6 +15,7 @@ const entries: Entry[] = [
     password: 'odin-dva-tri',
     note: 'Платит Ольга, карта на конце 4417',
     fields: [],
+    tabs: [],
     trashed: null,
     version: 3,
     by: '3799c76d'
@@ -28,6 +29,7 @@ const entries: Entry[] = [
     password: 'Tr0ub4dor&3',
     note: '',
     fields: [],
+    tabs: [],
     trashed: null,
     version: 1,
     by: '3bf93056'
@@ -41,6 +43,7 @@ const entries: Entry[] = [
     password: 'kofe-i-pechenki',
     note: '',
     fields: [],
+    tabs: [],
     trashed: null,
     version: 2,
     by: '3799c76d'
@@ -54,6 +57,7 @@ const entries: Entry[] = [
     password: 'lichnyi',
     note: '',
     fields: [],
+    tabs: [],
     trashed: null,
     version: 1,
     by: 'c95c9058'
@@ -70,6 +74,7 @@ const entries: Entry[] = [
       { name: 'Токен', value: 'ac_7f3e9b2d41c8a6e05f1b', secret: true },
       { name: 'Тариф', value: 'Росреестр, 0,35 ₽ за объект', secret: false }
     ],
+    tabs: [],
     trashed: null,
     version: 2,
     by: '3bf93056'
@@ -83,6 +88,7 @@ const entries: Entry[] = [
     password: 'ssh-key-tozhe-mozhno',
     note: '',
     fields: [],
+    tabs: [],
     trashed: null,
     version: 4,
     by: '3bf93056'
@@ -98,6 +104,7 @@ entries.push({
   password: 'staryi-wifi-2024',
   note: 'Офис на Ленина, съехали в ноябре',
   fields: [],
+  tabs: [],
   trashed: { at: Date.parse('2026-12-10T12:00:00'), by: '3799c76d' },
   version: 5,
   by: '3799c76d'
@@ -114,6 +121,12 @@ const info: VaultInfo = {
   length: 42,
   accepted: true
 }
+
+const tabs: VaultTab[] = [
+  { id: 'srv', name: 'Сервера', order: 1, scope: 'shared' },
+  { id: 'buh', name: 'Бухгалтерия', order: 2, scope: 'shared' }
+]
+entries[0].tabs = ['buh']
 
 const members: Member[] = [
   { key: 'k1', role: 'admin', name: 'Владимир, ПК', me: true },
@@ -187,6 +200,21 @@ export function sampleBackend(
           if (m) m.role = role
           return true as T
         }
+        case 'tabs':
+          return tabs.map((t) => ({ ...t })) as T
+        case 'tabPut': {
+          const t = args?.params as { scope: Scope; id?: string; name: string }
+          const prev = t.id ? tabs.find((x) => x.id === t.id && x.scope === t.scope) : undefined
+          if (prev) prev.name = t.name
+          else tabs.push({ id: 't' + Date.now(), name: t.name, order: tabs.length + 1, scope: t.scope })
+          return (t.id ?? 'new') as T
+        }
+        case 'tabDel': {
+          const t = args?.params as { scope: Scope; id: string }
+          const i = tabs.findIndex((x) => x.id === t.id && x.scope === t.scope)
+          if (i >= 0) tabs.splice(i, 1)
+          return true as T
+        }
         // Отзыв в образце: устройство уходит, общие записи попадают в «Что сменить»
         case 'revoke': {
           const { key } = args?.params as { key: string }
@@ -226,6 +254,7 @@ export function sampleBackend(
               title: p.title ?? '',
               id: String(Date.now()),
               fields: p.fields ?? [],
+              tabs: p.tabs ?? [],
               trashed: null,
               version: 1,
               by: 'c95c9058'

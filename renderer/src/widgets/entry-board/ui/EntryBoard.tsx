@@ -1,23 +1,30 @@
 import { useState } from 'react'
-import { countBy, EntryRow, matches, type ScopeFilter } from '@/entities/entry'
+import { countBy, customTab, EntryRow, matches, tabKey, type ScopeFilter } from '@/entities/entry'
 import { canInvite, canWrite, isAdmin } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { AddEntry } from '@/features/add-entry'
 import { CopyLogin, CopyPassword, FieldList } from '@/features/copy-secret'
 import { EditEntry } from '@/features/edit-entry'
 import { SiteLink } from '@/features/open-site'
+import { ManageTabsButton } from '@/features/manage-tabs'
 import { PurgeButton, RestoreButton, TrashButton } from '@/features/trash-entry'
-import { Card, Tabs, Text } from '@/shared/ui'
+import { Card, Tabs, Tag, Text } from '@/shared/ui'
 import s from './EntryBoard.module.css'
 
 // Записи сундука: вкладки «Все · Общее · Личное · Корзина», форма новой записи, список
 export function EntryBoard({ query }: { query: string }) {
-  const { entries, loaded, info } = useVault()
+  const { entries, loaded, info, tabs: own } = useVault()
   // «Только просмотр» меняет лишь свои личные записи; общие — смотреть и копировать
   const writeShared = canWrite(info?.role)
   const mayWrite = (scope: 'shared' | 'personal') => scope === 'personal' || writeShared
   const mayPurge = (scope: 'shared' | 'personal') => scope === 'personal' || isAdmin(info?.role)
-  const [tab, setTab] = useState<ScopeFilter>('all')
+  const [picked, setPicked] = useState<ScopeFilter>('all')
+  // Вкладку убрали (у нас или у другого) — возвращаемся на «Все»
+  const gone = customTab(picked) && !own.some((t) => tabKey(t.scope, t.id) === picked)
+  const tab: ScopeFilter = gone ? 'all' : picked
+  const setTab = setPicked
+  const tabName = new Map(own.map((t) => [t.scope + ':' + t.id, t.name]))
+  const live = entries.filter((e) => !e.trashed)
   const count = countBy(entries)
   // «Что сменить» видят админ и помощник, пока в списке есть записи
   const showChange = canInvite(info?.role) && count.change > 0
@@ -33,9 +40,15 @@ export function EntryBoard({ query }: { query: string }) {
           { value: 'all', label: 'Все', count: count.all },
           { value: 'shared', label: 'Общее', count: count.shared },
           { value: 'personal', label: 'Личное', count: count.personal },
+          ...own.map((t) => ({
+            value: tabKey(t.scope, t.id),
+            label: t.scope === 'personal' ? t.name + ' · личн.' : t.name,
+            count: live.filter((e) => e.scope === t.scope && (e.tabs || []).includes(t.id)).length
+          })),
           { value: 'trash', label: 'Корзина', count: count.trash },
           ...(showChange ? [{ value: 'change' as const, label: 'Что сменить', count: count.change - count.changed }] : [])
         ]}
+        extra={<ManageTabsButton />}
       />
       {tab === 'change' ? (
         <Text size="s" data-role="change-summary">
@@ -60,12 +73,21 @@ export function EntryBoard({ query }: { query: string }) {
             login={<CopyLogin login={e.login} />}
             password={<CopyPassword password={e.password} />}
             fields={
-              (tab === 'change' || e.fields.length > 0) && (
+              (tab === 'change' || e.fields.length > 0 || (e.tabs || []).some((id) => tabName.has(e.scope + ':' + id))) && (
                 <>
                   {tab === 'change' && (
                     <Text size="s" tone={e.change === 'done' ? 'muted' : 'danger'} data-change={e.change}>
                       {e.change === 'done' ? 'пароль сменён' : 'пароль надо сменить'}
                     </Text>
+                  )}
+                  {(e.tabs || []).some((id) => tabName.has(e.scope + ':' + id)) && (
+                    <span className={s.tags} data-role="entry-tabs">
+                      {(e.tabs || [])
+                        .filter((id) => tabName.has(e.scope + ':' + id))
+                        .map((id) => (
+                          <Tag key={id}>{tabName.get(e.scope + ':' + id)}</Tag>
+                        ))}
+                    </span>
                   )}
                   {e.fields.length > 0 && <FieldList fields={e.fields} />}
                 </>

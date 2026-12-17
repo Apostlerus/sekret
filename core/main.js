@@ -242,6 +242,21 @@ const api = {
     needUnlocked()
     return vault.setName(params && params.name)
   },
+  // Свои вкладки: общие (вкладки команды) и личные (видны только вам). [{ id, name, order, scope }]
+  tabs: async () => {
+    needUnlocked()
+    const tag = (scope) => (t) => ({ ...t, scope })
+    return [...(await vault.tabs()).map(tag('shared')), ...(await personal.tabs()).map(tag('personal'))]
+  },
+  // { scope, id?, name, order? } — создать (без id) или переименовать; общие меняют админ и помощник
+  tabPut: (params) => {
+    needUnlocked()
+    return pick(params && params.scope).putTab(params || {})
+  },
+  tabDel: (params) => {
+    needUnlocked()
+    return pick(params && params.scope).delTab(params && params.id)
+  },
   list: async () => {
     needUnlocked()
     const tag = (scope) => (e) => ({ ...e, scope })
