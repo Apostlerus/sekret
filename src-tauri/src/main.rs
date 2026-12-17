@@ -242,7 +242,6 @@ fn main() {
             if let Some(core) = handle.try_state::<Core>() {
                 stop_core(&core);
             }
-            update::install_on_exit(handle);
         }
     });
 }

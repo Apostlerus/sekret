@@ -98,24 +98,43 @@ async function enter(params) {
   $('timing').textContent = 'От запуска окна до списка: ' + ms + ' мс'
 }
 
-// Обновление (src-tauri/src/update.rs): плашка над списком, как в Kot
+// Обновление (src-tauri/src/update.rs): плашка над списком. Скачивается и ставится только по кнопке
+const mb = (n) => (n / 1048576).toFixed(1).replace('.', ',')
 function renderUpdate(u) {
   if (!u) return
   if (u.current) $('version').textContent = '· версия ' + u.current
-  const bar = $('update')
-  if (u.state === 'loading') {
-    $('updateTitle').textContent = 'Скачиваю версию ' + u.version + '…'
-    $('updateNotes').textContent = u.notes || ''
-    $('updateNow').classList.add('hidden')
-  } else if (u.state === 'ready') {
-    $('updateTitle').textContent = 'Версия ' + u.version + ' готова. Встанет при перезапуске или когда закроете окно.'
-    $('updateNotes').textContent = u.notes || ''
-    $('updateNow').classList.remove('hidden')
+  const bar = $('updateBar')
+  const button = $('updateNow')
+  $('updateNotes').textContent = u.notes || ''
+  bar.classList.add('hidden')
+  button.classList.add('hidden')
+  if (u.state === 'available') {
+    $('updateTitle').textContent = 'Есть новая версия ' + u.version + ' (у вас ' + u.current + ')'
+    button.textContent = 'Обновить'
+    button.disabled = false
+    button.classList.remove('hidden')
+  } else if (u.state === 'loading') {
+    bar.classList.remove('hidden')
+    if (u.total) {
+      bar.max = u.total
+      bar.value = u.done
+      $('updateTitle').textContent = 'Скачиваю версию ' + u.version + ': ' + mb(u.done) + ' из ' + mb(u.total) + ' МБ, ' + Math.floor((u.done / u.total) * 100) + ' %'
+    } else {
+      bar.removeAttribute('value') // размер неизвестен: полоса бежит без числа
+      $('updateTitle').textContent = 'Скачиваю версию ' + u.version + ': ' + mb(u.done) + ' МБ'
+    }
+  } else if (u.state === 'installing') {
+    $('updateTitle').textContent = 'Ставлю версию ' + u.version + '. Программа закроется и откроется снова'
+  } else if (u.state === 'error') {
+    $('updateTitle').textContent = 'Версия ' + u.version + ' не скачалась: ' + u.error
+    button.textContent = 'Повторить'
+    button.disabled = false
+    button.classList.remove('hidden')
   } else {
-    bar.classList.add('hidden')
+    $('update').classList.add('hidden')
     return
   }
-  bar.classList.remove('hidden')
+  $('update').classList.remove('hidden')
 }
 
 async function start() {
@@ -123,7 +142,6 @@ async function start() {
   renderUpdate(await invoke('update_status'))
   $('updateNow').onclick = async () => {
     $('updateNow').disabled = true
-    $('updateTitle').textContent = 'Ставлю новую версию…'
     try {
       await invoke('update_now')
     } catch (e) {
@@ -146,6 +164,17 @@ async function start() {
   $('join').onclick = () => enter({ invite: $('joinInvite').value.trim() }).catch((e) => ($('setupErr').textContent = e))
 }
 
+// Глаз у поля пароля: точки ↔ сам пароль
+for (const eye of document.querySelectorAll('.eye')) {
+  const input = eye.previousElementSibling
+  eye.onclick = () => {
+    const show = input.type === 'password'
+    input.type = show ? 'text' : 'password'
+    eye.classList.toggle('on', show)
+    eye.title = eye.ariaLabel = show ? 'Скрыть пароль' : 'Показать пароль'
+    input.focus()
+  }
+}
 $('search').addEventListener('input', render)
 for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => setTab(b.dataset.tab)
 $('copyInvite').onclick = () => copy(info.invite, 'Приглашение')
@@ -157,6 +186,8 @@ $('add').addEventListener('submit', async (ev) => {
     const scope = f.scope.value
     f.reset()
     f.scope.value = scope
+    // После добавления пароль снова под точками
+    if (f.password.type !== 'password') f.querySelector('.eye').click()
     await refresh()
   } catch (e) {
     toast(String(e))
