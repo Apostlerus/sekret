@@ -1,0 +1,84 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: var(--space-2);
+}
+
+/* Образец рисуется токенами своего скина: data-skin стоит на самой кнопке */
+.swatch {
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-m);
+  background-color: var(--color-bg);
+  background-image: var(--bg-pattern);
+  background-size: var(--bg-size);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  cursor: pointer;
+  text-align: left;
+  outline: 1px solid rgb(127 127 127 / 30%);
+}
+
+.selected {
+  border-color: var(--color-focus);
+  box-shadow: var(--glow-box);
+}
+
+.head {
+  height: 10px;
+  background: var(--color-header);
+  border-radius: var(--radius-s);
+}
+
+.row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 3px;
+  background: var(--color-surface);
+  border: 1px var(--border-style) var(--color-border);
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow-card);
+}
+
+.letter {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--color-accent-fill);
+  flex: none;
+}
+
+.personal {
+  background: var(--color-personal);
+}
+
+.line {
+  height: 4px;
+  flex: 1;
+  border-radius: 2px;
+  background: var(--color-text-muted);
+  opacity: 0.6;
+}
+
+.button {
+  height: 12px;
+  width: 55%;
+  justify-self: end;
+  background: var(--color-accent-fill);
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow-raised), var(--glow-box);
+  clip-path: var(--clip-button);
+}
+
+.name {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-medium);
+  text-transform: var(--heading-case);
+  letter-spacing: var(--heading-spacing);
+  text-shadow: var(--glow-text);
+  color: var(--color-text);
+}

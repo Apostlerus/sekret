@@ -1,0 +1,117 @@
+.root {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: var(--border-width) var(--border-style) transparent;
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  text-transform: var(--heading-case);
+  letter-spacing: var(--heading-spacing);
+  white-space: nowrap;
+  cursor: pointer;
+  clip-path: var(--clip-button);
+  box-shadow: var(--shadow-raised);
+  transition: filter var(--motion-fast), transform var(--motion-fast);
+}
+
+.root:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.root:active:not(:disabled) {
+  box-shadow: var(--shadow-pressed);
+  transform: translateY(1px);
+}
+
+.root:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- вид */
+
+.primary {
+  background: var(--color-accent-fill);
+  color: var(--color-on-accent);
+  box-shadow: var(--shadow-raised), var(--glow-box);
+}
+
+.soft {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+.ghost {
+  background: transparent;
+  color: var(--color-text);
+  box-shadow: none;
+}
+
+.ghost:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
+.danger {
+  background: var(--color-danger);
+  color: #ffffff;
+}
+
+/* ---------------------------------------------------------------- размер */
+
+.s {
+  padding: 4px 10px;
+  font-size: var(--font-size-s);
+}
+
+.m {
+  padding: 7px 14px;
+}
+
+.l {
+  padding: 11px 18px;
+  font-size: var(--font-size-l);
+}
+
+.block {
+  display: flex;
+  width: 100%;
+}
+
+/* ---------------------------------------------------------------- IconButton */
+
+.icon {
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  font-size: var(--font-size-l);
+  transition: color var(--motion-fast), background var(--motion-fast);
+}
+
+.icon.s {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  font-size: var(--font-size-m);
+}
+
+.icon.m {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+
+.icon:hover {
+  color: var(--color-text);
+  background: var(--color-hover);
+}
+
+.icon[aria-pressed='true'] {
+  color: var(--color-accent);
+}

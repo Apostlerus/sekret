@@ -1,0 +1,31 @@
+import { cx } from '../lib/cx'
+import s from './Tabs.module.css'
+
+export interface TabsProps<T extends string> {
+  value: T
+  onChange: (value: T) => void
+  tabs: { value: T; label: string; count?: number }[]
+  label: string
+}
+
+// Вкладки над списком
+export function Tabs<T extends string>({ value, onChange, tabs, label }: TabsProps<T>) {
+  return (
+    <div className={s.root} role="tablist" aria-label={label}>
+      {tabs.map((t) => (
+        <button
+          key={t.value}
+          type="button"
+          role="tab"
+          aria-selected={t.value === value}
+          data-tab={t.value}
+          className={cx(s.tab, t.value === value && s.on)}
+          onClick={() => onChange(t.value)}
+        >
+          {t.label}
+          {t.count ? <span className={s.count}>{t.count}</span> : null}
+        </button>
+      ))}
+    </div>
+  )
+}

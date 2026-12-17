@@ -5,7 +5,9 @@
   "version": "0.0.4",
   "identifier": "app.sekret.prototype",
   "build": {
-    "frontendDist": "../ui"
+    "frontendDist": "../renderer/dist",
+    "devUrl": "http://localhost:5183",
+    "beforeDevCommand": "npx vite"
   },
   "app": {
     "withGlobalTauri": true,

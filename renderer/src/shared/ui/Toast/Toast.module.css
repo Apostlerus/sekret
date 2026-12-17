@@ -1,0 +1,21 @@
+.root {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translate(-50%, 8px);
+  padding: 8px 16px;
+  border-radius: var(--radius-m);
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-weight: var(--font-weight-medium);
+  box-shadow: var(--shadow-dialog);
+  clip-path: var(--clip-button);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion), transform var(--motion);
+}
+
+.root[data-on='true'] {
+  opacity: 0.94;
+  transform: translate(-50%, 0);
+}

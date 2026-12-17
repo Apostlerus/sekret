@@ -1,0 +1,33 @@
+import { VaultStatus } from '@/entities/vault'
+import { InviteButton } from '@/features/invite-member'
+import { SkinPicker } from '@/features/switch-skin'
+import { Bar, Heading, Input, Logo, SearchIcon } from '@/shared/ui'
+import s from './VaultHeader.module.css'
+
+// Шапка сундука: значок, поиск, «Пригласить», выбор скина, строка состояния
+export function VaultHeader({ query, onQuery }: { query: string; onQuery: (query: string) => void }) {
+  return (
+    <Bar>
+      <div className={s.brand}>
+        <Logo size={28} />
+        <Heading level={2} className={s.title}>
+          Секретница
+        </Heading>
+      </div>
+      <Input
+        className={s.search}
+        icon={<SearchIcon />}
+        placeholder="Поиск по названию, сайту, логину"
+        value={query}
+        onChange={(e) => onQuery(e.target.value)}
+        name="search"
+        autoComplete="off"
+      />
+      <InviteButton />
+      <SkinPicker />
+      <div className={s.status}>
+        <VaultStatus />
+      </div>
+    </Bar>
+  )
+}

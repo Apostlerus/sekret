@@ -1,0 +1,61 @@
+/* Основа страницы: шрифт, цвет, фон со скином, полосы прокрутки */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+/* Окно — столбец: плашка обновления сверху, экран занимает остальное */
+#root {
+  display: flex;
+  flex-direction: column;
+}
+
+body {
+  font-family: var(--font-ui);
+  font-size: var(--font-size-m);
+  line-height: 1.4;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  background-image: var(--bg-pattern);
+  background-size: var(--bg-size);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  text-transform: var(--heading-case);
+  letter-spacing: var(--heading-spacing);
+  text-shadow: var(--glow-text);
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-scroll);
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+::selection {
+  background: var(--color-accent-soft);
+}

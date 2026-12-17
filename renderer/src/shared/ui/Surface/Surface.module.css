@@ -1,0 +1,127 @@
+.card {
+  background: var(--color-surface);
+  border: var(--border-width) var(--border-style) var(--color-border);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-card), var(--glow-box);
+  clip-path: var(--clip-card);
+  padding: var(--space-4);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px var(--space-4);
+  background: var(--color-header);
+  color: var(--color-on-header);
+  border-bottom: var(--border-width) var(--border-style) var(--color-border);
+  box-shadow: var(--shadow-card);
+}
+
+/* ---------------------------------------------------------------- Banner */
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px var(--space-4);
+  background: var(--color-surface);
+  border-bottom: var(--border-width) var(--border-style) var(--color-border);
+  box-shadow: var(--shadow-card);
+}
+
+.bannerDanger .bannerTitle {
+  color: var(--color-danger);
+}
+
+.bannerBody {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.bannerTitle {
+  font-weight: var(--font-weight-medium);
+}
+
+/* ---------------------------------------------------------------- Progress */
+
+.progress {
+  height: 6px;
+  background: var(--color-field);
+  border: var(--border-width) var(--border-style) var(--color-border);
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow-sunken);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--color-progress);
+  box-shadow: var(--glow-box);
+  transition: width var(--motion);
+}
+
+.progressRun {
+  width: 30%;
+  animation: run 1.2s linear infinite;
+}
+
+@keyframes run {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+/* ---------------------------------------------------------------- LetterBadge */
+
+.letter {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-s);
+  background: var(--color-accent-fill);
+  color: var(--color-on-accent);
+  font-family: var(--font-heading);
+  font-weight: var(--font-weight-bold);
+  box-shadow: var(--shadow-raised);
+  clip-path: var(--clip-button);
+}
+
+.letterPersonal {
+  background: var(--color-personal);
+  color: var(--color-on-personal);
+}
+
+/* ---------------------------------------------------------------- Tag */
+
+.tag {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: var(--radius-s);
+  font-size: var(--font-size-s);
+  line-height: 18px;
+  text-transform: var(--heading-case);
+  letter-spacing: var(--heading-spacing);
+}
+
+.tag_muted {
+  background: var(--color-hover);
+  color: var(--color-text-muted);
+}
+
+.tag_personal {
+  background: var(--color-personal);
+  color: var(--color-on-personal);
+}
+
+.tag_accent {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}

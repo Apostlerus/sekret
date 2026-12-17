@@ -1,0 +1,29 @@
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.title {
+  color: var(--color-on-header);
+  white-space: nowrap;
+}
+
+.search {
+  flex: 1;
+  min-width: 160px;
+}
+
+.status {
+  color: var(--color-on-header);
+  opacity: 0.75;
+  flex-basis: 100%;
+  order: 10;
+}
+
+@media (min-width: 1100px) {
+  .status {
+    flex-basis: auto;
+    order: 0;
+  }
+}

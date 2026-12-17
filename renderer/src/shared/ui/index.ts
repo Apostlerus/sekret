@@ -1,0 +1,20 @@
+// UI kit: всё, из чего собран вид окна. Срезы выше берут компоненты только отсюда
+// и не пишут у себя ни цветов, ни шрифтов, ни своих кнопок и полей: так скин меняет окно целиком.
+//
+// Как устроен набор и как добавить скин — README.md рядом.
+import './theme/skins.css'
+import './theme/base.css'
+
+export { applySkin, currentSkin, DEFAULT_SKIN, saveSkin, SKINS, type SkinId } from './theme/skins'
+export { cx } from './lib/cx'
+
+export { Button, IconButton, type ButtonProps, type IconButtonProps } from './Button/Button'
+export { Input, PasswordInput, Select, type InputProps, type SelectProps } from './Input/Input'
+export { Tabs } from './Tabs/Tabs'
+export { Banner, Bar, Card, LetterBadge, Progress, Tag } from './Surface/Surface'
+export { Heading, Text, type TextProps } from './Text/Text'
+export { Dialog, DialogActions } from './Dialog/Dialog'
+export { ToastProvider, useToast } from './Toast/Toast'
+export { Logo } from './Logo/Logo'
+
+export { CloseIcon, CopyIcon, DownloadIcon, EyeIcon, EyeOffIcon, InviteIcon, KeyIcon, LockIcon, PaletteIcon, PlusIcon, SearchIcon, UsersIcon } from './icons'

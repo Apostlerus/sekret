@@ -1,0 +1,4 @@
+export { useCopy } from './useCopy'
+
+// Байты в мегабайты с запятой: 5,2
+export const mb = (bytes: number) => (bytes / 1048576).toFixed(1).replace('.', ',')

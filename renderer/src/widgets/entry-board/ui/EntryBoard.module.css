@@ -1,0 +1,19 @@
+.root {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.list {
+  padding: 0;
+  overflow: hidden;
+}
+
+.list > :last-child {
+  border-bottom: 0;
+}
+
+.empty {
+  display: block;
+  padding: var(--space-5);
+  text-align: center;
+}

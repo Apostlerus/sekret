@@ -1,8 +1,9 @@
 // Проход двух окон Секретницы без мыши: через отладочный порт WebView2 (CDP).
 // Окна запускать с WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<порт>.
 // Сценарий: main создаёт сундук, b входит по приглашению, main добавляет запись с сайтом,
-// b видит её и меняет пароль через «Сменить», main видит версию 2.
-// Запуск: node tools/walk.mjs 9301 [9302]
+// b видит её и меняет пароль через «Сменить», main видит версию 2; личная запись main до b не доходит;
+// глаз у пароля и выбор скина работают. Окно — React (renderer/), элементы ищем по data-role и name.
+// Запуск: sekret.exe --name wa, sekret.exe --name wb, затем node tools/walk.mjs 9301
 const ports = process.argv.slice(2).map(Number)
 if (ports.length === 0) ports.push(9301)
 
@@ -65,54 +66,71 @@ for (const port of ports) {
     const p = new Page(t.webSocketDebuggerUrl)
     await p.open()
     const title = await p.eval('window.__TAURI__.window.getCurrentWindow().title()')
-    pages[title.endsWith('— b') ? 'b' : 'main'] = p
+    // Окна для прохода — sekret.exe --name wa и --name wb: своя папка данных, чужие сундуки не задеваем
+    pages[title.endsWith('— wb') ? 'b' : 'main'] = p
   }
 }
 if (!pages.main || !pages.b) throw new Error('нашлись окна: ' + Object.keys(pages).join(', '))
 const { main, b } = pages
 say('оба окна найдены')
 
-const visible = (id) => `!document.getElementById('${id}').classList.contains('hidden')`
-const text = (id) => `document.getElementById('${id}').textContent`
-// Значение в поле — как при вводе с клавиатуры: событие input для поиска и подобного
+const has = (sel) => `!!document.querySelector(${JSON.stringify(sel)})`
+const text = (sel) => `(document.querySelector(${JSON.stringify(sel)})?.innerText ?? '')`
+// Значение в поле — как при вводе с клавиатуры. React следит за полем через свой обработчик,
+// поэтому значение ставим штатным сеттером элемента и шлём input (для выбора — change)
 const fill = (sel, v) =>
-  `(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.focus(); el.value = ${JSON.stringify(v)}; el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`
+  `(() => { const el = document.querySelector(${JSON.stringify(sel)}); const proto = Object.getPrototypeOf(el); Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); return true })()`
 const click = (sel) => `(document.querySelector(${JSON.stringify(sel)}).click(), true)`
+const LIST = '[data-role=list]'
+const ADD = 'form[data-role=add]'
+const flat = (s) => s.replace(/\s+/g, ' ').trim()
 
-await main.until('экран настройки в main', visible('setup'))
-await b.until('экран настройки в b', visible('setup'))
+await main.until('экран входа в main', has('[data-role=create]'))
+await b.until('экран входа в b', has('[data-role=create]'))
 
-await main.eval(click('#create'))
-await main.until('main открыл сундук', visible('app'))
+await main.eval(click('[data-role=create]'))
+await main.until('main открыл сундук', has(LIST))
 say('main: сундук создан')
 
 // Приглашение — то же, что копирует кнопка «Пригласить»
 const invite = await main.eval("window.__TAURI__.core.invoke('core_call', { method: 'info' }).then((i) => i.invite)")
 say('приглашение: ' + invite.length + ' знаков')
 
-await b.eval(fill('#joinInvite', invite))
-await b.eval(click('#join'))
-await b.until('b вошёл', visible('app'))
-await b.until('b принят', `${text('status')}.includes('принято')`)
-say('b: вошёл, статус «' + (await b.eval(text('status'))) + '»')
+await b.eval(fill('input[name=invite]', invite))
+await b.eval(click('[data-role=join]'))
+await b.until('b вошёл', has(LIST))
+await b.until('b принят', `${text('[data-role=status]')}.includes('принято')`)
+say('b: вошёл, статус «' + (await b.eval(text('[data-role=status]'))) + '»')
 
-await main.eval(fill('#add [name=title]', 'Почта бухгалтерии'))
-await main.eval(fill('#add [name=site]', 'mail.example.com'))
-await main.eval(fill('#add [name=login]', 'buh@example.com'))
-await main.eval(fill('#add [name=password]', 'odin-dva-tri'))
+// Глаз в форме: пароль точками, по щелчку виден, по второму снова точками
+const pwType = () => main.eval(`document.querySelector('${ADD} [name=password]').type`)
+const eye1 = await pwType()
+await main.eval(click(`${ADD} [data-role=eye]`))
+const eye2 = await pwType()
+await main.eval(click(`${ADD} [data-role=eye]`))
+const eye3 = await pwType()
+if (eye1 !== 'password' || eye2 !== 'text' || eye3 !== 'password') throw new Error(`глаз: ${eye1} → ${eye2} → ${eye3}`)
+say(`глаз в форме: ${eye1} → ${eye2} → ${eye3}`)
+
+await main.eval(fill(`${ADD} [name=title]`, 'Почта бухгалтерии'))
+await main.eval(fill(`${ADD} [name=site]`, 'mail.example.com'))
+await main.eval(fill(`${ADD} [name=login]`, 'buh@example.com'))
+await main.eval(fill(`${ADD} [name=password]`, 'odin-dva-tri'))
 const added = Date.now()
-await main.eval("(document.getElementById('add').requestSubmit(), true)")
-await main.until('запись в main', `${text('list')}.includes('Почта бухгалтерии')`)
-await b.until('запись дошла до b', `${text('list')}.includes('mail.example.com')`)
-say(`b увидел запись через ${Date.now() - added} мс: «${await b.eval("document.querySelector('#list .row').innerText.replace(/\\s+/g, ' ')")}»`)
+await main.eval(`(document.querySelector('${ADD}').requestSubmit(), true)`)
+await main.until('запись в main', `${text(LIST)}.includes('Почта бухгалтерии')`)
+await b.until('запись дошла до b', `${text(LIST)}.includes('mail.example.com')`)
+say(`b увидел запись через ${Date.now() - added} мс: «${flat(await b.eval(text('[data-entry]')))}»`)
 
-// «Сменить» в b открывает prompt: отвечаем на него через CDP
-await b.send('Page.enable')
-b.onDialog = () => b.send('Page.handleJavaScriptDialog', { accept: true, promptText: 'novyi-parol' })
+// «Сменить» в b: диалог с полем нового пароля
 const edited = Date.now()
-await b.eval("(setTimeout(() => document.querySelector('#list .row button').click()), true)")
-await main.until('правка b дошла до main', `${text('list')}.includes('версия 2')`)
-say(`main увидел версию 2 через ${Date.now() - edited} мс: «${await main.eval("document.querySelector('#list .row').innerText.replace(/\\s+/g, ' ')")}»`)
+await b.eval(click('[data-entry] [data-role=change]'))
+await b.until('диалог смены пароля', has('dialog[open] input[name=newPassword]'))
+await b.eval(fill('dialog[open] input[name=newPassword]', 'novyi-parol'))
+await b.eval(click('dialog[open] [data-role=save]'))
+await b.until('диалог закрылся', `!document.querySelector('dialog[open]')`)
+await main.until('правка b дошла до main', `${text(LIST)}.includes('версия 2')`)
+say(`main увидел версию 2 через ${Date.now() - edited} мс: «${flat(await main.eval(text('[data-entry]')))}»`)
 
 const list = await main.eval("window.__TAURI__.core.invoke('core_call', { method: 'list' })")
 const e = list[0]
@@ -120,25 +138,35 @@ if (e.password !== 'novyi-parol' || e.site !== 'mail.example.com' || e.version !
 say('в main пароль новый, сайт на месте, версия 2')
 
 // Личное: запись со вкладки «Личное» в main не должна дойти до b
-await main.eval(click('#tabs [data-tab=personal]'))
-if ((await main.eval("document.querySelector('#add [name=scope]').value")) !== 'personal') throw new Error('на вкладке «Личное» форма не личная')
-await main.eval(fill('#add [name=title]', 'Мой банк'))
-await main.eval(fill('#add [name=site]', 'bank.example.com'))
-await main.eval(fill('#add [name=login]', 'vladimir'))
-await main.eval(fill('#add [name=password]', 'lichnyi'))
-await main.eval("(document.getElementById('add').requestSubmit(), true)")
-await main.until('личная запись в main', `${text('list')}.includes('Мой банк')`)
-const tabs = (p) => p.eval("[...document.querySelectorAll('#tabs button')].map((b) => b.innerText.replace(/\\s+/g, ' ')).join(' | ')")
-say('main, вкладка «Личное»: «' + (await main.eval(text('list'))).replace(/\s+/g, ' ').trim() + '»')
-await main.eval(click('#tabs [data-tab=shared]'))
-if ((await main.eval(text('list'))).includes('Мой банк')) throw new Error('личная запись видна на вкладке «Общее»')
+await main.eval(click('[role=tablist] [data-tab=personal]'))
+await main.until('форма стала личной', `document.querySelector('${ADD} [name=scope]').value === 'personal'`)
+await main.eval(fill(`${ADD} [name=title]`, 'Мой банк'))
+await main.eval(fill(`${ADD} [name=site]`, 'bank.example.com'))
+await main.eval(fill(`${ADD} [name=login]`, 'vladimir'))
+await main.eval(fill(`${ADD} [name=password]`, 'lichnyi'))
+await main.eval(`(document.querySelector('${ADD}').requestSubmit(), true)`)
+await main.until('личная запись в main', `${text(LIST)}.includes('Мой банк')`)
+say('main, вкладка «Личное»: «' + flat(await main.eval(text(LIST))) + '»')
+await main.eval(click('[role=tablist] [data-tab=shared]'))
+await main.until('вкладка «Общее»', `!${text(LIST)}.includes('Мой банк')`, 3000)
 // b успел бы получить запись за это время: общая запись доходила за ~5 с
 await sleep(8000)
-await b.eval("window.__TAURI__.core.invoke('core_call', { method: 'list' }).then(() => true)")
 const bList = await b.eval("window.__TAURI__.core.invoke('core_call', { method: 'list' })")
 if (bList.some((e) => e.title === 'Мой банк')) throw new Error('личная запись дошла до b')
 say('через 8 с у b записей: ' + bList.length + ', личной записи main среди них нет')
+const tabs = (p) => p.eval("[...document.querySelectorAll('[role=tablist] button')].map((b) => b.innerText.replace(/\\s+/g, ' ')).join(' | ')")
 say('вкладки main: ' + (await tabs(main)) + '; b: ' + (await tabs(b)))
-say('время до списка: main «' + (await main.eval(text('timing'))) + '», b «' + (await b.eval(text('timing'))) + '»')
+
+// Скин: палитра в шапке, щелчок по образцу меняет окно и запоминается
+const skinBefore = await b.eval('document.documentElement.dataset.skin')
+await b.eval(click('[data-role=skins]'))
+await b.until('выбор скина', has('dialog[open] [data-skin=cyberpunk]'))
+await b.eval(click('dialog[open] [data-skin=cyberpunk]'))
+const skinAfter = await b.eval("[document.documentElement.dataset.skin, localStorage.getItem('sekret.skin'), getComputedStyle(document.body).backgroundColor].join(' ')")
+await b.eval("(document.querySelector('dialog[open]').dispatchEvent(new Event('cancel')), true)")
+if (!skinAfter.startsWith('cyberpunk cyberpunk')) throw new Error('скин не сменился: ' + skinAfter)
+say(`скин b: ${skinBefore} → ${skinAfter}`)
+
+say('время до списка: main «' + (await main.eval(text('[data-role=timing]'))) + '», b «' + (await b.eval(text('[data-role=timing]'))) + '»')
 console.log('ПРОХОД ПРОЙДЕН')
 process.exit(0)

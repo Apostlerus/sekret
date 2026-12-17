@@ -1,0 +1,45 @@
+// Мост к ядру и окну Tauri. Остальной код окна про Tauri не знает: он зовёт api.* отсюда.
+//
+// В приложении запросы идут в Tauri: core_call — в ядро (core/main.js), остальное — в Rust (src-tauri/src).
+// На витрине UI kit (kit.html, обычный браузер) Tauri нет: там стоит образец (sample.ts) — setBackend.
+import type { CoreEvent, Entry, NewEntry, UpdateStatus, VaultInfo } from './types'
+
+export interface Backend {
+  invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>
+  listen<T>(event: string, handler: (payload: T) => void): Promise<() => void>
+}
+
+let backend: Backend | null = null
+
+export function setBackend(next: Backend) {
+  backend = next
+}
+
+async function current(): Promise<Backend> {
+  if (backend) return backend
+  const [{ invoke }, { listen }] = await Promise.all([import('@tauri-apps/api/core'), import('@tauri-apps/api/event')])
+  backend = {
+    invoke: (command, args) => invoke(command, args),
+    listen: (event, handler) => listen(event, (e) => handler(e.payload as never))
+  }
+  return backend
+}
+
+const call = async <T>(method: string, params?: unknown) => (await current()).invoke<T>('core_call', { method, params })
+
+export const api = {
+  // Ядро
+  exists: () => call<boolean>('exists'),
+  open: (invite?: string) => call<VaultInfo>('open', invite ? { invite } : undefined),
+  info: () => call<VaultInfo>('info'),
+  list: () => call<Entry[]>('list'),
+  put: (entry: NewEntry) => call<string>('put', entry),
+
+  // Окно
+  uptimeMs: async () => (await current()).invoke<number>('uptime_ms'),
+  updateStatus: async () => (await current()).invoke<UpdateStatus>('update_status'),
+  updateNow: async () => (await current()).invoke<void>('update_now'),
+
+  onCore: async (handler: (event: CoreEvent) => void) => (await current()).listen<CoreEvent>('core-event', handler),
+  onUpdate: async (handler: (status: UpdateStatus) => void) => (await current()).listen<UpdateStatus>('update', handler)
+}

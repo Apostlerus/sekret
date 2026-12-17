@@ -15,11 +15,12 @@
 ## Как устроено
 
 ```
-окно (ui/)  --invoke core_call-->  src-tauri (Rust)  --stdin-->   ядро (core/main.js, Bare)
+окно (renderer/) --invoke core_call-->  src-tauri (Rust)  --stdin-->   ядро (core/main.js, Bare)
             <--ответ, core-event--                   <--труба--
 ```
 
 - `core/` — ядро: `vault.js` (сундук на Autobase), `base.js` (открытие базы и голосование, взято из Kot), `main.js` (протокол строк JSON).
+- `renderer/` — окно: React, TypeScript, Vite, слои Feature-Sliced Design, как в Kot (подробнее ниже).
 - `src-tauri/` — окно и запуск ядра. Ядро закрывается, когда окно закрывает его stdin.
 - `scripts/prepare.js` — кладёт ядро и нужные модули в `dist-core/`, Bare — в `src-tauri/binaries/sekret-core-<цель>.exe`.
 - `tools/synctest/` — проверка синхронизации без окна.
@@ -32,7 +33,9 @@ Bare берётся из пакета `bare-runtime-win32-x64` (1.39.0), а не
 ```
 npm install
 cargo run --release --manifest-path tools/synctest/Cargo.toml   # два ядра, запись в обе стороны
-cargo tauri dev                                                 # окно из исходников
+cargo tauri dev                                                 # окно из исходников, Vite сам поднимается на 5183
+npm run kit                                                     # витрина UI kit и скинов в браузере, без ядра
+npm run typecheck                                               # проверка типов окна
 npm run build                                                   # установщик: src-tauri/target/release/bundle/nsis/
 ```
 
@@ -42,18 +45,34 @@ npm run build                                                   # установ
 
 Окно запускает ядро с третьим аргументом — именем трубы `\\.\pipe\sekret-…`. Ответы и события ядро пишет туда, а не в stdout: на анонимной трубе stdout под Tauri доходила только первая строка, остальные застревали. Запросы идут через stdin. Без третьего аргумента (synctest) ядро пишет в stdout.
 
+## Окно: слои и UI kit
+
+`renderer/src` разложен по слоям Feature-Sliced Design. Слой импортирует только слои ниже себя, срез — через свой `index.ts`:
+
+- `app/` — корень окна (`App.tsx`), вход приложения `index.tsx` и витрины `kit.tsx`.
+- `pages/` — экраны: `setup` (первый запуск), `vault` (сундук), `ui-kit` (витрина).
+- `widgets/` — `vault-header` (шапка), `entry-board` (вкладки, форма, список).
+- `features/` — действия: `open-vault`, `add-entry`, `copy-secret`, `change-password`, `invite-member`, `switch-skin`, `apply-update`.
+- `entities/` — `entry` (строка записи, фильтр по вкладке и поиску), `vault` (записи и состояние сундука, события ядра).
+- `shared/api` — мост к Tauri и ядру; `sample.ts` — ядро-образец для витрины.
+- `shared/ui` — UI kit: компоненты и скины. Срезы выше не пишут своих цветов, шрифтов, кнопок и полей, только берут их отсюда.
+
+**Скины.** Десять, как в Winamp: каждый меняет цвета, шрифты, углы, рамки, тени, свечение и фон. Скин — признак `data-skin` у корня страницы, токены — в `shared/ui/theme/skins.css`, список — в `skins.ts`. Выбор хранится в `localStorage` окна, на другие устройства не уходит. Новый скин: блок `[data-skin='…']` в `skins.css` и строка в `SKINS`.
+
+**Витрина.** `npm run kit` открывает `kit.html`: все компоненты в выбранном скине. `kit.html?app&skin=synthwave` — само окно на данных-образце, удобно смотреть скины без сборки.
+
 ## Проход окон скриптом
 
 Оба окна запускаются с одним и тем же отладочным портом: у окон общая папка WebView2, и окно с другими флагами не откроется.
 
 ```powershell
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9301'
-Start-Process src-tauri\target\release\sekret.exe
-Start-Process src-tauri\target\release\sekret.exe -ArgumentList '--name','b'
+Start-Process src-tauri\target\release\sekret.exe -ArgumentList '--name','wa'
+Start-Process src-tauri\target\release\sekret.exe -ArgumentList '--name','wb'
 node tools/walk.mjs 9301
 ```
 
-Данные окон берутся из чистой папки: перед проходом удалить `%APPDATA%\app.sekret.prototype`.
+Проход ждёт чистые окна: перед ним удалить папки `wa` и `wb` в `%APPDATA%\app.sekret.prototype`. Папку `main` не трогать: там сундук установленной программы.
 
 ## Обновления
 

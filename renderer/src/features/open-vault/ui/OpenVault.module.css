@@ -1,0 +1,14 @@
+.root {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.or {
+  text-align: center;
+}
+
+.join {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2);
+}

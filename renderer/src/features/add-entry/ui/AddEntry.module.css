@@ -1,0 +1,13 @@
+/* Узкое окно: три поля в ряд, ниже пароль, выбор «Общее/Личное» и кнопка.
+   Широкое: всё в одну строку */
+.root {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (min-width: 900px) {
+  .root {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto auto;
+  }
+}

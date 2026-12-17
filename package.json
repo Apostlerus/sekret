@@ -8,7 +8,11 @@
   "scripts": {
     "core": "node scripts/core.js",
     "dev": "cargo tauri dev",
-    "build": "node scripts/prepare.js && cargo tauri build",
+    "ui": "vite",
+    "kit": "vite --open /kit.html",
+    "build:ui": "vite build",
+    "typecheck": "tsc -p renderer/tsconfig.json",
+    "build": "tsc -p renderer/tsconfig.json && vite build && node scripts/prepare.js && cargo tauri build",
     "prepare:core": "node scripts/prepare.js",
     "release": "node scripts/release.js",
     "synctest": "cargo run --release --manifest-path tools/synctest/Cargo.toml"
@@ -29,8 +33,16 @@
     "protomux-wakeup": "^2.9.3"
   },
   "devDependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "bare-runtime-win32-x64": "1.39.0",
-    "bare-sidecar": "^1.0.0"
+    "bare-sidecar": "^1.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4"
   },
   "imports": {
     "fs": {
