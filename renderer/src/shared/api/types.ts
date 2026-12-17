@@ -19,6 +19,8 @@ export interface Entry {
   password: string
   note: string
   fields: Field[]
+  // В корзине: когда (часы удалившего) и кто; null — не в корзине
+  trashed: { at: number; by: string } | null
   version: number
   by: string
   scope: Scope

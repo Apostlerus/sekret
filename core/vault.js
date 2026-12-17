@@ -18,9 +18,13 @@
 //   { type: 'init' }                               создатель базы
 //   { type: 'join' }                               устройство входит
 //   { type: 'entry.put', id, title, site, login, password, note, fields }   title — у записей до 0.1.0, новые его не задают
+//   { type: 'entry.trash', id, at }                в корзину (at — часы того, кто удалил)
+//   { type: 'entry.restore', id }                  из корзины обратно
+//   { type: 'entry.purge', id }                    навсегда: из вида базы; в журнале остаётся зашифрованным до переезда
 // Вид базы:
 //   device/<журнал>   {}
-//   entry/<id>        { id, title, site, login, password, note, fields, version, by }
+//   entry/<id>        { id, title, site, login, password, note, fields, version, by, trashed }
+// trashed — { at, by }, пока запись в корзине; правка записи в корзине её не возвращает, возвращает только restore
 // fields — свои поля записи сверх логина и пароля: [{ name, value, secret }], например токен API.
 // secret — показывать ли точками. У записей до полей fields нет: читается как []
 const fs = require('fs')
@@ -83,8 +87,22 @@ async function apply(nodes, view, host) {
         note: String(op.note || '').slice(0, 10000),
         fields: cleanFields(op.fields),
         version: prev === null ? 1 : prev.value.version + 1,
-        by: writer.slice(0, 8)
+        by: writer.slice(0, 8),
+        trashed: prev === null ? null : prev.value.trashed || null
       })
+      continue
+    }
+
+    if (op.type === 'entry.trash' || op.type === 'entry.restore' || op.type === 'entry.purge') {
+      if (typeof op.id !== 'string') continue
+      const prev = await view.get('entry/' + op.id)
+      if (prev === null) continue
+      if (op.type === 'entry.purge') {
+        await view.del('entry/' + op.id)
+        continue
+      }
+      const trashed = op.type === 'entry.trash' ? { at: Number(op.at) || 0, by: writer.slice(0, 8) } : null
+      await view.put('entry/' + op.id, { ...prev.value, trashed, version: prev.value.version + 1, by: writer.slice(0, 8) })
     }
   }
 }
@@ -209,10 +227,19 @@ class Vault {
     return entryId
   }
 
+  // В корзину, из корзины, навсегда. Кто может «навсегда» в общем сундуке — решают роли (core/main.js)
+  async mark(type, id) {
+    if (!(await this.accepted())) throw new Error('Устройство ещё не принято в сундук')
+    if (typeof id !== 'string' || !id) throw new Error('Нет записи')
+    await this.base.append(type === 'entry.trash' ? { type, id, at: Date.now() } : { type, id })
+    await this.base.update()
+    return true
+  }
+
   async list() {
     await this.base.update()
     const out = []
-    for await (const { value } of this.base.view.createReadStream({ gt: 'entry/', lt: 'entry0' })) out.push({ ...value, note: value.note || '', fields: value.fields || [] })
+    for await (const { value } of this.base.view.createReadStream({ gt: 'entry/', lt: 'entry0' })) out.push({ ...value, note: value.note || '', fields: value.fields || [], trashed: value.trashed || null })
     return out
   }
 

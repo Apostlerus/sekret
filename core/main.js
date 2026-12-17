@@ -171,6 +171,21 @@ const api = {
     needUnlocked()
     return pick(params && params.scope).put(params)
   },
+  // Корзина: удалить и вернуть может любой. Навсегда — пока только личные записи:
+  // в общем сундуке это право админа, а ролей ещё нет
+  trash: (params) => {
+    needUnlocked()
+    return pick(params && params.scope).mark('entry.trash', params && params.id)
+  },
+  restore: (params) => {
+    needUnlocked()
+    return pick(params && params.scope).mark('entry.restore', params && params.id)
+  },
+  purge: (params) => {
+    needUnlocked()
+    if (!params || params.scope !== 'personal') throw new Error('Общие записи навсегда удаляет админ: появится вместе с ролями')
+    return personal.mark('entry.purge', params.id)
+  },
   list: async () => {
     needUnlocked()
     const tag = (scope) => (e) => ({ ...e, scope })

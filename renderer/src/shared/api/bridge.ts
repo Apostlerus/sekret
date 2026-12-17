@@ -41,6 +41,10 @@ export const api = {
   info: () => call<VaultInfo>('info'),
   list: () => call<Entry[]>('list'),
   put: (entry: NewEntry) => call<string>('put', entry),
+  // Корзина. purge — навсегда, пока только для личных записей
+  trash: (entry: Pick<Entry, 'id' | 'scope'>) => call<boolean>('trash', { id: entry.id, scope: entry.scope }),
+  restore: (entry: Pick<Entry, 'id' | 'scope'>) => call<boolean>('restore', { id: entry.id, scope: entry.scope }),
+  purge: (entry: Pick<Entry, 'id' | 'scope'>) => call<boolean>('purge', { id: entry.id, scope: entry.scope }),
 
   // Окно
   // Сайт записи — в браузере системы (только http и https, проверяет и Rust)

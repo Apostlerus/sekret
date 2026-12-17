@@ -1,10 +1,11 @@
 import type { Entry, Scope } from '@/shared/api'
 
-// Вкладка над списком: все записи, только общие или только личные
-export type ScopeFilter = 'all' | Scope
+// Вкладка над списком: все записи, только общие, только личные или корзина
+export type ScopeFilter = 'all' | Scope | 'trash'
 
-export const matches = (e: Entry, scope: ScopeFilter, query: string) => {
-  if (scope !== 'all' && e.scope !== scope) return false
+export const matches = (e: Entry, tab: ScopeFilter, query: string) => {
+  if (tab === 'trash' ? !e.trashed : e.trashed) return false
+  if ((tab === 'shared' || tab === 'personal') && e.scope !== tab) return false
   const q = query.trim().toLowerCase()
   if (!q) return true
   // Ищем и по своим полям: по названию поля, а у открытых полей — и по значению
@@ -12,8 +13,12 @@ export const matches = (e: Entry, scope: ScopeFilter, query: string) => {
   return `${e.title} ${e.site} ${e.login} ${e.note} ${fields}`.toLowerCase().includes(q)
 }
 
-export const countBy = (entries: Entry[]) => ({
-  all: entries.length,
-  shared: entries.filter((e) => e.scope === 'shared').length,
-  personal: entries.filter((e) => e.scope === 'personal').length
-})
+export const countBy = (entries: Entry[]) => {
+  const live = entries.filter((e) => !e.trashed)
+  return {
+    all: live.length,
+    shared: live.filter((e) => e.scope === 'shared').length,
+    personal: live.filter((e) => e.scope === 'personal').length,
+    trash: entries.length - live.length
+  }
+}

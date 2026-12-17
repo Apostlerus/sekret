@@ -2,7 +2,7 @@
 // Окна запускать с WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<порт>.
 // Сценарий: main создаёт сундук, b входит по приглашению, main добавляет запись с сайтом и своим полем «Токен»,
 // b видит её и через «Изменить» меняет пароль и добавляет открытое поле, main видит версию 2; личная запись main до b не доходит;
-// замок кнопкой и по простою, пин-код; глаз у пароля и выбор скина в настройках работают. Окно — React (renderer/), элементы ищем по data-role и name.
+// корзина (возврат общей, «навсегда» для личной), замок кнопкой и по простою, пин-код; глаз у пароля и выбор скина в настройках работают. Окно — React (renderer/), элементы ищем по data-role и name.
 // Запуск: sekret.exe --name wa, sekret.exe --name wb, затем node tools/walk.mjs 9301
 const ports = process.argv.slice(2).map(Number)
 if (ports.length === 0) ports.push(9301)
@@ -190,6 +190,39 @@ if (bList.some((e) => e.note === 'Мой банк')) throw new Error('лична
 say('через 8 с у b записей: ' + bList.length + ', личной записи main среди них нет')
 const tabs = (p) => p.eval("[...document.querySelectorAll('[role=tablist] button')].map((b) => b.innerText.replace(/\\s+/g, ' ')).join(' | ')")
 say('вкладки main: ' + (await tabs(main)) + '; b: ' + (await tabs(b)))
+
+// Корзина: main удаляет общую запись — у b она в «Корзине»; b возвращает — у main она снова в списке
+const row = (site) => `[...document.querySelectorAll('[data-entry]')].find((r) => r.innerText.includes('${site}'))`
+await main.eval(click('[role=tablist] [data-tab=all]'))
+await main.until('общая запись в «Все»', `!!${row('mail.example.com')}`, 3000)
+const trashed = Date.now()
+await main.eval(`(${row('mail.example.com')}.querySelector('[data-role=trash]').click(), true)`)
+await main.until('запись ушла из списка main', `!${row('mail.example.com')}`, 5000)
+await b.eval(click('[role=tablist] [data-tab=trash]'))
+await b.until('запись в корзине b', `!!${row('mail.example.com')}`)
+say(`b увидел запись в корзине через ${Date.now() - trashed} мс: «${flat(await b.eval(`${row('mail.example.com')}.innerText`))}»`)
+if (await b.eval(`!!${row('mail.example.com')}.querySelector('[data-role=purge]')`)) throw new Error('у общей записи в корзине есть «навсегда»')
+const purgeShared = await b.eval(
+  "window.__TAURI__.core.invoke('core_call', { method: 'list' }).then((l) => window.__TAURI__.core.invoke('core_call', { method: 'purge', params: { id: l[0].id, scope: 'shared' } })).then(() => 'удалило', (e) => String(e))"
+)
+if (!purgeShared.includes('админ')) throw new Error('ядро удалило общую запись навсегда: ' + purgeShared)
+const restored = Date.now()
+await b.eval(`(${row('mail.example.com')}.querySelector('[data-role=restore]').click(), true)`)
+await main.until('запись вернулась в main', `!!${row('mail.example.com')}`)
+say(`b вернул запись, main увидел через ${Date.now() - restored} мс; «навсегда» для общей ядро не делает: «${purgeShared}»`)
+await b.eval(click('[role=tablist] [data-tab=all]'))
+// Личная: в корзину и навсегда
+await main.eval(`(${row('bank.example.com')}.querySelector('[data-role=trash]').click(), true)`)
+await main.eval(click('[role=tablist] [data-tab=trash]'))
+await main.until('личная в корзине', `!!${row('bank.example.com')}`, 5000)
+await main.eval(`(${row('bank.example.com')}.querySelector('[data-role=purge]').click(), true)`)
+await main.until('вопрос «навсегда»', has('[data-role=purge-confirm]'), 3000)
+await main.eval(click('[data-role=purge-confirm]'))
+await main.until('личная удалена навсегда', `!${row('bank.example.com')}`, 5000)
+const mainList = await main.eval("window.__TAURI__.core.invoke('core_call', { method: 'list' })")
+if (mainList.some((e) => e.site === 'bank.example.com')) throw new Error('личная запись осталась в ядре')
+say('личная запись: в корзину и навсегда, в ядре её больше нет; вкладки main: ' + (await tabs(main)))
+await main.eval(click('[role=tablist] [data-tab=all]'))
 
 // Замок: кнопка в шапке; под замком ядро записей не отдаёт; неверный пин-код — ошибка, верный — список
 await b.eval(click('[data-role=lock]'))

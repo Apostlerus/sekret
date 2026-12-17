@@ -15,6 +15,7 @@ const entries: Entry[] = [
     password: 'odin-dva-tri',
     note: 'Платит Ольга, карта на конце 4417',
     fields: [],
+    trashed: null,
     version: 3,
     by: '3799c76d'
   },
@@ -27,6 +28,7 @@ const entries: Entry[] = [
     password: 'Tr0ub4dor&3',
     note: '',
     fields: [],
+    trashed: null,
     version: 1,
     by: '3bf93056'
   },
@@ -39,6 +41,7 @@ const entries: Entry[] = [
     password: 'kofe-i-pechenki',
     note: '',
     fields: [],
+    trashed: null,
     version: 2,
     by: '3799c76d'
   },
@@ -51,6 +54,7 @@ const entries: Entry[] = [
     password: 'lichnyi',
     note: '',
     fields: [],
+    trashed: null,
     version: 1,
     by: 'c95c9058'
   },
@@ -66,6 +70,7 @@ const entries: Entry[] = [
       { name: 'Токен', value: 'ac_7f3e9b2d41c8a6e05f1b', secret: true },
       { name: 'Тариф', value: 'Росреестр, 0,35 ₽ за объект', secret: false }
     ],
+    trashed: null,
     version: 2,
     by: '3bf93056'
   },
@@ -78,10 +83,25 @@ const entries: Entry[] = [
     password: 'ssh-key-tozhe-mozhno',
     note: '',
     fields: [],
+    trashed: null,
     version: 4,
     by: '3bf93056'
   }
 ]
+
+entries.push({
+  id: 'a7',
+  scope: 'shared',
+  title: '',
+  site: 'Wi-Fi старый офис',
+  login: '',
+  password: 'staryi-wifi-2024',
+  note: 'Офис на Ленина, съехали в ноябре',
+  fields: [],
+  trashed: { at: Date.parse('2026-12-10T12:00:00'), by: '3799c76d' },
+  version: 5,
+  by: '3799c76d'
+})
 
 const info: VaultInfo = {
   invite: 'a'.repeat(128),
@@ -126,6 +146,20 @@ export function sampleBackend(
           return info as T
         case 'list':
           return [...entries].sort((a, b) => entryName(a).localeCompare(entryName(b))) as T
+        case 'trash':
+        case 'restore':
+        case 'purge': {
+          const { id } = args?.params as { id: string }
+          const i = entries.findIndex((e) => e.id === id)
+          if (i < 0) throw new Error('Нет записи')
+          if (method === 'purge') entries.splice(i, 1)
+          else
+            Object.assign(entries[i], {
+              trashed: method === 'trash' ? { at: Date.now(), by: 'c95c9058' } : null,
+              version: entries[i].version + 1
+            })
+          return true as T
+        }
         case 'put': {
           const p = params!
           const prev = entries.find((e) => e.id === p.id)
@@ -135,7 +169,8 @@ export function sampleBackend(
               ...p,
               title: p.title ?? '',
               id: String(Date.now()),
-              fields: [],
+              fields: p.fields ?? [],
+              trashed: null,
               version: 1,
               by: 'c95c9058'
             })
