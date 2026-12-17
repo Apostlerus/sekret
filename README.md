@@ -74,14 +74,31 @@ node tools/walk.mjs 9301
 
 Проход ждёт чистые окна: перед ним удалить папки `wa` и `wb` в `%APPDATA%\app.sekret.prototype`. Папку `main` не трогать: там сундук установленной программы.
 
+## Системы и сборка
+
+Программа собирается под Windows (x64), macOS (Apple Silicon) и Ubuntu (x64) в GitHub Actions: `.github/workflows/build.yml`.
+- Windows — установщик NSIS. macOS — `.dmg`, подпись ad-hoc, без Apple Developer: при первом запуске macOS спросит, открывать ли программу от неизвестного разработчика (щелчок правой кнопкой → «Открыть»). Ubuntu — `.AppImage` и `.deb`.
+- Bare берётся из пакета `bare-runtime`: npm ставит сборку под свою систему (`bare-runtime-<система>-<процессор>`), `scripts/prepare.js` кладёт её рядом с программой.
+- Труба ядра на Windows — именованная (`\\.\pipe\…`), на macOS и Linux — сокет Unix во временной папке. `tools/core-smoke.mjs` проверяет ядро через сокет без окна; в CI он идёт на macOS и Ubuntu.
+- Пробная сборка без выпуска: Actions → build → Run workflow. Файлы — в артефактах прогона.
+
 ## Обновления
 
 Программа сама находит новую версию и показывает плашку «что нового» с кнопкой «Обновить». Без человека ничего не скачивает и не ставит:
 по кнопке скачивает установщик (полоса прогресса), проверяет подпись, ставит и открывается заново. Механизм — встроенный updater Tauri:
-`latest.json` и подписанный установщик лежат в выпуске на GitHub. Обновляется только основной экземпляр собранной программы.
+`latest.json` и подписанные файлы лежат в выпуске на GitHub. Обновляется только основной экземпляр собранной программы.
+Windows обновляется установщиком, macOS — архивом `.app`, Ubuntu — `.AppImage` (установленный из `.deb` обновляется заново через `.deb`).
 
 ```powershell
 npm run release -- "Что нового"
 ```
 
-Перед выпуском поднять `version` в `package.json`, перенести её в `src-tauri/tauri.conf.json` и `src-tauri/Cargo.toml` (скрипт сделает это сам и попросит закоммитить), закоммитить и залить `main`. Ключ выпуска — `%USERPROFILE%\sekret-release\release.key`, вне репозитория; открытый ключ — в `tauri.conf.json`.
+Скрипт ставит метку `v<версия>` с текстом «что нового» и заливает её. Метка запускает сборку на трёх системах; когда все три готовы, выпуск публикуется вместе с `latest.json`. Пока сборка идёт, выпуск — черновик, программы его не видят.
+
+Перед выпуском поднять `version` в `package.json`, перенести её в `src-tauri/tauri.conf.json` и `src-tauri/Cargo.toml` (скрипт сделает это сам и попросит закоммитить), закоммитить и залить `main`.
+
+Подпись обновлений: закрытый ключ — `%USERPROFILE%\sekret-release\release.key`, вне репозитория; в GitHub он лежит секретом `TAURI_SIGNING_PRIVATE_KEY`, открытый ключ — в `tauri.conf.json`. Положить ключ в секреты (один раз):
+
+```powershell
+Get-Content "$env:USERPROFILE\sekret-release\release.key" -Raw | wsl -d Ubuntu-22.04 -- gh secret set TAURI_SIGNING_PRIVATE_KEY --repo Apostlerus/sekret
+```

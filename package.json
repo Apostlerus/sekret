@@ -34,10 +34,11 @@
   },
   "devDependencies": {
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "bare-runtime-win32-x64": "1.39.0",
+    "bare-runtime": "^1.39.0",
     "bare-sidecar": "^1.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

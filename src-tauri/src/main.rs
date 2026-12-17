@@ -1,7 +1,8 @@
 // Окно Секретницы. Само ничего не хранит: всё делает ядро — отдельный процесс Bare (core/main.js).
 // С ядром говорим строками JSON по stdin/stdout (формат — в шапке core/main.js):
 //   окно  --invoke core_call-->  Rust  --stdin-->  ядро
-//   окно  <--ответ / core-event--  Rust  <--именованная труба--  ядро
+//   окно  <--ответ / core-event--  Rust  <--труба--  ядро
+// Труба — именованная труба Windows (\\.\pipe\…) или сокет Unix во временной папке (macOS, Linux)
 //
 // Где что лежит:
 //   при разработке  bare.exe из node_modules/bare-runtime-<система>, ядро — core/main.js в папке проекта
@@ -13,7 +14,7 @@
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -105,6 +106,20 @@ fn core_paths(app: &AppHandle) -> (PathBuf, PathBuf) {
     (plain(dir.join(exe)), plain(resources.join("core").join("core").join("main.js")))
 }
 
+// Подключение к трубе ядра. Ядро — её сервер, окно — единственный клиент
+#[cfg(windows)]
+fn open_pipe(name: &str) -> std::io::Result<Box<dyn Read + Send>> {
+    Ok(Box::new(std::fs::OpenOptions::new().read(true).open(name)?))
+}
+
+#[cfg(unix)]
+fn open_pipe(name: &str) -> std::io::Result<Box<dyn Read + Send>> {
+    let stream = std::os::unix::net::UnixStream::connect(name)?;
+    // Соединение уже есть: файл сокета больше не нужен, убираем его из временной папки
+    let _ = std::fs::remove_file(name);
+    Ok(Box::new(stream))
+}
+
 fn start_core(app: &AppHandle, data: PathBuf) -> Core {
     let (bare, entry) = core_paths(app);
     let data = plain(data);
@@ -117,7 +132,11 @@ fn start_core(app: &AppHandle, data: PathBuf) -> Core {
     // Ответы ядро пишет не в stdout, а в именованную трубу (почему — в core/main.js у outPipe).
     // Имя случайное на каждый запуск; труба создаётся с правами текущего пользователя
     let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+    #[cfg(windows)]
     let pipe_name = format!(r"\\.\pipe\sekret-{}-{}", std::process::id(), nonce);
+    // Сокет Unix: путь не длиннее ~100 знаков, поэтому временная папка и короткое имя
+    #[cfg(unix)]
+    let pipe_name = std::env::temp_dir().join(format!("sekret-{}-{}.sock", std::process::id(), nonce % 1_000_000_000)).to_string_lossy().into_owned();
     cmd.arg(&entry).arg(&data).arg(&pipe_name);
     cmd.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::from(log));
     #[cfg(windows)]
@@ -147,7 +166,7 @@ fn start_core(app: &AppHandle, data: PathBuf) -> Core {
         let mut attempts = 0;
         let out = loop {
             attempts += 1;
-            match std::fs::OpenOptions::new().read(true).open(&pipe_name) {
+            match open_pipe(&pipe_name) {
                 Ok(file) => {
                     log(&format!("подключились к трубе ядра, попытка {}", attempts));
                     break Some(file);
