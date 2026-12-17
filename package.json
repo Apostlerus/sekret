@@ -2,7 +2,7 @@
   "name": "sekret",
   "productName": "Секретница",
   "private": true,
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Общее хранилище паролей команды на Autobase. Шаг 0: прототип Tauri + Bare + Autobase",
   "type": "commonjs",
   "scripts": {
@@ -10,6 +10,7 @@
     "dev": "cargo tauri dev",
     "build": "node scripts/prepare.js && cargo tauri build",
     "prepare:core": "node scripts/prepare.js",
+    "release": "node scripts/release.js",
     "synctest": "cargo run --release --manifest-path tools/synctest/Cargo.toml"
   },
   "dependencies": {

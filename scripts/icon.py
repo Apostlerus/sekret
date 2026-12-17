@@ -1,11 +1,47 @@
-# Временный значок прототипа: зелёный квадрат со скруглением и замочной скважиной.
-# Запуск: python scripts/icon.py, затем cargo tauri icon src-tauri/icons/source.png
+# Значок Секретницы: сундук с замком на зелёной плашке.
+# Рисуем в 4 раза крупнее и уменьшаем — так края гладкие.
+# Запуск: python scripts/icon.py, затем cargo tauri icon src-tauri/icons/source.png -o src-tauri/icons
 from PIL import Image, ImageDraw
 
-S = 1024
+K = 4
+S = 1024 * K
 img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
 d = ImageDraw.Draw(img)
-d.rounded_rectangle((64, 64, S - 64, S - 64), radius=200, fill=(47, 111, 79, 255))
-d.ellipse((S / 2 - 120, 330, S / 2 + 120, 570), fill=(246, 246, 244, 255))
-d.polygon([(S / 2 - 70, 520), (S / 2 + 70, 520), (S / 2 + 110, 720), (S / 2 - 110, 720)], fill=(246, 246, 244, 255))
+
+
+def box(x0, y0, x1, y1, radius=0, **kw):
+    if "width" in kw:
+        kw["width"] *= K
+    d.rounded_rectangle((x0 * K, y0 * K, x1 * K, y1 * K), radius=radius * K, **kw)
+
+
+GREEN = (47, 111, 79, 255)
+WOOD = (176, 106, 52, 255)
+WOOD_DARK = (132, 74, 33, 255)
+GOLD = (236, 190, 74, 255)
+GOLD_DARK = (176, 132, 36, 255)
+INK = (60, 36, 16, 255)
+
+# Плашка
+box(64, 64, 960, 960, radius=200, fill=GREEN)
+
+# Корпус и крышка
+box(196, 470, 828, 800, radius=36, fill=WOOD)
+box(196, 290, 828, 500, radius=110, fill=WOOD_DARK)
+# Щель между крышкой и корпусом
+box(196, 478, 828, 502, radius=6, fill=INK)
+
+# Оковка: две полосы и низ
+for x in (236, 724):
+    box(x, 300, x + 64, 790, radius=12, fill=GOLD)
+box(196, 760, 828, 800, radius=24, fill=GOLD_DARK)
+
+# Замок по центру
+box(432, 420, 592, 600, radius=28, fill=GOLD, outline=GOLD_DARK, width=10)
+# Скважина
+cx = 512
+d.ellipse(((cx - 26) * K, 470 * K, (cx + 26) * K, 522 * K), fill=INK)
+d.polygon([((cx - 16) * K, 508 * K), ((cx + 16) * K, 508 * K), ((cx + 24) * K, 566 * K), ((cx - 24) * K, 566 * K)], fill=INK)
+
+img = img.resize((1024, 1024), Image.LANCZOS)
 img.save("src-tauri/icons/source.png")

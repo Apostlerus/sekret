@@ -98,7 +98,39 @@ async function enter(params) {
   $('timing').textContent = 'От запуска окна до списка: ' + ms + ' мс'
 }
 
+// Обновление (src-tauri/src/update.rs): плашка над списком, как в Kot
+function renderUpdate(u) {
+  if (!u) return
+  if (u.current) $('version').textContent = '· версия ' + u.current
+  const bar = $('update')
+  if (u.state === 'loading') {
+    $('updateTitle').textContent = 'Скачиваю версию ' + u.version + '…'
+    $('updateNotes').textContent = u.notes || ''
+    $('updateNow').classList.add('hidden')
+  } else if (u.state === 'ready') {
+    $('updateTitle').textContent = 'Версия ' + u.version + ' готова. Встанет при перезапуске или когда закроете окно.'
+    $('updateNotes').textContent = u.notes || ''
+    $('updateNow').classList.remove('hidden')
+  } else {
+    bar.classList.add('hidden')
+    return
+  }
+  bar.classList.remove('hidden')
+}
+
 async function start() {
+  await listen('update', ({ payload }) => renderUpdate(payload))
+  renderUpdate(await invoke('update_status'))
+  $('updateNow').onclick = async () => {
+    $('updateNow').disabled = true
+    $('updateTitle').textContent = 'Ставлю новую версию…'
+    try {
+      await invoke('update_now')
+    } catch (e) {
+      $('updateNow').disabled = false
+      toast(String(e))
+    }
+  }
   await listen('core-event', async ({ payload }) => {
     if (payload.event === 'update') await refresh()
     if (payload.event === 'peers' && info) {

@@ -1,7 +1,7 @@
 // Окно Секретницы. Само ничего не хранит: всё делает ядро — отдельный процесс Bare (core/main.js).
 // С ядром говорим строками JSON по stdin/stdout (формат — в шапке core/main.js):
 //   окно  --invoke core_call-->  Rust  --stdin-->  ядро
-//   окно  <--ответ / core-event--  Rust  <--stdout--  ядро
+//   окно  <--ответ / core-event--  Rust  <--именованная труба--  ядро
 //
 // Где что лежит:
 //   при разработке  bare.exe из node_modules/bare-runtime-<система>, ядро — core/main.js в папке проекта
@@ -25,9 +25,11 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
+mod update;
+
 type Waiting = Arc<Mutex<HashMap<u64, Sender<Result<Value, String>>>>>;
 
-struct Core {
+pub struct Core {
     stdin: Mutex<Option<ChildStdin>>,
     child: Mutex<Option<Child>>,
     waiting: Waiting,
@@ -198,7 +200,7 @@ fn start_core(app: &AppHandle, data: PathBuf) -> Core {
 }
 
 // Закрыть stdin — ядро само закрывает базу и выходит. Ждём до 5 секунд, потом снимаем
-fn stop_core(core: &Core) {
+pub fn stop_core(core: &Core) {
     drop(core.stdin.lock().unwrap().take());
     if let Some(mut child) = core.child.lock().unwrap().take() {
         let deadline = Instant::now() + Duration::from_secs(5);
@@ -215,12 +217,15 @@ fn stop_core(core: &Core) {
 fn main() {
     let name = instance_name();
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![core_call, uptime_ms])
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, update::update_status, update::update_now])
         .setup(move |app| {
             let data = app.path().app_data_dir()?.join(&name);
             std::fs::create_dir_all(&data)?;
             let core = start_core(app.handle(), data);
             app.manage(core);
+            // Обновления — только у основного экземпляра собранной программы
+            update::start(app.handle(), !cfg!(debug_assertions) && name == "main");
             let title = if name == "main" { "Секретница".to_string() } else { format!("Секретница — {}", name) };
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
                 .title(title)
@@ -237,6 +242,7 @@ fn main() {
             if let Some(core) = handle.try_state::<Core>() {
                 stop_core(&core);
             }
+            update::install_on_exit(handle);
         }
     });
 }

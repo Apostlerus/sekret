@@ -28,6 +28,9 @@
   #setup { max-width:520px; margin:40px auto; display:grid; gap:12px; }
   #invite { width:100%; font-family:ui-monospace, monospace; font-size:11px; }
   .hidden { display:none !important; }
+  #update { display:flex; gap:12px; align-items:center; padding:8px 16px; background:var(--card); border-bottom:1px solid var(--line); }
+  #update .notes { color:var(--muted); font-size:12px; white-space:pre-line; }
+  #update button { margin-left:auto; }
   #tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); }
   #tabs button { border:none; border-bottom:2px solid transparent; border-radius:0; background:none; padding:8px 14px; color:var(--muted); }
   #tabs button.on { border-bottom-color:var(--accent); color:var(--text); font-weight:600; }
@@ -55,6 +58,10 @@
     <button id="copyInvite" title="Скопировать приглашение">Пригласить</button>
     <span class="status" id="status"></span>
   </header>
+  <div id="update" class="hidden">
+    <div><div id="updateTitle"></div><div class="notes" id="updateNotes"></div></div>
+    <button class="primary" id="updateNow">Перезапустить</button>
+  </div>
   <main>
     <nav id="tabs">
       <button data-tab="all" class="on">Все<span class="count"></span></button>
@@ -73,7 +80,7 @@
       <button class="primary">Добавить</button>
     </form>
     <div id="list"></div>
-    <p class="muted" id="timing"></p>
+    <p class="muted"><span id="timing"></span> <span id="version"></span></p>
   </main>
 </div>
 <div id="toast"></div>
