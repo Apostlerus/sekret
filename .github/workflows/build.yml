@@ -49,8 +49,10 @@ jobs:
         run: |
           git fetch -f origin "refs/tags/$TAG:refs/tags/$TAG"
           notes=$(git tag -l --format='%(contents)' "$TAG")
-          gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes "$notes"
-          id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq ".[] | select(.tag_name == \"$TAG\") | .id")
+          # Номер черновика — из ответа на создание: в списке выпусков новый черновик появляется не сразу
+          id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f name="$TAG" -f body="$notes" -F draft=true --jq .id)
+          if [ -z "$id" ]; then echo "::error::Черновик не создался"; exit 1; fi
+          echo "черновик $id"
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
   build:
