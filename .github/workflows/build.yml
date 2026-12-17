@@ -7,9 +7,11 @@
 #   mac         сборка Mac, параллельно; машины Apple Silicon у GitHub бывают в очереди по 15 минут и дольше
 #   mac-latest  когда Mac готов: его файлы уже в выпуске, latest.json пишется заново, уже с Mac
 # Пока выпуск черновик, программы его не видят. Если Mac не собрался, выпуск выходит без него:
-# Mac-программы остаются на прошлой версии, пока сборку Mac не перезапустят (Re-run failed jobs).
+# Mac-программы остаются на прошлой версии. Догнать: Re-run failed jobs, или запуск руками с mac_for_tag.
 #
-# Запуск руками (Actions → build → Run workflow) — только сборка: файлы в артефактах прогона, без выпуска.
+# Запуск руками (Actions → build → Run workflow):
+#   без полей       только сборка трёх систем: файлы в артефактах прогона, без выпуска
+#   mac_for_tag     догон Mac для вышедшего выпуска: сборка Mac из этой метки в выпуск и latest.json с Mac
 #
 # Подпись обновлений — секрет TAURI_SIGNING_PRIVATE_KEY (содержимое release.key) и, если у ключа есть
 # пароль, TAURI_SIGNING_PRIVATE_KEY_PASSWORD. Без секрета сборка идёт, но без файлов для обновлений,
@@ -20,6 +22,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      mac_for_tag:
+        description: 'Догнать Mac для вышедшего выпуска, например v0.0.7'
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -60,8 +67,8 @@ jobs:
 
   build:
     needs: draft
-    # По метке — после черновика; руками — без него
-    if: ${{ !cancelled() && (needs.draft.result == 'success' || needs.draft.result == 'skipped') }}
+    # По метке — после черновика; руками — без него (кроме догона Mac)
+    if: ${{ !cancelled() && !inputs.mac_for_tag && (needs.draft.result == 'success' || needs.draft.result == 'skipped') }}
     strategy:
       fail-fast: false
       matrix:
@@ -79,11 +86,11 @@ jobs:
 
   mac:
     needs: draft
-    if: ${{ !cancelled() && (needs.draft.result == 'success' || needs.draft.result == 'skipped') }}
+    if: ${{ !cancelled() && !inputs.mac_for_tag && (needs.draft.result == 'success' || needs.draft.result == 'skipped') }}
     uses: ./.github/workflows/build-one.yml
     with:
-      # macos-14 — тоже Apple Silicon, но другой пул машин, чем macos-latest
-      os: macos-14
+      # macos-15 — Apple Silicon (macos-14 GitHub больше не даёт)
+      os: macos-15
       bundles: app,dmg
       release_id: ${{ needs.draft.outputs.id }}
     secrets: inherit
@@ -115,5 +122,48 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          node scripts/latest-json.mjs "$TAG"
+          gh release upload "$TAG" latest.json --clobber
+
+  # Догон Mac руками: выпуск уже вышел без Mac
+  mac-catchup-find:
+    if: github.event_name == 'workflow_dispatch' && inputs.mac_for_tag != ''
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.find.outputs.id }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.mac_for_tag }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)
+          if [ -z "$id" ]; then echo "::error::Нет выпуска $TAG"; exit 1; fi
+          echo "выпуск $id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  mac-catchup:
+    needs: mac-catchup-find
+    uses: ./.github/workflows/build-one.yml
+    with:
+      os: macos-15
+      bundles: app,dmg
+      release_id: ${{ needs.mac-catchup-find.outputs.id }}
+      ref: ${{ inputs.mac_for_tag }}
+    secrets: inherit
+
+  mac-catchup-latest:
+    needs: mac-catchup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: latest.json с Mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.mac_for_tag }}
+        run: |
+          # latest.json меняем, только если этот выпуск всё ещё последний
+          last=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$last" != "$TAG" ]; then echo "последний выпуск уже $last, latest.json не трогаю"; exit 0; fi
           node scripts/latest-json.mjs "$TAG"
           gh release upload "$TAG" latest.json --clobber
