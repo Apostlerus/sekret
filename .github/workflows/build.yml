@@ -99,7 +99,10 @@ jobs:
         if: runner.os != 'Windows'
         run: node tools/core-smoke.mjs
 
-      - name: Без ключа — без файлов для обновлений
+      # Ключ — одна строка base64. Если его вставили через PowerShell, в начале бывает метка BOM, а в конце
+      # перевод строки: Tauri такой ключ не разбирает. Оставляем только знаки base64.
+      # Без ключа сборка идёт без файлов для обновлений
+      - name: Ключ подписи
         id: sign
         shell: bash
         env:
@@ -108,12 +111,16 @@ jobs:
           if [ -z "$KEY" ]; then
             echo '{"bundle":{"createUpdaterArtifacts":false}}' > "$RUNNER_TEMP/nosign.json"
             echo "args=--config $RUNNER_TEMP/nosign.json" >> "$GITHUB_OUTPUT"
+          else
+            clean=$(printf '%s' "$KEY" | LC_ALL=C tr -cd 'A-Za-z0-9+/=')
+            echo "::add-mask::$clean"
+            echo "TAURI_SIGNING_PRIVATE_KEY=$clean" >> "$GITHUB_ENV"
+            echo "ключ: ${#KEY} знаков в секрете, ${#clean} после очистки"
           fi
 
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tauriScript: npx tauri

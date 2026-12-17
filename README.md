@@ -97,8 +97,8 @@ npm run release -- "Что нового"
 
 Перед выпуском поднять `version` в `package.json`, перенести её в `src-tauri/tauri.conf.json` и `src-tauri/Cargo.toml` (скрипт сделает это сам и попросит закоммитить), закоммитить и залить `main`.
 
-Подпись обновлений: закрытый ключ — `%USERPROFILE%\sekret-release\release.key`, вне репозитория; в GitHub он лежит секретом `TAURI_SIGNING_PRIVATE_KEY`, открытый ключ — в `tauri.conf.json`. Положить ключ в секреты (один раз):
+Подпись обновлений: закрытый ключ — `%USERPROFILE%\sekret-release\release.key`, вне репозитория; в GitHub он лежит секретом `TAURI_SIGNING_PRIVATE_KEY`, открытый ключ — в `tauri.conf.json`. Положить ключ в секреты (один раз). Сборка сама убирает из ключа всё, кроме знаков base64: PowerShell, передавая текст через трубу, добавляет в начало метку BOM.
 
 ```powershell
-Get-Content "$env:USERPROFILE\sekret-release\release.key" -Raw | wsl -d Ubuntu-22.04 -- gh secret set TAURI_SIGNING_PRIVATE_KEY --repo Apostlerus/sekret
+wsl -d Ubuntu-22.04 -- bash -lc 'gh secret set TAURI_SIGNING_PRIVATE_KEY --repo Apostlerus/sekret < /mnt/c/Users/$USER/sekret-release/release.key'
 ```
