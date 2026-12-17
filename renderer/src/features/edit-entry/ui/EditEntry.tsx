@@ -1,24 +1,32 @@
 import { useState } from 'react'
-import { FieldsEditor, filledFields } from '@/entities/entry'
+import { entryName, entryNote, FieldsEditor, filledFields } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
 import { api, type Entry, type Field } from '@/shared/api'
 import { Button, Dialog, DialogActions, Input, KeyIcon, PasswordInput, Text, useToast } from '@/shared/ui'
 import s from './EditEntry.module.css'
 
-// «Изменить»: название, сайт, логин, пароль и свои поля записи. Прежние значения остаются в истории
+// Что показать в форме: у старой записи без сайта название становится сайтом, иначе — комментарием
+const toForm = (e: Entry) => ({
+  site: e.site || e.title,
+  login: e.login,
+  password: e.password,
+  note: e.site ? entryNote(e) : e.note
+})
+
+// «Изменить»: сайт, логин, пароль, комментарий и свои поля записи. Прежние значения остаются в истории
 export function EditEntry({ entry }: { entry: Entry }) {
   const { refresh } = useVault()
   const toast = useToast()
   const [open, setOpen] = useState(false)
-  const [form, setForm] = useState(entry)
+  const [form, setForm] = useState(() => toForm(entry))
   const [fields, setFields] = useState<Field[]>(entry.fields)
 
   const start = () => {
-    setForm(entry)
+    setForm(toForm(entry))
     setFields(entry.fields)
     setOpen(true)
   }
-  const set = (key: 'title' | 'site' | 'login' | 'password') => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
+  const set = (key: keyof ReturnType<typeof toForm>) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
 
   return (
     <>
@@ -26,7 +34,7 @@ export function EditEntry({ entry }: { entry: Entry }) {
         Изменить
       </Button>
       {open && (
-        <Dialog title={'Изменить: ' + entry.title} onClose={() => setOpen(false)} wide>
+        <Dialog title={'Изменить: ' + entryName(entry)} onClose={() => setOpen(false)} wide>
           <Text tone="muted" size="s">
             Прежние значения останутся в истории записи.
           </Text>
@@ -35,14 +43,11 @@ export function EditEntry({ entry }: { entry: Entry }) {
             onSubmit={async (e) => {
               e.preventDefault()
               try {
-                const { title, site, login, password } = form
                 await api.put({
                   id: entry.id,
                   scope: entry.scope,
-                  title,
-                  site,
-                  login,
-                  password,
+                  title: '',
+                  ...form,
                   fields: filledFields(fields)
                 })
                 setOpen(false)
@@ -53,17 +58,17 @@ export function EditEntry({ entry }: { entry: Entry }) {
             }}
           >
             <div className={s.grid}>
-              <Input name="title" placeholder="Название" required value={form.title} onChange={set('title')} />
-              <Input name="site" placeholder="Сайт" value={form.site} onChange={set('site')} />
+              <Input name="site" placeholder="Сайт или куда: host:22, Wi-Fi" required value={form.site} onChange={set('site')} />
               <Input name="login" placeholder="Логин" value={form.login} onChange={set('login')} />
               <PasswordInput autoFocus name="password" placeholder="Пароль" value={form.password} onChange={set('password')} />
+              <Input name="note" placeholder="Комментарий" value={form.note} onChange={set('note')} />
             </div>
             <FieldsEditor fields={fields} onChange={setFields} />
             <DialogActions>
               <Button variant="ghost" onClick={() => setOpen(false)}>
                 Отмена
               </Button>
-              <Button type="submit" variant="primary" disabled={!form.title.trim()} data-role="save">
+              <Button type="submit" variant="primary" disabled={!form.site.trim()} data-role="save">
                 Сохранить
               </Button>
             </DialogActions>

@@ -43,6 +43,8 @@ export const api = {
   put: (entry: NewEntry) => call<string>('put', entry),
 
   // Окно
+  // Сайт записи — в браузере системы (только http и https, проверяет и Rust)
+  openSite: async (url: string) => (await current()).invoke<void>('open_site', { url }),
   uptimeMs: async () => (await current()).invoke<number>('uptime_ms'),
   updateStatus: async () => (await current()).invoke<UpdateStatus>('update_status'),
   updateNow: async () => (await current()).invoke<void>('update_now'),

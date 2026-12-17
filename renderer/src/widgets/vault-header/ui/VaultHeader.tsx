@@ -18,7 +18,7 @@ export function VaultHeader({ query, onQuery, onLock }: { query: string; onQuery
       <Input
         className={s.search}
         icon={<SearchIcon />}
-        placeholder="Поиск по названию, сайту, логину"
+        placeholder="Поиск по сайту, логину, комментарию"
         value={query}
         onChange={(e) => onQuery(e.target.value)}
         name="search"

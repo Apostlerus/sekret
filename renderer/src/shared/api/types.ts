@@ -9,13 +9,15 @@ export interface Field {
   secret: boolean
 }
 
-// Запись сундука. by — первые 8 знаков журнала того, кто поменял запись последним
+// Запись сундука. by — первые 8 знаков журнала того, кто поменял запись последним.
+// title — название у записей до 0.1.0; новые записи его не задают, в списке запись видна по сайту
 export interface Entry {
   id: string
   title: string
   site: string
   login: string
   password: string
+  note: string
   fields: Field[]
   version: number
   by: string
@@ -25,10 +27,11 @@ export interface Entry {
 export interface NewEntry {
   id?: string
   scope: Scope
-  title: string
+  title?: string
   site: string
   login: string
   password: string
+  note: string
   fields: Field[]
 }
 

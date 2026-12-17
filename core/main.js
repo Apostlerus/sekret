@@ -175,7 +175,9 @@ const api = {
     needUnlocked()
     const tag = (scope) => (e) => ({ ...e, scope })
     const all = [...(await vault.list()).map(tag('shared')), ...(await personal.list()).map(tag('personal'))]
-    return all.sort((a, b) => a.title.localeCompare(b.title))
+    // В списке запись видна по сайту; у старых записей без сайта — по названию
+    const name = (e) => (e.site || e.title || e.login).replace(/^https?:\/\/(www\.)?/i, '').toLowerCase()
+    return all.sort((a, b) => name(a).localeCompare(name(b)))
   },
   exists: () => vault.exists(),
   ping: () => 'pong'

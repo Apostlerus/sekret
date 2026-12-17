@@ -4,6 +4,7 @@ import { useVault } from '@/entities/vault'
 import { AddEntry } from '@/features/add-entry'
 import { CopyLogin, CopyPassword, FieldList } from '@/features/copy-secret'
 import { EditEntry } from '@/features/edit-entry'
+import { SiteLink } from '@/features/open-site'
 import { Card, Tabs, Text } from '@/shared/ui'
 import s from './EntryBoard.module.css'
 
@@ -34,6 +35,7 @@ export function EntryBoard({ query }: { query: string }) {
           <EntryRow
             key={e.scope + e.id}
             entry={e}
+            site={<SiteLink entry={e} />}
             login={<CopyLogin login={e.login} />}
             password={<CopyPassword password={e.password} />}
             fields={e.fields.length > 0 && <FieldList fields={e.fields} />}

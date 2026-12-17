@@ -5,7 +5,7 @@ import { api, type Field, type Scope } from '@/shared/api'
 import { Button, Input, PasswordInput, PlusIcon, Select, useToast } from '@/shared/ui'
 import s from './AddEntry.module.css'
 
-const empty = { title: '', site: '', login: '', password: '' }
+const empty = { site: '', login: '', password: '', note: '' }
 
 // Новая запись. Общая или личная: по умолчанию туда, где открыта вкладка; со вкладки «Все» — в общее
 export function AddEntry({ tab }: { tab: ScopeFilter }) {
@@ -40,10 +40,10 @@ export function AddEntry({ tab }: { tab: ScopeFilter }) {
       }}
     >
       <div className={s.row}>
-        <Input name="title" placeholder="Название" required value={form.title} onChange={set('title')} />
-        <Input name="site" placeholder="Сайт" value={form.site} onChange={set('site')} />
+        <Input name="site" placeholder="Сайт или куда: host:22, Wi-Fi" required value={form.site} onChange={set('site')} />
         <Input name="login" placeholder="Логин" value={form.login} onChange={set('login')} />
         <PasswordInput key={round} name="password" placeholder="Пароль" value={form.password} onChange={set('password')} />
+        <Input name="note" placeholder="Комментарий" value={form.note} onChange={set('note')} />
         <Select
           name="scope"
           title="Кто видит запись"

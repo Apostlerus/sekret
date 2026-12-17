@@ -1,34 +1,39 @@
 import type { ReactNode } from 'react'
 import type { Entry } from '@/shared/api'
 import { LetterBadge, Tag, Text } from '@/shared/ui'
+import { entryName, entryNote } from '../model/site'
 import s from './EntryRow.module.css'
 
-// Строка записи: буква, название и «куда», логин, пароль, под ними свои поля. Что делать с ними, решают срезы
-// выше: они передают готовые элементы в login, password, fields и actions
+// Строка записи: буква, сайт и комментарий, логин, пароль, под ними свои поля. Что делать с ними, решают срезы
+// выше: они передают готовые элементы в site, login, password, fields и actions
 export function EntryRow({
   entry,
+  site,
   login,
   password,
   fields,
   actions
 }: {
   entry: Entry
+  site: ReactNode
   login: ReactNode
   password: ReactNode
   fields?: ReactNode
   actions?: ReactNode
 }) {
   const personal = entry.scope === 'personal'
+  const note = entryNote(entry)
   return (
     <div className={s.root} data-entry={entry.id}>
-      <LetterBadge text={entry.title} personal={personal} />
+      <LetterBadge text={entryName(entry)} personal={personal} />
       <div className={s.title}>
-        <Text truncate className={s.name}>
-          {entry.title}
-        </Text>
+        <div className={s.name}>{site}</div>
+        {note && (
+          <Text size="s" truncate title={note} data-role="note">
+            {note}
+          </Text>
+        )}
         <Text tone="muted" size="s" truncate>
-          {entry.site || 'без адреса'}
-          {' · '}
           {personal ? <Tag tone="personal">личное</Tag> : null} версия {entry.version} · {entry.by}
         </Text>
       </div>

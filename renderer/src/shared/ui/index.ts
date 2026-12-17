@@ -12,7 +12,7 @@ export { Button, IconButton, type ButtonProps, type IconButtonProps } from './Bu
 export { Input, PasswordInput, Select, type InputProps, type SelectProps } from './Input/Input'
 export { Tabs } from './Tabs/Tabs'
 export { Banner, Bar, Card, LetterBadge, Progress, Tag } from './Surface/Surface'
-export { Heading, Text, type TextProps } from './Text/Text'
+export { Heading, Text, TextLink, type TextProps } from './Text/Text'
 export { Dialog, DialogActions } from './Dialog/Dialog'
 export { ToastProvider, useToast } from './Toast/Toast'
 export { Logo } from './Logo/Logo'

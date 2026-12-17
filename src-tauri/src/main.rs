@@ -68,6 +68,17 @@ async fn core_call(core: State<'_, Core>, method: String, params: Option<Value>)
 }
 
 // Сколько миллисекунд прошло от запуска процесса окна: для замера «от запуска до поля поиска»
+// Сайт записи — в браузере системы. Только http и https: file:, javascript: и прочее не открываем
+#[tauri::command]
+fn open_site(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let lower = url.to_ascii_lowercase();
+    if !(lower.starts_with("https://") || lower.starts_with("http://")) || url.chars().any(|c| c.is_control() || c == ' ') {
+        return Err("Не похоже на адрес сайта".into());
+    }
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn uptime_ms(core: State<'_, Core>) -> u128 {
     core.started.elapsed().as_millis()
@@ -237,7 +248,8 @@ fn main() {
     let name = instance_name();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, update::update_status, update::update_now])
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, update::update_status, update::update_now])
         .setup(move |app| {
             let data = app.path().app_data_dir()?.join(&name);
             std::fs::create_dir_all(&data)?;

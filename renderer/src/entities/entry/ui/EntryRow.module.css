@@ -20,6 +20,7 @@
 }
 
 .name {
+  min-width: 0;
   font-weight: var(--font-weight-medium);
 }
 

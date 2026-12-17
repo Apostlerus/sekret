@@ -9,7 +9,7 @@ export const matches = (e: Entry, scope: ScopeFilter, query: string) => {
   if (!q) return true
   // Ищем и по своим полям: по названию поля, а у открытых полей — и по значению
   const fields = e.fields.map((f) => (f.secret ? f.name : `${f.name} ${f.value}`)).join(' ')
-  return `${e.title} ${e.site} ${e.login} ${fields}`.toLowerCase().includes(q)
+  return `${e.title} ${e.site} ${e.login} ${e.note} ${fields}`.toLowerCase().includes(q)
 }
 
 export const countBy = (entries: Entry[]) => ({

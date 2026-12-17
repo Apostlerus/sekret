@@ -1,7 +1,7 @@
 import { PasswordInput, Text } from '@/shared/ui'
 import s from './PinFields.module.css'
 
-export const PIN_MIN = 6
+export const PIN_MIN = 4
 
 // Что не так с новым пин-кодом; пусто — всё в порядке
 export function pinProblem(pin: string, repeat: string) {

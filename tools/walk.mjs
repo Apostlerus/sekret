@@ -90,7 +90,7 @@ await b.until('экран входа в b', has('[data-role=create]'))
 
 // Пин-код у каждого устройства свой
 const PIN_A = '271828'
-const PIN_B = '314159'
+const PIN_B = '3141'
 await main.eval(fill('[name=pin]', PIN_A))
 await main.eval(fill('[name=pin2]', PIN_A))
 await main.eval(click('[data-role=create]'))
@@ -119,10 +119,10 @@ const eye3 = await pwType()
 if (eye1 !== 'password' || eye2 !== 'text' || eye3 !== 'password') throw new Error(`глаз: ${eye1} → ${eye2} → ${eye3}`)
 say(`глаз в форме: ${eye1} → ${eye2} → ${eye3}`)
 
-await main.eval(fill(`${ADD} [name=title]`, 'Почта бухгалтерии'))
 await main.eval(fill(`${ADD} [name=site]`, 'mail.example.com'))
 await main.eval(fill(`${ADD} [name=login]`, 'buh@example.com'))
 await main.eval(fill(`${ADD} [name=password]`, 'odin-dva-tri'))
+await main.eval(fill(`${ADD} [name=note]`, 'Почта бухгалтерии'))
 // Своё поле: «+ поле», название и скрытое значение
 await main.eval(click(`${ADD} [data-role=add-field]`))
 await main.until('строка своего поля', has(`${ADD} [data-field="0"]`))
@@ -136,6 +136,15 @@ say(`b увидел запись через ${Date.now() - added} мс: «${flat
 await b.until('своё поле у b', `${text('[data-entry] [data-role=field-list]')}.includes('Токен')`)
 if (await b.eval(`${text('[data-entry] [data-role=field-list]')}.includes('tok-123')`)) throw new Error('токен виден без глаза')
 say('у b своё поле «Токен», значение под точками')
+// Сайт — ссылка, комментарий под ним. Браузер не открываем: Rust должен отказать всему, кроме http и https
+const siteText = await b.eval(text('[data-entry] [data-role=site]'))
+const noteText = await b.eval(text('[data-entry] [data-role=note]'))
+if (siteText !== 'mail.example.com' || noteText !== 'Почта бухгалтерии') throw new Error(`сайт «${siteText}», комментарий «${noteText}»`)
+const refused = []
+for (const url of ['javascript:alert(1)', 'file:///C:/Windows/notepad.exe', 'https://a b'])
+  refused.push(await b.eval(`window.__TAURI__.core.invoke('open_site', { url: ${JSON.stringify(url)} }).then(() => 'открыл', (e) => 'отказ')`))
+if (refused.some((r) => r !== 'отказ')) throw new Error('open_site открыл не сайт: ' + refused.join(', '))
+say('у b сайт ссылкой «' + siteText + '», комментарий «' + noteText + '»; javascript:, file: и адрес с пробелом не открываются')
 
 // «Изменить» в b: новый пароль и второе своё поле
 const edited = Date.now()
@@ -165,8 +174,8 @@ say('в main пароль новый, сайт на месте, поля «То�
 // Личное: запись со вкладки «Личное» в main не должна дойти до b
 await main.eval(click('[role=tablist] [data-tab=personal]'))
 await main.until('форма стала личной', `document.querySelector('${ADD} [name=scope]').value === 'personal'`)
-await main.eval(fill(`${ADD} [name=title]`, 'Мой банк'))
 await main.eval(fill(`${ADD} [name=site]`, 'bank.example.com'))
+await main.eval(fill(`${ADD} [name=note]`, 'Мой банк'))
 await main.eval(fill(`${ADD} [name=login]`, 'vladimir'))
 await main.eval(fill(`${ADD} [name=password]`, 'lichnyi'))
 await main.eval(`(document.querySelector('${ADD}').requestSubmit(), true)`)
@@ -177,7 +186,7 @@ await main.until('вкладка «Общее»', `!${text(LIST)}.includes('Мо
 // b успел бы получить запись за это время: общая запись доходила за ~5 с
 await sleep(8000)
 const bList = await b.eval("window.__TAURI__.core.invoke('core_call', { method: 'list' })")
-if (bList.some((e) => e.title === 'Мой банк')) throw new Error('личная запись дошла до b')
+if (bList.some((e) => e.note === 'Мой банк')) throw new Error('личная запись дошла до b')
 say('через 8 с у b записей: ' + bList.length + ', личной записи main среди них нет')
 const tabs = (p) => p.eval("[...document.querySelectorAll('[role=tablist] button')].map((b) => b.innerText.replace(/\\s+/g, ' ')).join(' | ')")
 say('вкладки main: ' + (await tabs(main)) + '; b: ' + (await tabs(b)))

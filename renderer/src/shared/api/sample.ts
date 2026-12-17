@@ -3,6 +3,8 @@
 import type { Backend } from './bridge'
 import type { Entry, NewEntry, UpdateStatus, VaultInfo } from './types'
 
+const entryName = (e: Entry) => (e.site || e.title || e.login).replace(/^https?:\/\/(www\.)?/i, '').toLowerCase()
+
 const entries: Entry[] = [
   {
     id: 'a1',
@@ -11,6 +13,7 @@ const entries: Entry[] = [
     site: 'mail.example.com',
     login: 'buh@example.com',
     password: 'odin-dva-tri',
+    note: 'Платит Ольга, карта на конце 4417',
     fields: [],
     version: 3,
     by: '3799c76d'
@@ -22,6 +25,7 @@ const entries: Entry[] = [
     site: 'panel.hosting.example',
     login: 'admin',
     password: 'Tr0ub4dor&3',
+    note: '',
     fields: [],
     version: 1,
     by: '3bf93056'
@@ -33,6 +37,7 @@ const entries: Entry[] = [
     site: 'Офис-5G',
     login: '',
     password: 'kofe-i-pechenki',
+    note: '',
     fields: [],
     version: 2,
     by: '3799c76d'
@@ -44,6 +49,7 @@ const entries: Entry[] = [
     site: 'bank.example.com',
     login: 'vladimir',
     password: 'lichnyi',
+    note: '',
     fields: [],
     version: 1,
     by: 'c95c9058'
@@ -55,6 +61,7 @@ const entries: Entry[] = [
     site: 'api-cloud.ru',
     login: 'ocenka@example.com',
     password: 'kabinet-parol',
+    note: '',
     fields: [
       { name: 'Токен', value: 'ac_7f3e9b2d41c8a6e05f1b', secret: true },
       { name: 'Тариф', value: 'Росреестр, 0,35 ₽ за объект', secret: false }
@@ -69,6 +76,7 @@ const entries: Entry[] = [
     site: 'db.example.com:22',
     login: 'deploy',
     password: 'ssh-key-tozhe-mozhno',
+    note: '',
     fields: [],
     version: 4,
     by: '3bf93056'
@@ -94,6 +102,10 @@ export function sampleBackend(
   return {
     async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
       if (command === 'uptime_ms') return 640 as T
+      if (command === 'open_site') {
+        window.open(String(args?.url), '_blank', 'noopener')
+        return undefined as T
+      }
       if (command === 'update_status') return update as T
       if (command === 'update_now') return undefined as T
       if (command !== 'core_call') throw new Error('Нет такой команды: ' + command)
@@ -113,7 +125,7 @@ export function sampleBackend(
         case 'info':
           return info as T
         case 'list':
-          return [...entries].sort((a, b) => a.title.localeCompare(b.title)) as T
+          return [...entries].sort((a, b) => entryName(a).localeCompare(entryName(b))) as T
         case 'put': {
           const p = params!
           const prev = entries.find((e) => e.id === p.id)
@@ -121,6 +133,7 @@ export function sampleBackend(
           else
             entries.push({
               ...p,
+              title: p.title ?? '',
               id: String(Date.now()),
               fields: [],
               version: 1,
