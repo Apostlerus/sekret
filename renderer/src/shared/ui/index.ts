@@ -17,4 +17,4 @@ export { Dialog, DialogActions } from './Dialog/Dialog'
 export { ToastProvider, useToast } from './Toast/Toast'
 export { Logo } from './Logo/Logo'
 
-export { CloseIcon, CopyIcon, DownloadIcon, EyeIcon, EyeOffIcon, InviteIcon, KeyIcon, LockIcon, PaletteIcon, PlusIcon, SearchIcon, UsersIcon } from './icons'
+export { CloseIcon, CopyIcon, DownloadIcon, EyeIcon, EyeOffIcon, InviteIcon, KeyIcon, LockIcon, PaletteIcon, PlusIcon, SearchIcon, SettingsIcon, UsersIcon } from './icons'

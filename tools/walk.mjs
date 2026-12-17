@@ -2,7 +2,7 @@
 // Окна запускать с WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<порт>.
 // Сценарий: main создаёт сундук, b входит по приглашению, main добавляет запись с сайтом,
 // b видит её и меняет пароль через «Сменить», main видит версию 2; личная запись main до b не доходит;
-// глаз у пароля и выбор скина работают. Окно — React (renderer/), элементы ищем по data-role и name.
+// глаз у пароля и выбор скина в настройках работают. Окно — React (renderer/), элементы ищем по data-role и name.
 // Запуск: sekret.exe --name wa, sekret.exe --name wb, затем node tools/walk.mjs 9301
 const ports = process.argv.slice(2).map(Number)
 if (ports.length === 0) ports.push(9301)
@@ -157,10 +157,10 @@ say('через 8 с у b записей: ' + bList.length + ', личной з�
 const tabs = (p) => p.eval("[...document.querySelectorAll('[role=tablist] button')].map((b) => b.innerText.replace(/\\s+/g, ' ')).join(' | ')")
 say('вкладки main: ' + (await tabs(main)) + '; b: ' + (await tabs(b)))
 
-// Скин: палитра в шапке, щелчок по образцу меняет окно и запоминается
+// Скин: шестерёнка в шапке открывает «Настройки», щелчок по образцу меняет окно и запоминается
 const skinBefore = await b.eval('document.documentElement.dataset.skin')
-await b.eval(click('[data-role=skins]'))
-await b.until('выбор скина', has('dialog[open] [data-skin=cyberpunk]'))
+await b.eval(click('[data-role=settings]'))
+await b.until('настройки со скинами', has('dialog[open] [data-role=skin-picker] [data-skin=cyberpunk]'))
 await b.eval(click('dialog[open] [data-skin=cyberpunk]'))
 const skinAfter = await b.eval("[document.documentElement.dataset.skin, localStorage.getItem('sekret.skin'), getComputedStyle(document.body).backgroundColor].join(' ')")
 await b.eval("(document.querySelector('dialog[open]').dispatchEvent(new Event('cancel')), true)")

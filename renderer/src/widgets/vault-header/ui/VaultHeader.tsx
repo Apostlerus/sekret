@@ -1,10 +1,10 @@
 import { VaultStatus } from '@/entities/vault'
 import { InviteButton } from '@/features/invite-member'
-import { SkinPicker } from '@/features/switch-skin'
 import { Bar, Heading, Input, Logo, SearchIcon } from '@/shared/ui'
+import { SettingsButton } from '@/widgets/settings'
 import s from './VaultHeader.module.css'
 
-// Шапка сундука: значок, поиск, «Пригласить», выбор скина, строка состояния
+// Шапка сундука: значок, поиск, «Пригласить», настройки, строка состояния
 export function VaultHeader({ query, onQuery }: { query: string; onQuery: (query: string) => void }) {
   return (
     <Bar>
@@ -24,7 +24,7 @@ export function VaultHeader({ query, onQuery }: { query: string; onQuery: (query
         autoComplete="off"
       />
       <InviteButton />
-      <SkinPicker />
+      <SettingsButton labeled />
       <div className={s.status}>
         <VaultStatus />
       </div>

@@ -9,6 +9,10 @@
   width: min(420px, calc(100vw - 32px));
 }
 
+.wide {
+  width: min(680px, calc(100vw - 32px));
+}
+
 .root::backdrop {
   background: var(--color-overlay);
 }

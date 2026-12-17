@@ -1,7 +1,7 @@
 import { OpenVault } from '@/features/open-vault'
-import { SkinPicker } from '@/features/switch-skin'
 import type { VaultInfo } from '@/shared/api'
 import { Card, Heading, Logo, Text } from '@/shared/ui'
+import { SettingsButton } from '@/widgets/settings'
 import s from './SetupPage.module.css'
 
 // Первый запуск: сундука на устройстве ещё нет
@@ -16,7 +16,7 @@ export function SetupPage({ onOpen }: { onOpen: (info: VaultInfo) => void }) {
             <Text tone="muted">Пароли команды без сервера</Text>
           </div>
           <span className={s.skin}>
-            <SkinPicker />
+            <SettingsButton />
           </span>
         </div>
         <OpenVault onOpen={onOpen} />
