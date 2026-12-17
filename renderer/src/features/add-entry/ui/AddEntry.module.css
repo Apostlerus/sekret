@@ -1,13 +1,19 @@
+/* Форма: строка основных полей, под ней свои поля и «+ поле» */
+.root {
+  display: grid;
+  gap: var(--space-2);
+}
+
 /* Узкое окно: три поля в ряд, ниже пароль, выбор «Общее/Личное» и кнопка.
    Широкое: всё в одну строку */
-.root {
+.row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
 @media (min-width: 900px) {
-  .root {
+  .row {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto auto;
   }
 }

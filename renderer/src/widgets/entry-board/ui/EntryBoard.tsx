@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { countBy, EntryRow, matches, type ScopeFilter } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
 import { AddEntry } from '@/features/add-entry'
-import { ChangePassword } from '@/features/change-password'
-import { CopyLogin, CopyPassword } from '@/features/copy-secret'
+import { CopyLogin, CopyPassword, FieldList } from '@/features/copy-secret'
+import { EditEntry } from '@/features/edit-entry'
 import { Card, Tabs, Text } from '@/shared/ui'
 import s from './EntryBoard.module.css'
 
@@ -36,7 +36,8 @@ export function EntryBoard({ query }: { query: string }) {
             entry={e}
             login={<CopyLogin login={e.login} />}
             password={<CopyPassword password={e.password} />}
-            actions={<ChangePassword entry={e} />}
+            fields={e.fields.length > 0 && <FieldList fields={e.fields} />}
+            actions={<EditEntry entry={e} />}
           />
         ))}
         {loaded && shown.length === 0 && (

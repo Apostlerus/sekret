@@ -52,7 +52,7 @@ npm run build                                                   # установ
 - `app/` — корень окна (`App.tsx`), вход приложения `index.tsx` и витрины `kit.tsx`.
 - `pages/` — экраны: `setup` (первый запуск), `vault` (сундук), `ui-kit` (витрина).
 - `widgets/` — `vault-header` (шапка), `entry-board` (вкладки, форма, список).
-- `features/` — действия: `open-vault`, `add-entry`, `copy-secret`, `change-password`, `invite-member`, `switch-skin`, `apply-update`.
+- `features/` — действия: `open-vault`, `add-entry`, `copy-secret`, `edit-entry`, `invite-member`, `switch-skin`, `apply-update`. Свои поля записи (токен, ключ API) — `entities/entry` (FieldsEditor) и `copy-secret` (FieldList).
 - `entities/` — `entry` (строка записи, фильтр по вкладке и поиску), `vault` (записи и состояние сундука, события ядра).
 - `shared/api` — мост к Tauri и ядру; `sample.ts` — ядро-образец для витрины.
 - `shared/ui` — UI kit: компоненты и скины. Срезы выше не пишут своих цветов, шрифтов, кнопок и полей, только берут их отсюда.

@@ -1,0 +1,19 @@
+.root {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.on {
+  color: var(--color-accent);
+}
+
+.off {
+  opacity: 0.45;
+}

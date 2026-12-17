@@ -2,6 +2,13 @@
 
 export type Scope = 'shared' | 'personal'
 
+// Своё поле записи сверх логина и пароля: токен, ключ API, заметка. secret — показывать точками
+export interface Field {
+  name: string
+  value: string
+  secret: boolean
+}
+
 // Запись сундука. by — первые 8 знаков журнала того, кто поменял запись последним
 export interface Entry {
   id: string
@@ -9,6 +16,7 @@ export interface Entry {
   site: string
   login: string
   password: string
+  fields: Field[]
   version: number
   by: string
   scope: Scope
@@ -21,6 +29,7 @@ export interface NewEntry {
   site: string
   login: string
   password: string
+  fields: Field[]
 }
 
 export interface VaultInfo {

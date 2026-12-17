@@ -1,6 +1,9 @@
 .root {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  grid-template-columns: 32px minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(
+      0,
+      1fr
+    ) auto;
   align-items: center;
   gap: var(--space-3);
   padding: 10px var(--space-3);
@@ -22,6 +25,11 @@
 }
 
 .cell {
+  min-width: 0;
+}
+
+.fields {
+  grid-column: 2 / -1;
   min-width: 0;
 }
 

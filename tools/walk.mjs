@@ -1,7 +1,7 @@
 // Проход двух окон Секретницы без мыши: через отладочный порт WebView2 (CDP).
 // Окна запускать с WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<порт>.
-// Сценарий: main создаёт сундук, b входит по приглашению, main добавляет запись с сайтом,
-// b видит её и меняет пароль через «Сменить», main видит версию 2; личная запись main до b не доходит;
+// Сценарий: main создаёт сундук, b входит по приглашению, main добавляет запись с сайтом и своим полем «Токен»,
+// b видит её и через «Изменить» меняет пароль и добавляет открытое поле, main видит версию 2; личная запись main до b не доходит;
 // глаз у пароля и выбор скина в настройках работают. Окно — React (renderer/), элементы ищем по data-role и name.
 // Запуск: sekret.exe --name wa, sekret.exe --name wb, затем node tools/walk.mjs 9301
 const ports = process.argv.slice(2).map(Number)
@@ -116,17 +116,30 @@ await main.eval(fill(`${ADD} [name=title]`, 'Почта бухгалтерии')
 await main.eval(fill(`${ADD} [name=site]`, 'mail.example.com'))
 await main.eval(fill(`${ADD} [name=login]`, 'buh@example.com'))
 await main.eval(fill(`${ADD} [name=password]`, 'odin-dva-tri'))
+// Своё поле: «+ поле», название и скрытое значение
+await main.eval(click(`${ADD} [data-role=add-field]`))
+await main.until('строка своего поля', has(`${ADD} [data-field="0"]`))
+await main.eval(fill(`${ADD} [data-field="0"] [name=fieldName]`, 'Токен'))
+await main.eval(fill(`${ADD} [data-field="0"] [name=fieldValue]`, 'tok-123'))
 const added = Date.now()
 await main.eval(`(document.querySelector('${ADD}').requestSubmit(), true)`)
 await main.until('запись в main', `${text(LIST)}.includes('Почта бухгалтерии')`)
 await b.until('запись дошла до b', `${text(LIST)}.includes('mail.example.com')`)
 say(`b увидел запись через ${Date.now() - added} мс: «${flat(await b.eval(text('[data-entry]')))}»`)
+await b.until('своё поле у b', `${text('[data-entry] [data-role=field-list]')}.includes('Токен')`)
+if (await b.eval(`${text('[data-entry] [data-role=field-list]')}.includes('tok-123')`)) throw new Error('токен виден без глаза')
+say('у b своё поле «Токен», значение под точками')
 
-// «Сменить» в b: диалог с полем нового пароля
+// «Изменить» в b: новый пароль и второе своё поле
 const edited = Date.now()
 await b.eval(click('[data-entry] [data-role=change]'))
-await b.until('диалог смены пароля', has('dialog[open] input[name=newPassword]'))
-await b.eval(fill('dialog[open] input[name=newPassword]', 'novyi-parol'))
+await b.until('диалог правки', has('dialog[open] input[name=password]'))
+await b.eval(fill('dialog[open] input[name=password]', 'novyi-parol'))
+await b.eval(click('dialog[open] [data-role=add-field]'))
+await b.until('второе поле в диалоге', has('dialog[open] [data-field="1"]'))
+await b.eval(fill('dialog[open] [data-field="1"] [name=fieldName]', 'Тариф'))
+await b.eval(click('dialog[open] [data-field="1"] [data-role=secret]'))
+await b.eval(fill('dialog[open] [data-field="1"] [name=fieldValue]', 'basic'))
 await b.eval(click('dialog[open] [data-role=save]'))
 await b.until('диалог закрылся', `!document.querySelector('dialog[open]')`)
 await main.until('правка b дошла до main', `${text(LIST)}.includes('версия 2')`)
@@ -134,8 +147,13 @@ say(`main увидел версию 2 через ${Date.now() - edited} мс: «
 
 const list = await main.eval("window.__TAURI__.core.invoke('core_call', { method: 'list' })")
 const e = list[0]
-if (e.password !== 'novyi-parol' || e.site !== 'mail.example.com' || e.version !== 2) throw new Error('не та запись: ' + JSON.stringify(e))
-say('в main пароль новый, сайт на месте, версия 2')
+const want = [
+  { name: 'Токен', value: 'tok-123', secret: true },
+  { name: 'Тариф', value: 'basic', secret: false }
+]
+if (e.password !== 'novyi-parol' || e.site !== 'mail.example.com' || e.version !== 2 || JSON.stringify(e.fields.map(({ name, value, secret }) => ({ name, value, secret }))) !== JSON.stringify(want))
+  throw new Error('не та запись: ' + JSON.stringify(e))
+say('в main пароль новый, сайт на месте, поля «Токен» (скрытое) и «Тариф» (открытое), версия 2')
 
 // Личное: запись со вкладки «Личное» в main не должна дойти до b
 await main.eval(click('[role=tablist] [data-tab=personal]'))
