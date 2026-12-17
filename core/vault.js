@@ -1,14 +1,27 @@
-// Сундук прототипа шага 0: одна база Autobase, записи «название, логин, пароль, свои поля» с версиями.
+// Сундук: общая база Autobase команды (или личная база человека, network: false), записи с версиями.
 //
-// Здесь нет ни ролей, ни проверки, кто входит: любое устройство с приглашением входит само (режим optimistic).
-// Это только для проверки связки Tauri + Bare + Autobase. В первой версии вход подтверждает пригласивший (ТЗ).
-//
-// Приглашение — строка: ключ базы и ключ шифрования базы, по 64 знака hex.
+// Роли и вход по приглашению с подтверждением — см. apply. Приглашение — одноразовый код blind-pairing:
+// ключ сундука новичок получает только после «Пустить».
 //
 // Ключ шифрования на диске открытым не лежит: Autobase хранит его зашифрованным ключом из пин-кода
 // (blind, core/pin.js). В state.json только ключ базы и признак входа. У сундуков до пин-кода ключ шифрования
 // лежал в state.json и открытым в хранилище: при первом открытии с blind Autobase шифрует его сам,
 // а ключ из state.json убирается.
+//
+// Отзыв и эпохи. У базы Autobase ключ шифрования один навсегда, поэтому отзыв — переезд сундука в новую базу
+// с новым ключом (эпоху). Первая база устройства — в корне хранилища, следующие — в своих пространствах имён того же
+// Corestore (state.ns: у переехавшего — по ключу новой базы, у создателя эпохи — случайное).
+//   1. Отзывающий (админ или помощник) пишет member.revoke: отозванный больше не писатель, его записи не применяются.
+//   2. Создаёт новую базу: epoch.init (роли и имена оставшихся — carry/<устройство>), epoch.carry (записи как есть).
+//   3. В старую базу пишет epoch.moved: адрес и ключ новой базы, запечатанные (crypto_box_seal) отдельно для каждого
+//      оставшегося устройства его ящиком — парой ключей устройства (device.box). Секрет ящика лежит в state.json
+//      зашифрованным ключом сундука, то есть под пин-кодом; у отозванного его нет, ему достаётся только отметка.
+//   4. Устройство, увидев epoch.moved со своей печатью, открывает новую базу (читать может сразу) и пишет в старую
+//      epoch.join с ключом своего журнала в новой. Админ или помощник, у кого открыты обе базы, пишет в новую
+//      epoch.admit — устройство снова писатель, с прежней ролью. Старую базу устройство держит открытой, пока его
+//      не приняли; переехавший админ и помощник — пока в новой есть непереехавшие (carry/*).
+//   5. Отозванное устройство, если оно в сети, увидев revoked/<себя>, стирает общий сундук с диска (личный остаётся).
+// Записи, которые отозванный мог видеть, отмечены tochange/<id>; смена пароля в записи отмечает её сменённой.
 //
 // Тот же класс держит и личную базу человека (network: false): её видят только его устройства,
 // в сеть команды она не выходит и при отзыве в команде не меняется. В прототипе устройство одно,
@@ -22,6 +35,13 @@
 //   { type: 'member.add', key, invite, name }      пригласивший пустил устройство по приглашению
 //   { type: 'member.role', key, role }             админ меняет роль; новый помощник сменяет прежнего
 //   { type: 'member.name', name }                  своё имя: «Мария, ноутбук»
+//   { type: 'member.revoke', key }                 отзыв устройства: админ — любого, кроме себя; помощник — участников
+//   { type: 'device.box', pk }                     открытый ключ ящика устройства: им запечатывают ключ новой эпохи
+//   { type: 'epoch.moved', key, epoch, seals }     сундук переехал; seals — { устройство: печать } (только админ, помощник)
+//   { type: 'epoch.join', key }                    в старой базе: мой журнал в новой — key
+//   { type: 'epoch.init', epoch, prev, role, name, members, revoked }   первая запись новой эпохи
+//   { type: 'epoch.carry', entries }               записи, перенесённые из прежней эпохи (только создатель эпохи)
+//   { type: 'epoch.admit', old, key }              в новой базе: устройство old переехало с журналом key
 //   { type: 'entry.put', id, title, site, login, password, note, fields }   title — у записей до 0.1.0, новые его не задают
 //   { type: 'entry.trash', id, at }                в корзину (at — часы того, кто удалил)
 //   { type: 'entry.restore', id }                  из корзины обратно
@@ -30,8 +50,15 @@
 //   device/<журнал>   {}                               принятое устройство (писатель Autobase)
 //   member/<журнал>   { role, name, by }               роль: admin, helper, member, viewer; у устройств до ролей записи нет
 //   invite/<id>       { publicKey, role, expires, by, used }
+//   box/<журнал>      { pk }                           ящик устройства
+//   revoked/<журнал>  { name, by, at }                 отозванное устройство
+//   join/<журнал>     { key }                          в старой базе: журнал устройства в новой
+//   carry/<журнал>    { role, name }                   в новой базе: устройство прежней эпохи, ещё не переехавшее
+//   meta/moved        { key, epoch, seals, by }        в старой базе: куда переехал сундук
+//   meta/init         { by, epoch, prev, revoked }     у новой эпохи — с какой базы она продолжается и кого отозвали
 //   meta/roles        {}                               роли включены: вход только по приглашению с подтверждением
 //   entry/<id>        { id, title, site, login, password, note, fields, version, by, trashed }
+//   tochange/<id>     { done }                         запись, которую отозванный мог видеть: пароль надо сменить
 // trashed — { at, by }, пока запись в корзине; правка записи в корзине её не возвращает, возвращает только restore
 // fields — свои поля записи сверх логина и пароля: [{ name, value, secret }], например токен API.
 // secret — показывать ли точками. У записей до полей fields нет: читается как []
@@ -47,7 +74,38 @@ const BlindPairing = require('blind-pairing')
 const z32 = require('z32')
 const { openBase } = require('./base')
 
+const sodium = require('sodium-native')
+
 const hex = (buf) => b4a.toString(buf, 'hex')
+
+// Секрет под ключом (secretbox): секрет ящика устройства лежит в state.json под ключом сундука
+function secretSeal(plain, key) {
+  const out = b4a.alloc(sodium.crypto_secretbox_NONCEBYTES + plain.byteLength + sodium.crypto_secretbox_MACBYTES)
+  const nonce = out.subarray(0, sodium.crypto_secretbox_NONCEBYTES)
+  sodium.randombytes_buf(nonce)
+  sodium.crypto_secretbox_easy(out.subarray(nonce.byteLength), plain, nonce, key)
+  return out
+}
+function secretOpen(boxed, key) {
+  const nonce = boxed.subarray(0, sodium.crypto_secretbox_NONCEBYTES)
+  const box = boxed.subarray(nonce.byteLength)
+  if (box.byteLength < sodium.crypto_secretbox_MACBYTES) return null
+  const out = b4a.alloc(box.byteLength - sodium.crypto_secretbox_MACBYTES)
+  return sodium.crypto_secretbox_open_easy(out, box, nonce, key) ? out : null
+}
+// Печать для одного устройства: открыть её может только владелец секрета ящика
+function boxSeal(pk, text) {
+  const msg = b4a.from(text)
+  const out = b4a.alloc(msg.byteLength + sodium.crypto_box_SEALBYTES)
+  sodium.crypto_box_seal(out, msg, pk)
+  return b4a.toString(out, 'hex')
+}
+function boxOpen(sealed, pk, sk) {
+  const c = b4a.from(sealed, 'hex')
+  if (c.byteLength <= sodium.crypto_box_SEALBYTES) return null
+  const out = b4a.alloc(c.byteLength - sodium.crypto_box_SEALBYTES)
+  return sodium.crypto_box_seal_open(out, c, pk, sk) ? b4a.toString(out) : null
+}
 
 // Свои поля записи: не больше 32, имя до 64 знаков, значение до 10 000; пустые (без имени и значения) отбрасываются
 const MAX_FIELDS = 32
@@ -103,6 +161,47 @@ async function apply(nodes, view, host) {
       continue
     }
 
+    if (op.type === 'epoch.init') {
+      if ((await view.get('meta/init')) !== null) continue
+      const myRole = ['admin', 'helper'].includes(op.role) ? op.role : 'helper'
+      await view.put('meta/init', {
+        by: writer,
+        epoch: Number(op.epoch) || 0,
+        prev: isKey(op.prev) ? op.prev : null,
+        revoked: Array.isArray(op.revoked) ? op.revoked.map(cleanName).slice(0, 32) : []
+      })
+      await view.put('meta/roles', {})
+      await view.put('device/' + writer, {})
+      await view.put('member/' + writer, { role: myRole, name: cleanName(op.name), by: writer })
+      for (const m of Array.isArray(op.members) ? op.members.slice(0, 1000) : []) {
+        if (!m || !isKey(m.old) || m.old === writer || !ROLES.includes(m.role)) continue
+        await view.put('carry/' + m.old, { role: m.role, name: cleanName(m.name) })
+      }
+      continue
+    }
+
+    if (op.type === 'epoch.carry') {
+      const init = await view.get('meta/init')
+      if (init === null || init.value.by !== writer || !Array.isArray(op.entries)) continue
+      for (const e of op.entries.slice(0, 200)) {
+        if (!e || typeof e.id !== 'string' || e.id.length > 64) continue
+        await view.put('entry/' + e.id, {
+          id: e.id,
+          title: String(e.title || ''),
+          site: String(e.site || ''),
+          login: String(e.login || ''),
+          password: String(e.password || ''),
+          note: String(e.note || '').slice(0, 10000),
+          fields: cleanFields(e.fields),
+          version: Number(e.version) || 1,
+          by: String(e.by || '').slice(0, 8),
+          trashed: e.trashed && typeof e.trashed === 'object' ? { at: Number(e.trashed.at) || 0, by: String(e.trashed.by || '').slice(0, 8) } : null
+        })
+        if (init.value.revoked.length > 0) await view.put('tochange/' + e.id, { done: false })
+      }
+      continue
+    }
+
     if (op.type === 'join') {
       if ((await view.get('meta/roles')) !== null) continue
       if ((await view.get('device/' + writer)) !== null) continue
@@ -116,6 +215,50 @@ async function apply(nodes, view, host) {
 
     if (op.type === 'roles.on') {
       if (can.admin(role)) await view.put('meta/roles', {})
+      continue
+    }
+
+    if (op.type === 'device.box') {
+      if (typeof op.pk === 'string' && /^[0-9a-f]{64}$/.test(op.pk)) await view.put('box/' + writer, { pk: op.pk })
+      continue
+    }
+
+    if (op.type === 'epoch.join') {
+      if (isKey(op.key)) await view.put('join/' + writer, { key: op.key })
+      continue
+    }
+
+    if (op.type === 'member.revoke') {
+      if (!can.invite(role) || !isKey(op.key) || op.key === writer) continue
+      const target = await roleOf(view, op.key)
+      if (target === null || target === 'admin' || (target === 'helper' && !can.admin(role))) continue
+      const member = await view.get('member/' + op.key)
+      await view.put('revoked/' + op.key, { name: member ? member.value.name : '', by: writer, at: Number(op.at) || 0 })
+      await view.del('member/' + op.key)
+      await view.del('device/' + op.key)
+      await view.del('box/' + op.key)
+      // Писателем Autobase он остаётся (removeWriter внутри apply закрывает вид базы у всех), но его записи
+      // не применяются: роли у него больше нет. А старая база после отзыва брошена — сундук переезжает
+      continue
+    }
+
+    if (op.type === 'epoch.moved') {
+      if (!can.invite(role) || !isKey(op.key) || (await view.get('meta/moved')) !== null) continue
+      const seals = {}
+      for (const [k, v] of Object.entries(op.seals || {})) if (isKey(k) && typeof v === 'string' && v.length < 1000) seals[k] = v
+      await view.put('meta/moved', { key: op.key, epoch: Number(op.epoch) || 0, seals, by: writer })
+      continue
+    }
+
+    if (op.type === 'epoch.admit') {
+      if (!can.invite(role) || !isKey(op.old) || !isKey(op.key)) continue
+      const carried = await view.get('carry/' + op.old)
+      if (carried === null || (await view.get('device/' + op.key)) !== null) continue
+      const { role: carriedRole, name } = carried.value
+      await host.addWriter(unhex(op.key), { indexer: carriedRole === 'admin' || carriedRole === 'helper' })
+      await view.put('device/' + op.key, {})
+      await view.put('member/' + op.key, { role: carriedRole, name, by: writer })
+      await view.del('carry/' + op.old)
       continue
     }
 
@@ -162,6 +305,9 @@ async function apply(nodes, view, host) {
       if (!can.write(role)) continue
       if (typeof op.id !== 'string' || op.id.length > 64) continue
       const prev = await view.get('entry/' + op.id)
+      // Пароль после отзыва сменили — запись уходит из списка «Что сменить»
+      if (prev !== null && String(op.password || '') !== prev.value.password && (await view.get('tochange/' + op.id)) !== null)
+        await view.put('tochange/' + op.id, { done: true })
       await view.put('entry/' + op.id, {
         id: op.id,
         title: String(op.title || ''),
@@ -231,6 +377,9 @@ class Vault {
     this.pairing = null
     this.candidate = null
     this.base = null
+    // Прежняя эпоха, пока переезд не закончен (см. «Отзыв и эпохи» вверху)
+    this.prev = null
+    this.revokedNames = []
     this.state = null
     this.blind = null
     this.role = null
@@ -266,6 +415,12 @@ class Vault {
   // По приглашению сундук открывается не сразу: устройство ждёт, пока его пустят (info().waiting)
   async open(invite = null, { blind, name = '' } = {}) {
     if (this.base !== null || this.candidate !== null) return this.info()
+    // Отозвали, или сундук переехал без ключа для этого устройства: базы нет, ждём нового приглашения
+    const known = this.readState()
+    if (known && (known.revoked || known.orphan)) {
+      this.state = known
+      return this.info()
+    }
     fs.mkdirSync(this.dir, { recursive: true })
     this.blind = blind
 
@@ -337,45 +492,279 @@ class Vault {
     })
   }
 
-  async openBase(encryptionKey, fresh) {
-    const state = this.state
-    this.startNetwork()
-    this.base = await openBase(this.store, {
-      key: state.key ? unhex(state.key) : null,
+  // Хранилище базы: первая — корень, дальше — пространства имён того же Corestore (у каждой базы свой журнал).
+  // Каждой базе — своя сессия: Autobase при закрытии закрывает и переданное хранилище, а закрытие общего
+  // закрыло бы и соседнюю базу (старую закрываем, когда переезд закончен)
+  storeFor(ns) {
+    return ns ? this.store.namespace('epoch-' + ns) : this.store.session()
+  }
+
+  openEpochBase({ key = null, encryptionKey = null, ns = null }) {
+    return openBase(this.storeFor(ns), {
+      key: key ? unhex(key) : null,
       encryptionKey: encryptionKey ? unhex(encryptionKey) : null,
       blindEncryption: this.blind,
       wakeup: this.wakeup,
       apply
     })
+  }
+
+  // Номер эпохи сундука — из первой записи базы (у баз до отзывов — 0)
+  epoch() {
+    return this.epochNo || 0
+  }
+
+  async openBase(encryptionKey, fresh) {
+    const state = this.state
+    this.startNetwork()
+    const base = await this.openEpochBase({ key: state.key, encryptionKey, ns: state.ns || null })
     const migrated = !!state.encryptionKey
-    this.state = { key: hex(this.base.key), joined: state.joined }
+    const { encryptionKey: _old, pending: _pending, ...keep } = state
+    this.state = { ...keep, key: hex(base.key) }
     this.writeState()
     // Сундук до пин-кода: открытый ключ ещё лежит в старых файлах базы. Уплотняем её сразу, чтобы их не осталось
     if (migrated) await this.store.storage.compact({ reclaim: true })
 
-    if (fresh) await this.base.append({ type: 'init', name: state.name || '' })
+    if (fresh) await base.append({ type: 'init', name: state.name || '' })
+    this.attach(base)
     await this.refreshRole()
     // Сундук до ролей: админ включает их, и вход по старому приглашению закрывается
-    if (this.role === 'admin' && (await this.base.view.get('meta/roles')) === null) await this.base.append({ type: 'roles.on' })
+    if (this.role === 'admin' && (await base.view.get('meta/roles')) === null) await base.append({ type: 'roles.on' })
 
-    this.base.on('update', async () => {
-      if (!this.state.joined && this.base.writable) {
-        this.state.joined = true
-        this.writeState()
-      }
-      await this.refreshRole()
-      this.settleRequests().catch(() => {})
-      this.onchange('update', this.info())
+    if (this.state.prev) this.attachPrev(await this.openEpochBase({ key: this.state.prev.key, ns: this.state.prev.ns || null }))
+    await this.settle()
+  }
+
+  // База становится нынешней: на её обновления — роль, заявки, ящик, переезд
+  attach(base) {
+    this.base = base
+    base.on('update', () => {
+      if (base !== this.base) return
+      this.settle().catch((err) => console.error('settle', err.message))
     })
-
     if (!this.network) return
-    this.pairing.addMember({ discoveryKey: crypto.discoveryKey(this.base.key), onadd: (request) => this.onRequest(request) })
-    this.swarm.join(this.base.discoveryKey)
+    this.pairing.addMember({ discoveryKey: crypto.discoveryKey(base.key), onadd: (request) => this.onRequest(request) })
+    this.swarm.join(base.discoveryKey)
+  }
+
+  attachPrev(base) {
+    this.prev = base
+    base.on('update', () => {
+      if (base !== this.prev) return
+      this.settle().catch((err) => console.error('settle', err.message))
+    })
+    if (this.network) this.swarm.join(base.discoveryKey)
+  }
+
+  // Всё, что делается после обновления баз, — по очереди, без наложений
+  settle() {
+    // Ошибка одного прохода не должна останавливать следующие: цепочка продолжается после catch
+    this.settling = (this.settling || Promise.resolve()).catch(() => {}).then(() => this.settleOnce())
+    return this.settling
+  }
+
+  async settleOnce() {
+    if (!this.base) return
+    if (!this.state.joined && this.base.writable) {
+      this.state.joined = true
+      this.writeState()
+    }
+    await this.refreshRole()
+    if (this.network) {
+      if (await this.checkRevoked()) return
+      await this.ensureBox()
+      await this.followMove()
+      if (!this.base) return
+      await this.settlePrev()
+    }
+    this.settleRequests().catch(() => {})
+    this.onchange('update', this.info())
+  }
+
+  // Меня отозвали: стираю общий сундук с диска. Личный (своя папка) и пин-код остаются
+  async checkRevoked() {
+    const me = hex(this.base.local.key)
+    const revoked = await this.base.view.get('revoked/' + me)
+    if (revoked === null) return false
+    await this.wipe({ revoked: { at: revoked.value.at || Date.now() } })
+    this.onchange('update', this.info())
+    return true
+  }
+
+  // Ящик устройства: пара ключей, которой запечатывают ключ новой эпохи. Открытый ключ — в базе, секрет — в state.json
+  // под ключом сундука
+  async ensureBox() {
+    const me = hex(this.base.local.key)
+    if ((await this.base.view.get('device/' + me)) === null) return
+    let box = this.state.box
+    if (!box || box.for !== this.state.key) {
+      const pk = b4a.alloc(sodium.crypto_box_PUBLICKEYBYTES)
+      const sk = b4a.alloc(sodium.crypto_box_SECRETKEYBYTES)
+      sodium.crypto_box_keypair(pk, sk)
+      box = { pk: hex(pk), sk: hex(secretSeal(sk, this.base.encryptionKey)), for: this.state.key }
+      this.state.box = box
+      this.writeState()
+    }
+    const mine = await this.base.view.get('box/' + me)
+    if (mine === null || mine.value.pk !== box.pk) await this.base.append({ type: 'device.box', pk: box.pk })
+  }
+
+  boxKeys() {
+    const box = this.state.box
+    if (!box) return null
+    const sk = secretOpen(b4a.from(box.sk, 'hex'), this.base.encryptionKey)
+    return sk ? { pk: b4a.from(box.pk, 'hex'), sk } : null
+  }
+
+  // Сундук переехал (epoch.moved): открываю новую базу своей печатью и прошусь туда через старую
+  async followMove() {
+    const moved = await this.base.view.get('meta/moved')
+    if (moved === null) return
+    const me = hex(this.base.local.key)
+    if (moved.value.by === me) return
+    const seal = moved.value.seals[me]
+    const keys = this.boxKeys()
+    const text = seal && keys ? boxOpen(seal, keys.pk, keys.sk) : null
+    if (text === null) {
+      // Ключа для меня не оставили: устройство без ящика (не обновилось вовремя) — только новое приглашение
+      await this.wipe({ orphan: { at: Date.now() } })
+      return
+    }
+    const { key, encryptionKey } = JSON.parse(text)
+    await this.moveTo({ key, encryptionKey, ns: key.slice(0, 16), joined: false })
+    await this.prev.append({ type: 'epoch.join', key: hex(this.base.local.key) })
+  }
+
+  // Перейти в эпоху: новая база становится нынешней, прежняя остаётся открытой до конца переезда
+  async moveTo({ key = null, encryptionKey, ns, joined }) {
+    const old = this.base
+    const keys = this.boxKeys()
+    const next = await this.openEpochBase({ key, encryptionKey, ns })
+    if (this.prev) await this.closePrev()
+    // Секрет ящика — под ключ новой эпохи; открытый ключ тот же
+    const box = keys ? { pk: hex(keys.pk), sk: hex(secretSeal(keys.sk, next.encryptionKey)), for: hex(next.key) } : null
+    this.state = { key: hex(next.key), joined, ns, box, prev: { key: hex(old.key), ns: this.state.ns || null } }
+    this.writeState()
+    this.attachPrev(old)
+    this.attach(next)
+    await this.refreshRole()
+    return next
+  }
+
+  // Переезд не закончен, пока меня не приняли в новой; админ и помощник держат прежнюю базу, пока там есть непереехавшие,
+  // и принимают их по epoch.join
+  async settlePrev() {
+    if (!this.prev) return
+    await this.prev.update()
+    const me = hex(this.base.local.key)
+    const accepted = (await this.base.view.get('device/' + me)) !== null
+    if (accepted && can.invite(this.role)) {
+      for await (const { key, value } of this.prev.view.createReadStream({ gt: 'join/', lt: 'join0' })) {
+        const old = key.slice('join/'.length)
+        if ((await this.base.view.get('carry/' + old)) === null) continue
+        if ((await this.base.view.get('device/' + value.key)) !== null) continue
+        await this.base.append({ type: 'epoch.admit', old, key: value.key })
+      }
+    }
+    let carrying = false
+    for await (const _ of this.base.view.createReadStream({ gt: 'carry/', lt: 'carry0', limit: 1 })) carrying = true
+    if (accepted && !(can.invite(this.role) && carrying)) {
+      await this.closePrev()
+      delete this.state.prev
+      this.writeState()
+    }
+  }
+
+  async closePrev() {
+    const prev = this.prev
+    this.prev = null
+    if (!prev) return
+    if (this.swarm) await this.swarm.leave(prev.discoveryKey).catch(() => {})
+    await prev.close()
+  }
+
+  // Отозвать устройство: отметка в нынешней базе и переезд сундука в новую эпоху без него
+  async revoke(key) {
+    await this.base.update()
+    await this.refreshRole()
+    if (!can.invite(this.role)) throw new Error('Отзывают админ и помощник')
+    const me = hex(this.base.local.key)
+    if (key === me) throw new Error('Себя отозвать нельзя')
+    const target = await roleOf(this.base.view, key)
+    if (target === null) throw new Error('Такого устройства в сундуке нет')
+    if (target === 'admin') throw new Error('Админа отозвать нельзя')
+    if (target === 'helper' && !can.admin(this.role)) throw new Error('Помощника отзывает только админ')
+    const member = await this.base.view.get('member/' + key)
+    const name = member ? member.value.name : ''
+    await this.base.append({ type: 'member.revoke', key, at: Date.now() })
+    await this.base.update()
+    if ((await this.base.view.get('revoked/' + key)) === null) throw new Error('Отзыв не применился')
+
+    // Кто остаётся и с какими ролями; записи — как есть, кроме удалённых навсегда (их в виде уже нет)
+    const old = this.base
+    const members = []
+    const seals = {}
+    for await (const { key: k } of old.view.createReadStream({ gt: 'device/', lt: 'device0' })) {
+      const id = k.slice('device/'.length)
+      if (id === me) continue
+      const m = await old.view.get('member/' + id)
+      members.push({ old: id, role: await roleOf(old.view, id), name: m ? m.value.name : '' })
+    }
+    const entries = []
+    for await (const { value } of old.view.createReadStream({ gt: 'entry/', lt: 'entry0' })) entries.push(value)
+    const mine = await old.view.get('member/' + me)
+    const myRole = this.role
+    const encryptionKey = hex(crypto.randomBytes(32))
+    const epoch = this.epoch() + 1
+    const next = await this.moveTo({ encryptionKey, ns: hex(crypto.randomBytes(8)), joined: true })
+    await next.append({
+      type: 'epoch.init',
+      epoch,
+      prev: hex(old.key),
+      role: myRole,
+      name: mine ? mine.value.name : '',
+      members,
+      revoked: [name || key.slice(0, 8)]
+    })
+    for (let i = 0; i < entries.length; i += 100) await next.append({ type: 'epoch.carry', entries: entries.slice(i, i + 100) })
+    await next.update()
+    const sealed = JSON.stringify({ key: hex(next.key), encryptionKey })
+    for (const m of members) {
+      const box = await old.view.get('box/' + m.old)
+      if (box !== null) seals[m.old] = boxSeal(b4a.from(box.value.pk, 'hex'), sealed)
+    }
+    await old.append({ type: 'epoch.moved', key: hex(next.key), epoch, seals })
+    await old.update()
+    await this.settle()
+    return { moved: members.filter((m) => seals[m.old]).length, left: members.filter((m) => !seals[m.old]).map((m) => m.name) }
+  }
+
+  // Отозванное устройство (или оставшееся без ключа после переезда) входит заново по новому приглашению.
+  // Пин-код и личные записи остаются
+  async rejoin(invite, { blind, name }) {
+    if (!this.state || !(this.state.revoked || this.state.orphan)) throw new Error('Сундук на этом устройстве есть: входить заново не нужно')
+    parseInvite(invite)
+    await this.closeAll()
+    fs.rmSync(path.join(this.dir, 'store'), { recursive: true, force: true })
+    fs.rmSync(this.stateFile, { force: true })
+    this.state = null
+    return this.open(invite, { blind, name })
+  }
+
+  // Стереть общий сундук с диска (отозвали, или переезд без ключа для меня). Личная база — в своей папке, её не трогаем
+  async wipe(mark) {
+    await this.closeAll()
+    fs.rmSync(path.join(this.dir, 'store'), { recursive: true, force: true })
+    this.state = mark
+    this.writeState()
   }
 
   async refreshRole() {
     if (!this.base) return
     this.role = await roleOf(this.base.view, hex(this.base.local.key))
+    const init = await this.base.view.get('meta/init')
+    this.revokedNames = init && init.value.revoked ? init.value.revoked : []
+    this.epochNo = init && init.value.epoch ? init.value.epoch : 0
   }
 
   // Заявка новичка пришла на это устройство. Если его уже пустили (здесь или на другом устройстве) — отдаём ключ.
@@ -486,6 +875,9 @@ class Vault {
       const member = await this.base.view.get('member/' + id)
       out.push({ key: id, role: await roleOf(this.base.view, id), name: member ? member.value.name : '', me: id === me })
     }
+    // Ещё не переехали в эту эпоху: роль и имя перенесены, устройство примут, когда оно появится в сети
+    for await (const { key, value } of this.base.view.createReadStream({ gt: 'carry/', lt: 'carry0' }))
+      out.push({ key: key.slice('carry/'.length), role: value.role, name: value.name, me: false, moving: true })
     const order = (m) => ROLES.indexOf(m.role)
     return out.sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name))
   }
@@ -500,6 +892,9 @@ class Vault {
 
   info() {
     const peers = this.swarm ? this.swarm.connections.size : 0
+    // revoked — доступ отозвали; orphan — сундук переехал без ключа для этого устройства. Сундук стёрт, нужно новое приглашение
+    if (this.state && (this.state.revoked || this.state.orphan))
+      return { waiting: false, revoked: !!this.state.revoked, orphan: !!this.state.orphan, writable: false, role: null, peers, length: 0 }
     if (!this.base)
       return {
         waiting: true,
@@ -510,7 +905,17 @@ class Vault {
         peers,
         length: 0
       }
-    return { waiting: false, writable: this.base.writable, role: this.role, peers, length: this.base.length }
+    return {
+      waiting: false,
+      writable: this.base.writable,
+      role: this.role,
+      peers,
+      length: this.base.length,
+      epoch: this.epoch(),
+      // Кого отозвали при переходе в эту эпоху: для списка «Что сменить»
+      changeAfter: this.revokedNames,
+      moving: this.prev !== null
+    }
   }
 
   async put({ id = null, title = '', site = '', login, password, note = '', fields = [] }) {
@@ -542,22 +947,31 @@ class Vault {
     if (!this.base) return []
     await this.base.update()
     const out = []
+    const change = new Map()
+    for await (const { key, value } of this.base.view.createReadStream({ gt: 'tochange/', lt: 'tochange0' }))
+      change.set(key.slice('tochange/'.length), value.done ? 'done' : 'todo')
     for await (const { value } of this.base.view.createReadStream({ gt: 'entry/', lt: 'entry0' }))
-      out.push({ ...value, note: value.note || '', fields: value.fields || [], trashed: value.trashed || null })
+      out.push({ ...value, note: value.note || '', fields: value.fields || [], trashed: value.trashed || null, change: change.get(value.id) || null })
     return out
   }
 
-  async close() {
+  async closeAll() {
     for (const pending of this.requests.values()) for (const resolve of pending.waiters) resolve()
     this.requests.clear()
     if (this.pairing) await this.pairing.close().catch(() => {})
     if (this.swarm) await this.swarm.destroy()
     if (this.wakeup) this.wakeup.destroy()
+    if (this.prev) await this.prev.close().catch(() => {})
     if (this.base) await this.base.close()
     if (this.store) await this.store.close()
     // После close тот же объект можно открыть снова (после «Забыли пин-код» — уже новый сундук)
-    this.swarm = this.wakeup = this.pairing = this.candidate = this.base = this.store = this.state = null
+    this.swarm = this.wakeup = this.pairing = this.candidate = this.base = this.prev = this.store = null
     this.role = null
+  }
+
+  async close() {
+    await this.closeAll()
+    this.state = null
   }
 }
 

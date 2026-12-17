@@ -56,12 +56,18 @@ export const api = {
   members: () => call<Member[]>('members'),
   setRole: (key: string, role: Role) => call<boolean>('setRole', { key, role }),
   setName: (name: string) => call<boolean>('setName', { name }),
+  // Отозвать устройство: сундук переезжает без него. moved — сколько устройств получили новый ключ, left — кто без него
+  revoke: (key: string) => call<{ moved: number; left: string[] }>('revoke', { key }),
+  // Войти заново по новому приглашению после отзыва
+  rejoin: (invite: string, name: string) => call<VaultInfo>('rejoin', { invite, name }),
 
   // Окно
   // Сайт записи — в браузере системы (только http и https, проверяет и Rust)
   openSite: async (url: string) => (await current()).invoke<void>('open_site', { url }),
   uptimeMs: async () => (await current()).invoke<number>('uptime_ms'),
   updateStatus: async () => (await current()).invoke<UpdateStatus>('update_status'),
+  // Проверить сейчас, не дожидаясь таймера (раз в 15 минут)
+  updateCheck: async () => (await current()).invoke<UpdateStatus>('update_check'),
   updateNow: async () => (await current()).invoke<void>('update_now'),
 
   onCore: async (handler: (event: CoreEvent) => void) => (await current()).listen<CoreEvent>('core-event', handler),

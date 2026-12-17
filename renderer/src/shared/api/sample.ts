@@ -138,7 +138,7 @@ export function sampleBackend(
         window.open(String(args?.url), '_blank', 'noopener')
         return undefined as T
       }
-      if (command === 'update_status') return update as T
+      if (command === 'update_status' || command === 'update_check') return update as T
       if (command === 'update_now') return undefined as T
       if (command !== 'core_call') throw new Error('Нет такой команды: ' + command)
       const method = args?.method
@@ -187,6 +187,16 @@ export function sampleBackend(
           if (m) m.role = role
           return true as T
         }
+        // Отзыв в образце: устройство уходит, общие записи попадают в «Что сменить»
+        case 'revoke': {
+          const { key } = args?.params as { key: string }
+          const i = members.findIndex((m) => m.key === key)
+          if (i < 0) throw new Error('Такого устройства в сундуке нет')
+          const [m] = members.splice(i, 1)
+          entries.forEach((e) => e.scope === 'shared' && (e.change = 'todo'))
+          info.changeAfter = [m.name]
+          return { moved: members.length - 1, left: [] } as T
+        }
         case 'setName': {
           const me = members.find((x) => x.me)
           if (me) me.name = (args?.params as { name: string }).name
@@ -209,7 +219,7 @@ export function sampleBackend(
         case 'put': {
           const p = params!
           const prev = entries.find((e) => e.id === p.id)
-          if (prev) Object.assign(prev, p, { version: prev.version + 1 })
+          if (prev) Object.assign(prev, p, { version: prev.version + 1, change: prev.change && p.password !== prev.password ? 'done' : prev.change })
           else
             entries.push({
               ...p,

@@ -24,6 +24,8 @@ export interface Entry {
   version: number
   by: string
   scope: Scope
+  // Запись, которую мог видеть отозванный: todo — пароль ещё не сменили, done — сменили; null — не из списка
+  change?: 'todo' | 'done' | null
 }
 
 export interface NewEntry {
@@ -62,6 +64,14 @@ export interface VaultInfo {
   peers: number
   length: number
   accepted?: boolean
+  // Доступ к общему сундуку отозван (revoked) или сундук переехал без ключа для этого устройства (orphan):
+  // общий сундук стёрт, личные записи на месте, войти — по новому приглашению
+  revoked?: boolean
+  orphan?: boolean
+  // Кого отозвали при последнем переезде: для «Что сменить»
+  changeAfter?: string[]
+  // Переезд в новую базу ещё идёт на этом устройстве
+  moving?: boolean
 }
 
 // Участник сундука: одно устройство. me — это устройство
@@ -70,6 +80,8 @@ export interface Member {
   role: Role
   name: string
   me: boolean
+  // Устройство прежней базы, ещё не переехавшее после отзыва: примут, когда появится в сети
+  moving?: boolean
 }
 
 // Заявка на вход: кто просится и с какой ролью из приглашения
@@ -95,6 +107,8 @@ export interface UpdateStatus {
   done?: number
   total?: number | null
   error?: string
+  // Проверка не дошла до GitHub (нет сети)
+  checkError?: string
 }
 
 // События ядра: update — сундук изменился; peers — сколько устройств на связи; stopped — ядро закрылось

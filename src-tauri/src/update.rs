@@ -14,8 +14,8 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-// Как часто проверять, пока программа открыта
-const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+// Как часто проверять, пока программа открыта. Проверка — один маленький запрос latest.json к GitHub
+const EVERY: Duration = Duration::from_secs(15 * 60);
 
 #[derive(Default)]
 pub struct Updates {
@@ -85,6 +85,18 @@ async fn check(app: &AppHandle) -> bool {
 #[tauri::command]
 pub fn update_status(updates: tauri::State<'_, Updates>) -> Value {
     updates.status.lock().unwrap().clone()
+}
+
+// «Проверить обновления» в настройках: не ждать следующей проверки по таймеру
+#[tauri::command]
+pub async fn update_check(app: AppHandle) -> Result<Value, String> {
+    let state = app.state::<Updates>().status.lock().unwrap().clone();
+    let st = state["state"].as_str().unwrap_or("");
+    if st == "off" || st == "loading" || st == "installing" || st == "available" {
+        return Ok(state);
+    }
+    check(&app).await;
+    Ok(app.state::<Updates>().status.lock().unwrap().clone())
 }
 
 // Кнопка «Обновить»: скачать с прогрессом, поставить, открыть заново. Отвечает сразу, ход — событиями update

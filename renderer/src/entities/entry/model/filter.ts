@@ -1,10 +1,12 @@
 import type { Entry, Scope } from '@/shared/api'
 
 // Вкладка над списком: все записи, только общие, только личные или корзина
-export type ScopeFilter = 'all' | Scope | 'trash'
+export type ScopeFilter = 'all' | Scope | 'trash' | 'change'
 
 export const matches = (e: Entry, tab: ScopeFilter, query: string) => {
-  if (tab === 'trash' ? !e.trashed : e.trashed) return false
+  if (tab === 'change') {
+    if (!e.change || e.trashed) return false
+  } else if (tab === 'trash' ? !e.trashed : e.trashed) return false
   if ((tab === 'shared' || tab === 'personal') && e.scope !== tab) return false
   const q = query.trim().toLowerCase()
   if (!q) return true
@@ -19,6 +21,9 @@ export const countBy = (entries: Entry[]) => {
     all: live.length,
     shared: live.filter((e) => e.scope === 'shared').length,
     personal: live.filter((e) => e.scope === 'personal').length,
-    trash: entries.length - live.length
+    trash: entries.length - live.length,
+    // «Что сменить»: сколько всего и сколько уже сменили
+    change: live.filter((e) => e.change).length,
+    changed: live.filter((e) => e.change === 'done').length
   }
 }

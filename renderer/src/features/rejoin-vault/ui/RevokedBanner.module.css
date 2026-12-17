@@ -1,0 +1,12 @@
+.form {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+}
+.form > :first-child {
+  flex: 2 1 240px;
+}
+.form > :nth-child(2) {
+  flex: 1 1 160px;
+}

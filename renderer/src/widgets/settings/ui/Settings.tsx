@@ -51,10 +51,52 @@ function SettingsDialog({ unlocked, onClose }: { unlocked: boolean; onClose: () 
       )}
       <Section title="О программе">
         <Text tone="muted" size="s">
-          Секретница{version ? `, версия ${version}` : ''}. Обновления приходят с GitHub, ставятся по кнопке «Обновить» над списком.
+          Секретница{version ? `, версия ${version}` : ''}. Обновления приходят с GitHub: программа проверяет их раз в 15 минут, ставятся по кнопке «Обновить»
+          над списком.
         </Text>
+        <CheckUpdates />
       </Section>
     </Dialog>
+  )
+}
+
+// «Проверить обновления»: не ждать проверки по таймеру. Нашлась версия — плашка «Обновить» над списком
+function CheckUpdates() {
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState('')
+  const check = async () => {
+    setBusy(true)
+    setResult('')
+    try {
+      const u = await api.updateCheck()
+      setResult(
+        u.state === 'available'
+          ? `Есть версия ${u.version}: кнопка «Обновить» над списком`
+          : u.state === 'off'
+            ? 'В этом экземпляре обновления выключены'
+            : u.state === 'loading' || u.state === 'installing'
+              ? 'Обновление уже ставится'
+              : u.checkError
+                ? 'Не получилось проверить: нет связи с GitHub'
+                : 'Новее версии нет'
+      )
+    } catch (e) {
+      setResult(String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className={s.row}>
+      <Button disabled={busy} onClick={check} data-role="check-updates">
+        {busy ? 'Проверяем…' : 'Проверить обновления'}
+      </Button>
+      {result && (
+        <Text size="s" data-role="check-result">
+          {result}
+        </Text>
+      )}
+    </div>
   )
 }
 

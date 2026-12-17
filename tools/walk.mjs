@@ -335,6 +335,40 @@ await b.eval("(document.querySelector('dialog[open]').dispatchEvent(new Event('c
 if (!skinAfter.startsWith('cyberpunk cyberpunk')) throw new Error('скин не сменился: ' + skinAfter)
 say(`скин b: ${skinBefore} → ${skinAfter}`)
 
+// Отзыв: main отзывает b в «Участниках» — у b общий сундук стёрт и плашка «отозван», личное на месте;
+// main переехал в новую базу, общие записи в «Что сменить».
+// Простой в b ставился через общее хранилище окон — main мог закрыться тоже
+if (await main.eval(has('[data-role=lock-page]'))) {
+  await main.eval(fill('[data-role=unlock-form] [name=pin]', PIN_A))
+  await main.eval(`(document.querySelector('[data-role=unlock-form]').requestSubmit(), true)`)
+  await main.until('main открыт', has(LIST), 10000)
+}
+await main.eval(click('[data-role=members]'))
+await main.until('кнопка отзыва', has('[data-member] [data-role=revoke]'), 5000)
+await main.eval(click('[data-member] [data-role=revoke]'))
+await main.until('предупреждение', has('[data-role=revoke-warning]'), 5000)
+const warning = flat(await main.eval(text('[data-role=revoke-warning]')))
+const revokedAt = Date.now()
+await main.eval(click('[data-role=revoke-confirm]'))
+await main.until('b ушёл из участников', `!document.querySelector('[data-member] [data-role=revoke]')`, 30000)
+await main.eval(`(document.querySelector('dialog[open]').close(), true)`)
+await b.until('у b плашка «отозван» (или замок по простою)', `${has('[data-role=revoked]')} || ${has('[data-role=lock-page]')}`, 60000)
+if (await b.eval(has('[data-role=lock-page]'))) {
+  await b.eval(fill('[data-role=unlock-form] [name=pin]', PIN_B2))
+  await b.eval(`(document.querySelector('[data-role=unlock-form]').requestSubmit(), true)`)
+  await b.until('у b плашка «отозван»', has('[data-role=revoked]'), 30000)
+}
+const revokedMs = Date.now() - revokedAt
+await b.until('у b нет общих записей', `!${text(LIST)}.includes('Почта бухгалтерии')`, 10000)
+const bShared = await b.eval("window.__TAURI__.core.invoke('core_call', { method: 'list' }).then((l) => l.filter((e) => e.scope === 'shared').length)")
+await main.until('вкладка «Что сменить»', has('[role=tablist] [data-tab=change]'), 10000)
+await main.eval(click('[role=tablist] [data-tab=change]'))
+const summary = flat(await main.eval(text('[data-role=change-summary]')))
+const mainInfo = await main.eval("window.__TAURI__.core.invoke('core_call', { method: 'info' }).then((i) => i.epoch + ' ' + i.role)")
+await main.eval(click('[role=tablist] [data-tab=all]'))
+if (bShared !== 0 || !mainInfo.startsWith('1 admin')) throw new Error(`после отзыва: у b общих ${bShared}, main ${mainInfo}`)
+say(`отзыв: «${warning}»; b увидел отзыв через ${revokedMs} мс, общих записей у b 0; main — эпоха ${mainInfo}; «${summary}»`)
+
 say('время до списка: main «' + (await main.eval(text('[data-role=timing]'))) + '», b «' + (await b.eval(text('[data-role=timing]'))) + '»')
 console.log('ПРОХОД ПРОЙДЕН')
 process.exit(0)

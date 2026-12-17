@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { grantable, isAdmin, ROLE_LABEL } from '@/entities/member'
+import { canInvite, grantable, isAdmin, ROLE_LABEL } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { api, type Member, type Role } from '@/shared/api'
-import { Button, Dialog, Input, LetterBadge, Select, Text, UsersIcon, useToast } from '@/shared/ui'
+import { Button, Dialog, DialogActions, Input, LetterBadge, Select, Text, UsersIcon, useToast } from '@/shared/ui'
 import s from './Members.module.css'
 
 // «Участники»: кто в сундуке и с какой ролью. Админ меняет роли; своё имя меняет каждый
@@ -19,11 +19,15 @@ export function MembersButton() {
 }
 
 function MembersDialog({ onClose }: { onClose: () => void }) {
-  const { info, refresh } = useVault()
+  const { info, refresh, entries } = useVault()
   const toast = useToast()
   const [members, setMembers] = useState<Member[] | null>(null)
   const [name, setName] = useState('')
+  const [revoking, setRevoking] = useState<Member | null>(null)
   const admin = isAdmin(info?.role)
+  // Отзывают админ и помощник; админа — никто, помощника — только админ, себя — нельзя
+  const mayRevoke = (m: Member) => canInvite(info?.role) && !m.me && !m.moving && m.role !== 'admin' && (admin || m.role !== 'helper')
+  const seen = entries.filter((e) => e.scope === 'shared').length
 
   const load = async () => {
     const list = await api.members()
@@ -57,7 +61,7 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
                 {m.me ? ' (вы)' : ''}
               </Text>
               <Text tone="muted" size="s">
-                устройство {m.key.slice(0, 8)}
+                {m.moving ? 'переезжает в новую базу: примут, когда появится в сети' : 'устройство ' + m.key.slice(0, 8)}
               </Text>
             </div>
             {admin && !m.me && m.role !== 'admin' ? (
@@ -70,12 +74,46 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
             ) : (
               <Text data-role="role">{ROLE_LABEL[m.role]}</Text>
             )}
+            {mayRevoke(m) ? (
+              <Button variant="danger" onClick={() => setRevoking(m)} data-role="revoke">
+                Отозвать доступ
+              </Button>
+            ) : (
+              <span />
+            )}
           </div>
         ))}
       </div>
       <Text tone="muted" size="s">
-        Помощник один: новый помощник сменяет прежнего. Отзыв доступа появится следующим шагом.
+        Помощник один: новый помощник сменяет прежнего. После отзыва сундук переезжает в новую базу с новым ключом, остальные переезжают сами.
       </Text>
+      {revoking && (
+        <Dialog title={'Отозвать доступ: ' + (revoking.name || 'устройство ' + revoking.key.slice(0, 8))} onClose={() => setRevoking(null)}>
+          <Text data-role="revoke-warning">
+            Этот человек мог видеть {seen} {plural(seen, 'пароль', 'пароля', 'паролей')}. Стереть их у него нельзя — их надо сменить: список появится во вкладке
+            «Что сменить».
+          </Text>
+          <DialogActions>
+            <Button variant="ghost" onClick={() => setRevoking(null)}>
+              Отмена
+            </Button>
+            <Button
+              variant="danger"
+              data-role="revoke-confirm"
+              onClick={() => {
+                const m = revoking
+                setRevoking(null)
+                void act(async () => {
+                  const r = await api.revoke(m.key)
+                  if (r.left.length > 0) toast('Без нового ключа остались: ' + r.left.join(', ') + '. Им нужно новое приглашение')
+                }, 'Доступ отозван, сундук переехал')
+              }}
+            >
+              Отозвать
+            </Button>
+          </DialogActions>
+        </Dialog>
+      )}
       <form
         className={s.name}
         onSubmit={(e) => {
@@ -90,4 +128,10 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
       </form>
     </Dialog>
   )
+}
+
+const plural = (n: number, one: string, few: string, many: string) => {
+  const d = n % 10
+  const h = n % 100
+  return d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many
 }

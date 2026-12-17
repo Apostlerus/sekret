@@ -227,6 +227,17 @@ const api = {
     needUnlocked()
     return vault.setRole(params && params.key, params && params.role)
   },
+  // Отозвать устройство: сундук переезжает в новую базу без него. { moved, left } — сколько устройств получили ключ
+  // новой базы и кто остался без него (устройства без ящика: не обновлены)
+  revoke: (params) => {
+    needUnlocked()
+    return vault.revoke(params && params.key)
+  },
+  // Доступ отозван или сундук переехал без ключа для этого устройства: войти по новому приглашению
+  rejoin: async (params) => {
+    needUnlocked()
+    return vault.rejoin(params && params.invite, { blind: pin.blind(), name: params && params.name })
+  },
   setName: (params) => {
     needUnlocked()
     return vault.setName(params && params.name)
