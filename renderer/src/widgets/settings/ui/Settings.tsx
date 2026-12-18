@@ -54,6 +54,7 @@ function SettingsDialog({ unlocked, onClose }: { unlocked: boolean; onClose: () 
       {unlocked && (
         <Section title="Пин-код" hint="Только для этого устройства">
           <ChangePin />
+          <DeviceNote />
         </Section>
       )}
       {unlocked && <AdminSections />}
@@ -161,6 +162,25 @@ function ClearAfter() {
         options={CLEAR_AFTER_OPTIONS.map((o) => ({ value: String(o.seconds), label: o.label }))}
       />
     </div>
+  )
+}
+
+// От чего защищает пин-код на этом устройстве: есть ли рядом ключ из хранилища ключей системы
+function DeviceNote() {
+  const [bound, setBound] = useState<boolean>()
+  useEffect(() => {
+    api.status().then(
+      (st) => setBound(st.device),
+      () => {}
+    )
+  }, [])
+  if (bound === undefined) return null
+  return (
+    <Text tone="muted" size="s" data-role="device-note">
+      {bound
+        ? 'Второй ключ лежит в хранилище ключей системы: скопированную папку без этого компьютера не открыть, даже зная пин-код.'
+        : 'Хранилища ключей в системе не нашлось, от подбора по копии файлов защищает только пин-код. Возьмите не меньше 8 случайных букв и цифр.'}
+    </Text>
   )
 }
 

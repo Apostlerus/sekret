@@ -127,13 +127,15 @@ function needUnlocked() {
 
 const api = {
   // Что показать в окне: exists — сундук на устройстве есть; pin — пин-код задан; unlocked — введён;
-  // wait — сколько мс ждать после неверных попыток
-  status: () => ({ exists: vault.exists(), pin: pin.exists(), unlocked, wait: pin.wait() }),
+  // wait — сколько мс ждать после неверных попыток; device — сундук привязан к ключу устройства.
+  // params.device в open, setPin, unlock, changePin — ключ устройства из хранилища системы: его добавляет Rust, не окно
+  status: () => ({ exists: vault.exists(), pin: pin.exists(), unlocked, wait: pin.wait(), device: pin.bound() }),
   // Новый сундук или вход по приглашению; params.pin — пин-код этого устройства
   open: async (params) => {
     if (vault.exists()) throw new Error('Сундук на этом устройстве уже есть')
     if (params && params.invite) parseInviteOrThrow(params.invite)
     if (params && params.words) parseWords(params.words)
+    pin.useDevice(params && params.device)
     pin.create(params && params.pin)
     const info = await openBoth(params && params.invite, params && params.name, params && params.words)
     unlocked = true
@@ -143,6 +145,7 @@ const api = {
   setPin: async (params) => {
     if (!vault.exists()) throw new Error('Сундука на этом устройстве нет')
     if (pin.exists()) throw new Error('Пин-код уже задан')
+    pin.useDevice(params && params.device)
     pin.create(params && params.pin)
     const info = await openBoth()
     unlocked = true
@@ -150,8 +153,10 @@ const api = {
   },
   // Ввод пин-кода: { ok: true, info } или { ok: false, left, wait }
   unlock: async (params) => {
+    pin.useDevice(params && params.device)
     const res = pin.verify(params && params.pin)
     if (!res.ok) return res
+    if (!opened) pin.bind(params.pin)
     const info = opened ? vault.info() : await openBoth()
     unlocked = true
     return { ok: true, info }
@@ -164,6 +169,7 @@ const api = {
   // Сундуки закрываются и открываются заново — при открытии Autobase перешифровывает их ключи новым ключом
   changePin: async (params) => {
     needUnlocked()
+    pin.useDevice(params && params.device)
     const res = pin.change(params && params.old, params && params.pin)
     if (!res.ok) return res
     await Promise.allSettled([vault.close(), personal.close()])

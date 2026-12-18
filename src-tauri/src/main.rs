@@ -27,6 +27,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 use std::os::windows::process::CommandExt;
 
 mod clip;
+mod device;
 mod update;
 
 type Waiting = Arc<Mutex<HashMap<u64, Sender<Result<Value, String>>>>>;
@@ -41,7 +42,8 @@ pub struct Core {
 }
 
 impl Core {
-    // Журнал окна (window.log в папке данных): какие запросы ушли ядру и что вернулось
+    // Журнал окна (window.log в папке данных): какие запросы ушли ядру и чем кончились. Содержимого ответов
+    // здесь нет и быть не должно: в ответах сайты, логины, пароли и слова листа восстановления
     fn log(&self, line: &str) {
         let _ = writeln!(self.log.lock().unwrap(), "{:>7} {}", self.started.elapsed().as_millis(), line);
     }
@@ -50,12 +52,29 @@ impl Core {
 // Команда асинхронная: синхронную Tauri выполняет в главном потоке, и пока она ждёт ответа ядра, поток чтения
 // не может отдать окну событие (emit тоже ждёт главный поток) — взаимная блокировка, окно остаётся пустым
 #[tauri::command]
-async fn core_call(core: State<'_, Core>, method: String, params: Option<Value>) -> Result<Value, String> {
+async fn core_call(app: AppHandle, core: State<'_, Core>, method: String, params: Option<Value>) -> Result<Value, String> {
+    let mut params = params.unwrap_or(Value::Null);
+    // Где вводится пин-код, ядру нужен и ключ устройства из хранилища системы
+    if matches!(method.as_str(), "open" | "setPin" | "unlock" | "changePin") {
+        let handle = app.clone();
+        let key = tauri::async_runtime::spawn_blocking(move || {
+            handle.state::<device::DeviceKey>().get(&handle.config().identifier, &instance_name())
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+        if let Err(e) = &key {
+            core.log(&format!("хранилище ключей системы: {}", e));
+        }
+        if !params.is_object() {
+            params = json!({});
+        }
+        params["device"] = key.map(Value::String).unwrap_or(Value::Null);
+    }
     let id = core.next.fetch_add(1, Ordering::SeqCst);
     core.log(&format!("-> {} {}", id, method));
     let (tx, rx) = channel();
     core.waiting.lock().unwrap().insert(id, tx);
-    let line = json!({ "id": id, "method": method, "params": params.unwrap_or(Value::Null) }).to_string() + "\n";
+    let line = json!({ "id": id, "method": method, "params": params }).to_string() + "\n";
     {
         let mut guard = core.stdin.lock().unwrap();
         let stdin = guard.as_mut().ok_or("Ядро остановлено")?;
@@ -198,8 +217,15 @@ fn start_core(app: &AppHandle, data: PathBuf) -> Core {
         let lines = out.into_iter().flat_map(|file| BufReader::new(file).lines());
         for line in lines {
             let Ok(line) = line else { break };
-            log(&format!("<- {}", line.chars().take(100).collect::<String>()));
-            let Ok(msg) = serde_json::from_str::<Value>(&line) else { continue };
+            let Ok(msg) = serde_json::from_str::<Value>(&line) else {
+                log("<- не разобрали ответ ядра");
+                continue;
+            };
+            log(&match (msg.get("id").and_then(|v| v.as_u64()), msg.get("event").and_then(|v| v.as_str())) {
+                (Some(id), _) => format!("<- {} {}, {} байт", id, if msg.get("error").is_some() { "ошибка" } else { "ок" }, line.len()),
+                (None, Some(event)) => format!("<- событие {}", event),
+                _ => "<- без номера".into(),
+            });
             if let Some(id) = msg.get("id").and_then(|v| v.as_u64()) {
                 if let Some(tx) = reader_waiting.lock().unwrap().remove(&id) {
                     let reply = match msg.get("error") {
@@ -245,6 +271,17 @@ pub fn stop_core(core: &Core) {
     }
 }
 
+// Встроенный браузер Windows до 0.0.17 запоминал введённое в формы (сайты, логины) в базе «Web Data». Автозаполнение
+// выключено ниже, а накопленное стираем до открытия окна. Файл занят другим экземпляром — сотрём в следующий раз
+#[cfg(windows)]
+fn forget_forms(app: &AppHandle) {
+    let Ok(dir) = app.path().app_local_data_dir() else { return };
+    let profile = dir.join("EBWebView").join("Default");
+    for name in ["Web Data", "Web Data-journal"] {
+        let _ = std::fs::remove_file(profile.join(name));
+    }
+}
+
 fn main() {
     let name = instance_name();
     let app = tauri::Builder::default()
@@ -257,11 +294,15 @@ fn main() {
             let core = start_core(app.handle(), data);
             app.manage(core);
             app.manage(clip::Clip::default());
+            app.manage(device::DeviceKey::default());
+            #[cfg(windows)]
+            forget_forms(app.handle());
             // Обновления — только у основного экземпляра собранной программы
             update::start(app.handle(), !cfg!(debug_assertions) && name == "main");
             let title = if name == "main" { "Секретница".to_string() } else { format!("Секретница — {}", name) };
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
                 .title(title)
+                .general_autofill_enabled(false)
                 .inner_size(760.0, 620.0)
                 .min_inner_size(420.0, 400.0)
                 .build()?;
