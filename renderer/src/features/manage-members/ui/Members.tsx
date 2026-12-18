@@ -26,7 +26,11 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
   const [revoking, setRevoking] = useState<Member | null>(null)
   const admin = isAdmin(info?.role)
   // Отзывают админ и помощник; админа — никто, помощника — только админ, себя — нельзя
-  const mayRevoke = (m: Member) => canInvite(info?.role) && !m.me && !m.moving && m.role !== 'admin' && (admin || !m.role.startsWith('helper'))
+  const devicesOf = (m: Member) => (members ?? []).filter((x) => x.person === m.person)
+  const iAm = members?.find((m) => m.me)?.person
+  // Своё другое устройство отключают в «Настройках», вместе с личными записями
+  const own = (m: Member) => !m.me && m.person === iAm
+  const mayRevoke = (m: Member) => !own(m) && canInvite(info?.role) && !m.me && !m.moving && m.role !== 'admin' && (admin || !m.role.startsWith('helper'))
   const seen = entries.filter((e) => e.scope === 'shared').length
 
   const load = async () => {
@@ -49,6 +53,14 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
+  const revoke = (m: Member, all: boolean) => {
+    setRevoking(null)
+    void act(async () => {
+      const r = await api.revoke(m.key, all)
+      if (r.left.length > 0) toast('Без нового ключа остались: ' + r.left.join(', ') + '. Им нужно новое приглашение')
+    }, 'Доступ отозван, сундук переехал')
+  }
+
   return (
     <Dialog title="Участники сундука" onClose={onClose} wide>
       <div className={s.list} data-role="member-list">
@@ -61,10 +73,12 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
                 {m.me ? ' (вы)' : ''}
               </Text>
               <Text tone="muted" size="s">
-                {m.moving ? 'переезжает в новую базу: примут, когда появится в сети' : 'устройство ' + m.key.slice(0, 8)}
+                {m.moving
+                  ? 'переезжает в новую базу: примут, когда появится в сети'
+                  : (own(m) ? 'ваш второй компьютер, ' : devicesOf(m)[0] !== m ? 'тот же человек, ' : '') + 'устройство ' + m.key.slice(0, 8)}
               </Text>
             </div>
-            {admin && !m.me && m.role !== 'admin' ? (
+            {admin && !m.me && m.role !== 'admin' && devicesOf(m)[0] === m ? (
               <Select
                 name="memberRole"
                 value={m.role}
@@ -98,19 +112,13 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
             <Button variant="ghost" onClick={() => setRevoking(null)}>
               Отмена
             </Button>
-            <Button
-              variant="danger"
-              data-role="revoke-confirm"
-              onClick={() => {
-                const m = revoking
-                setRevoking(null)
-                void act(async () => {
-                  const r = await api.revoke(m.key)
-                  if (r.left.length > 0) toast('Без нового ключа остались: ' + r.left.join(', ') + '. Им нужно новое приглашение')
-                }, 'Доступ отозван, сундук переехал')
-              }}
-            >
-              Отозвать
+            {devicesOf(revoking).length > 1 && (
+              <Button onClick={() => revoke(revoking, false)} data-role="revoke-one">
+                Только это устройство
+              </Button>
+            )}
+            <Button variant="danger" data-role="revoke-confirm" onClick={() => revoke(revoking, true)}>
+              {devicesOf(revoking).length > 1 ? `Все устройства: ${devicesOf(revoking).length}` : 'Отозвать'}
             </Button>
           </DialogActions>
         </Dialog>

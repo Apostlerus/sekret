@@ -1,7 +1,7 @@
 // Ядро-образец для витрины UI kit: те же запросы, что у настоящего, данные в памяти страницы.
 // В приложение не попадает: его подключает только app/kit.tsx.
 import type { Backend } from './bridge'
-import type { Entry, JoinRequest, Member, NewEntry, Role, Scope, UpdateStatus, VaultInfo, VaultTab } from './types'
+import type { Entry, JoinRequest, Member, NewEntry, OwnDevice, OwnState, Role, Scope, UpdateStatus, VaultInfo, VaultTab } from './types'
 
 const entryName = (e: Entry) => (e.site || e.title || e.login).replace(/^https?:\/\/(www\.)?/i, '').toLowerCase()
 
@@ -113,6 +113,7 @@ entries.push({
 // Пин-код образца; меняется «Сменить пин-код» в настройках
 let samplePin = '000000'
 
+const mine: OwnState = { waiting: false, rejected: null, revoked: false, orphan: false, joining: null }
 const info: VaultInfo = {
   waiting: false,
   writable: true,
@@ -120,6 +121,7 @@ const info: VaultInfo = {
   peers: 2,
   length: 42,
   accepted: true,
+  mine: { ...mine, revoked: location.search.includes('mineoff') },
   admin: { months: 6, devices: 4, claim: null, canClaim: false, sheet: false, needHelper: false, recovered: null }
 }
 // Образец для полос о правах админа: kit.html?app&handover=claim|mine|ready|can|helper|recovered|old
@@ -153,9 +155,17 @@ const members: Member[] = [
   { key: 'k1', role: 'admin', name: 'Владимир, ПК', me: true },
   { key: 'k2', role: 'helper', name: 'Ольга, ноутбук', me: false },
   { key: 'k3', role: 'member', name: 'Иван, офис', me: false },
+  { key: 'k6', role: 'member', name: 'Иван, дом', me: false, person: 'k3' },
   { key: 'k4', role: 'viewer', name: 'Подрядчик', me: false }
 ]
-const requests: JoinRequest[] = [{ key: 'k5', name: 'Мария, ноутбук', role: 'member' }]
+const requests: JoinRequest[] = [
+  { key: 'k5', name: 'Мария, ноутбук', role: 'member' },
+  ...(location.search.includes('owndevice') ? [{ key: 'd3', name: 'Владимир, дача', role: 'admin' as Role, own: true }] : [])
+]
+const devices: OwnDevice[] = [
+  { key: 'd1', name: 'Владимир, ПК', me: true, moving: false, inShared: true },
+  { key: 'd2', name: 'Владимир, ноутбук', me: false, moving: false, inShared: true }
+]
 
 export function sampleBackend(
   update: UpdateStatus = {
@@ -242,12 +252,29 @@ export function sampleBackend(
           const i = requests.findIndex((r) => r.key === key)
           if (i >= 0) {
             const [r] = requests.splice(i, 1)
-            if (method === 'admit') members.push({ key: r.key, role: r.role, name: r.name, me: false })
+            if (method === 'admit' && r.own) devices.push({ key: r.key, name: r.name, me: false, moving: false, inShared: false })
+            else if (method === 'admit') members.push({ key: r.key, role: r.role, name: r.name, me: false })
           }
           return true as T
         }
         case 'members':
-          return members.map((m) => ({ ...m })) as T
+          return members.map((m) => ({ person: m.key, ...m })) as T
+        case 'devices':
+          return devices.map((d) => ({ ...d })) as T
+        case 'deviceInvite':
+          return { code: 'my-yry' + 'x8k3qm1n'.repeat(13), expires: Date.now() + 86400000 } as T
+        case 'deviceRevoke': {
+          const i = devices.findIndex((d) => d.key === (args?.params as { key: string }).key)
+          if (i >= 0) devices.splice(i, 1)
+          return { shared: 'done' } as T
+        }
+        case 'deviceJoin':
+          info.mine = { ...mine, joining: { name: 'Владимир, ПК', rejected: null, waiting: true } }
+          return true as T
+        case 'deviceJoinCancel':
+        case 'personalRenew':
+          info.mine = { ...mine }
+          return true as T
         case 'setRole': {
           const { key, role } = args?.params as { key: string; role: Role }
           if (role === 'helper' || role === 'helper2') members.forEach((m) => m.role === role && (m.role = 'member'))
@@ -289,10 +316,11 @@ export function sampleBackend(
         }
         // Отзыв в образце: устройство уходит, общие записи попадают в «Что сменить»
         case 'revoke': {
-          const { key } = args?.params as { key: string }
-          const i = members.findIndex((m) => m.key === key)
-          if (i < 0) throw new Error('Такого устройства в сундуке нет')
-          const [m] = members.splice(i, 1)
+          const { key, all } = args?.params as { key: string; all: boolean }
+          const m = members.find((x) => x.key === key)
+          if (!m) throw new Error('Такого устройства в сундуке нет')
+          const person = m.person ?? m.key
+          for (const x of [...members]) if (x === m || (all && (x.person ?? x.key) === person)) members.splice(members.indexOf(x), 1)
           entries.forEach((e) => e.scope === 'shared' && (e.change = 'todo'))
           info.changeAfter = [m.name]
           return { moved: members.length - 1, left: [] } as T

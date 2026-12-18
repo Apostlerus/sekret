@@ -11,6 +11,7 @@ import type {
   JoinRequest,
   Member,
   NewEntry,
+  OwnDevice,
   Role,
   Scope,
   UnlockResult,
@@ -82,9 +83,19 @@ export const api = {
   tabPut: (tab: { scope: Scope; id?: string; name: string }) => call<string>('tabPut', tab),
   tabDel: (tab: { scope: Scope; id: string }) => call<boolean>('tabDel', tab),
   // Отозвать устройство: сундук переезжает без него. moved — сколько устройств получили новый ключ, left — кто без него
-  revoke: (key: string) => call<{ moved: number; left: string[] }>('revoke', { key }),
+  // all — все устройства этого человека
+  revoke: (key: string, all = false) => call<{ moved: number; left: string[] }>('revoke', { key, all }),
   // Войти заново по новому приглашению после отзыва
   rejoin: (invite: string, name: string) => call<VaultInfo>('rejoin', { invite, name }),
+
+  // Свои устройства (core/own.js). deviceRevoke: shared — 'done' отозвано и в общем сундуке, 'none' его там не было,
+  // 'ask' это сделает админ или помощник
+  devices: () => call<OwnDevice[]>('devices'),
+  deviceInvite: () => call<{ code: string; expires: number }>('deviceInvite'),
+  deviceRevoke: (key: string) => call<{ shared: 'done' | 'none' | 'ask' }>('deviceRevoke', { key }),
+  deviceJoin: (code: string) => call<boolean>('deviceJoin', { code }),
+  deviceJoinCancel: () => call<boolean>('deviceJoinCancel'),
+  personalRenew: () => call<boolean>('personalRenew'),
 
   // Копия в файл и загрузка из файла. importRead без пароля для нашей копии отвечает { needPassword }
   exportCopy: (scopes: Scope[], password: string) => call<{ text: string; count: number }>('exportCopy', { scopes, password }),

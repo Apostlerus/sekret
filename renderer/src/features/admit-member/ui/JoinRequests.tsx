@@ -1,19 +1,17 @@
 import { useEffect, useState } from 'react'
-import { canInvite, ROLE_LABEL } from '@/entities/member'
+import { ROLE_LABEL } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { api, type JoinRequest } from '@/shared/api'
 import { Banner, Button, useToast } from '@/shared/ui'
 import s from './JoinRequests.module.css'
 
-// «Мария, ноутбук просит войти — пустить?» Видят админ и помощник
+// «Мария, ноутбук просит войти — пустить?» Чужих видят админ и помощник, своё новое устройство — каждый (решает ядро)
 export function JoinRequests() {
-  const { info, refresh } = useVault()
+  const { refresh } = useVault()
   const toast = useToast()
   const [requests, setRequests] = useState<JoinRequest[]>([])
-  const allowed = canInvite(info?.role)
 
   useEffect(() => {
-    if (!allowed) return
     let off: (() => void) | undefined
     let alive = true
     api.requests().then(
@@ -29,15 +27,15 @@ export function JoinRequests() {
       alive = false
       off?.()
     }
-  }, [allowed])
+  }, [])
 
-  if (!allowed || requests.length === 0) return null
+  if (requests.length === 0) return null
 
   const decide = async (r: JoinRequest, admit: boolean) => {
     try {
       await (admit ? api.admit(r.key) : api.refuse(r.key))
       setRequests((list) => list.filter((x) => x.key !== r.key))
-      toast(admit ? 'Пустили: ' + (r.name || 'новое устройство') : 'Отказали')
+      toast(admit ? (r.own ? 'Подключаем: ' : 'Пустили: ') + (r.name || 'новое устройство') : 'Отказали')
       await refresh()
     } catch (e) {
       toast(String(e))
@@ -49,19 +47,25 @@ export function JoinRequests() {
       {requests.map((r) => (
         <Banner
           key={r.key}
-          title={`${r.name || 'Новое устройство'} просит войти в сундук как «${ROLE_LABEL[r.role]}»`}
+          title={
+            r.own
+              ? `${r.name || 'Новое устройство'} просит подключиться как ваш компьютер`
+              : `${r.name || 'Новое устройство'} просит войти в сундук как «${ROLE_LABEL[r.role]}»`
+          }
           action={
             <span className={s.actions}>
               <Button variant="ghost" onClick={() => decide(r, false)} data-role="refuse">
                 Отказать
               </Button>
               <Button variant="primary" onClick={() => decide(r, true)} data-role="admit">
-                Пустить
+                {r.own ? 'Подключить' : 'Пустить'}
               </Button>
             </span>
           }
         >
-          Пускайте, только если ждёте этого человека: имя он написал сам. Устройство {r.key.slice(0, 8)}.
+          {r.own
+            ? 'Он увидит все ваши личные записи. Подключайте, только если сами ввели там код.'
+            : `Пускайте, только если ждёте этого человека: имя он написал сам. Устройство ${r.key.slice(0, 8)}.`}
         </Banner>
       ))}
     </div>

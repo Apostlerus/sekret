@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChangePin } from '@/features/change-pin'
 import { HandoverTerm } from '@/features/handover'
+import { OwnDevices } from '@/features/own-devices'
 import { RecoverySheet } from '@/features/recovery-sheet'
 import { ExportCopy, ImportFileButton } from '@/features/transfer'
 import { SkinPicker } from '@/features/switch-skin'
@@ -59,9 +60,15 @@ function SettingsDialog({ unlocked, onClose }: { unlocked: boolean; onClose: () 
         </Section>
       )}
       {unlocked && (
+        <Section title="Мои устройства" hint="Личные записи на всех ваших компьютерах">
+          <OwnDevices />
+        </Section>
+      )}
+      {unlocked && (
         <Section title="Копия и перенос" hint="На случай, если компьютер сломается">
           <Text tone="muted" size="s">
-            Копия — зашифрованный файл с записями, она открывается на любом компьютере. Личные записи есть только на этом устройстве: без копии их не вернуть.
+            Копия — зашифрованный файл с записями, она открывается на любом компьютере. Личные записи есть только на ваших устройствах: если устройство одно,
+            без копии их не вернуть.
           </Text>
           <div className={s.row}>
             <ExportCopy />

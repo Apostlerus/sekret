@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useVault, VaultProvider } from '@/entities/vault'
 import { JoinRequests } from '@/features/admit-member'
 import { HandoverBanners } from '@/features/handover'
+import { PersonalBanner } from '@/features/own-devices'
 import { RevokedBanner } from '@/features/rejoin-vault'
 import { api, type VaultInfo } from '@/shared/api'
 import { Text } from '@/shared/ui'
@@ -18,6 +19,7 @@ export function VaultPage({ info, version, onLock }: { info: VaultInfo; version?
         <VaultHeader query={query} onQuery={setQuery} onLock={onLock} />
         <main className={s.main}>
           <RevokedBanner />
+          <PersonalBanner />
           <HandoverBanners />
           <JoinRequests />
           <EntryBoard query={query} />

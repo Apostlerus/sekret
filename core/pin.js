@@ -42,9 +42,10 @@ function pauseAfter(failures) {
 }
 const CHECK = b4a.from('sekret-pin-check-v1')
 const DEVICE = b4a.from('sekret-device-v1')
-// Argon2id: 3 прохода, 64 МБ — около полусекунды на обычном компьютере
-const OPS = 3
-const MEM = 64 * 1024 * 1024
+// Argon2id: 6 проходов, 256 МБ — около секунды на обычном компьютере (те же числа, что в Kot, core/passcode.js).
+// До 0.0.19 было 3 прохода и 64 МБ: такой сундук усиливается сам при первом верном пин-коде (upgrade)
+const OPS = 6
+const MEM = 256 * 1024 * 1024
 
 const hex = (buf) => b4a.toString(buf, 'hex')
 const unhex = (str) => b4a.from(str, 'hex')
@@ -158,11 +159,15 @@ class Pin {
     this.key = key
   }
 
-  // После верного пин-кода и до открытия сундука: привязать его к ключу устройства, если ещё не привязан.
+  // После верного пин-кода и до открытия сундука: привязать его к ключу устройства, если ещё не привязан,
+  // и пересчитать ключ, если он выведен слабее нынешнего.
   // Прошлая смена не дошла до конца (rotateFrom) — в следующий раз: сначала сундук должен открыться
-  bind(pin) {
+  upgrade(pin) {
     const lock = this.read()
-    if (!this.device || !this.key || !lock || lock.device || lock.rotateFrom) return false
+    if (!this.key || !lock || lock.rotateFrom) return false
+    const unbound = !!this.device && !lock.device
+    const weak = lock.ops < OPS || lock.mem < MEM
+    if (!unbound && !weak) return false
     this.rekey(pin, this.key)
     return true
   }

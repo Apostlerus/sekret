@@ -13,6 +13,7 @@ const Vault = require('./vault')
 const parseInviteOrThrow = Vault.parseInvite
 const { parseWords } = require('./recovery')
 const { Pin } = require('./pin')
+const { Own, isOwnCode, parseOwnCode } = require('./own')
 const { sealCopy, copyOf, openCopy, readCsv, sameKey, tooBig } = require('./transfer')
 
 const isBare = typeof Bare !== 'undefined'
@@ -88,7 +89,7 @@ const allWritten = () =>
 const timers = new Map()
 function emit(event, data) {
   // Заявки на вход — с именами, поэтому под замком уходит пустой список
-  if (event === 'requests') return send({ event, data: unlocked ? data : [] })
+  if (event === 'requests') return send({ event, data: unlocked ? requestsNow() : [] })
   if (event !== 'update') return send({ event, data })
   if (timers.has(event)) return
   timers.set(
@@ -96,14 +97,26 @@ function emit(event, data) {
     setTimeout(() => {
       timers.delete(event)
       // Пока заблокировано, приглашение и прочее в окно не уходит: только знак, что сундук изменился
-      send({ event, data: unlocked ? vault.info() : null })
+      send({ event, data: unlocked ? infoNow() : null })
     }, 50)
   )
 }
-const vault = new Vault(dir, emit)
-// Личная база — рядом, в своей папке, без сети. Создаётся сама при первом открытии
-const personal = new Vault(path.join(dir, 'personal'), () => {}, { network: false })
-const pick = (scope) => (scope === 'personal' ? personal : vault)
+const vault = new Vault(dir, (event, data) => {
+  if (event === 'update') own.changed()
+  emit(event, data)
+})
+// Личная база и свои устройства (core/own.js). Личная база создаётся сама при первом открытии
+const own = new Own(dir, vault, emit)
+const pick = (scope) => (scope === 'personal' ? own.vault : vault)
+const requestsNow = () => [...own.vault.requestList().map((r) => ({ ...r, own: true })), ...vault.requestList()]
+function infoNow() {
+  const info = { ...vault.info(), mine: own.info() }
+  // «Что сменить»: отозванные из общего сундука и свои отключённые устройства
+  info.changeAfter = [...new Set([...(info.changeAfter || []), ...own.vault.revokedNames])]
+  // Новое своё устройство: сначала ждём личную базу, потом общий сундук. Отказать могут на первом шаге
+  if (info.waiting && info.own) return { ...info, rejected: info.mine.rejected || info.rejected }
+  return info
+}
 
 // Пин-код устройства (core/pin.js). Сундук открывается только после него.
 // Заблокировано (lock, простой в окне): сундук остаётся открытым и синхронизируется с командой,
@@ -114,12 +127,14 @@ let opened = false
 
 async function openBoth(invite = null, name = '', words = null) {
   const blind = pin.blind()
-  const info = await vault.open(invite, { blind, name, words })
-  await personal.open(null, { blind })
+  // Код своего устройства: личная база придёт по нему, общий сундук — через неё
+  const code = isOwnCode(invite) ? invite : null
+  await vault.open(code ? null : invite, { blind, name, words, viaOwn: !!code })
+  await own.open({ blind, code, name })
   opened = true
   // После смены пин-кода Autobase при открытии перешифровал ключи обоих сундуков новым ключом
   pin.rotated()
-  return info
+  return infoNow()
 }
 
 // Файл, который сейчас загружают: записи ждут здесь, пока человек выбирает, что взять. Замок и отмена стирают
@@ -145,6 +160,9 @@ async function tabsFrom(scope, wanted) {
   return ids
 }
 
+// Заявка — от своего устройства в личную базу, а не от человека в общий сундук
+const mineAsks = (params) => own.vault.requestList().some((r) => r.key === (params && params.key))
+
 function needUnlocked() {
   if (!unlocked) throw new Error('Секретница заблокирована: нужен пин-код')
 }
@@ -157,7 +175,7 @@ const api = {
   // Новый сундук или вход по приглашению; params.pin — пин-код этого устройства
   open: async (params) => {
     if (vault.exists()) throw new Error('Сундук на этом устройстве уже есть')
-    if (params && params.invite) parseInviteOrThrow(params.invite)
+    if (params && params.invite) isOwnCode(params.invite) ? parseOwnCode(params.invite) : parseInviteOrThrow(params.invite)
     if (params && params.words) parseWords(params.words)
     pin.useDevice(params && params.device)
     pin.create(params && params.pin)
@@ -180,8 +198,8 @@ const api = {
     pin.useDevice(params && params.device)
     const res = pin.verify(params && params.pin)
     if (!res.ok) return res
-    if (!opened) pin.bind(params.pin)
-    const info = opened ? vault.info() : await openBoth()
+    if (!opened) pin.upgrade(params.pin)
+    const info = opened ? infoNow() : await openBoth()
     unlocked = true
     return { ok: true, info }
   },
@@ -197,7 +215,7 @@ const api = {
     pin.useDevice(params && params.device)
     const res = pin.change(params && params.old, params && params.pin)
     if (!res.ok) return res
-    await Promise.allSettled([vault.close(), personal.close()])
+    await Promise.allSettled([vault.close(), own.close()])
     opened = false
     await openBoth()
     emit('update')
@@ -207,15 +225,16 @@ const api = {
   // приглашению, личные пропадут. Только из заблокированного состояния
   reset: async () => {
     if (unlocked) throw new Error('Сначала заблокируйте Секретницу')
-    await Promise.allSettled([vault.close(), personal.close()])
+    await Promise.allSettled([vault.close(), own.close()])
     fs.rmSync(dir, { recursive: true, force: true })
+    own.load()
     pin.key = null
     opened = false
     return true
   },
   info: async () => {
     needUnlocked()
-    return { ...vault.info(), accepted: await vault.accepted() }
+    return { ...infoNow(), accepted: await vault.accepted() }
   },
   // params.scope: 'shared' (по умолчанию) или 'personal'
   put: (params) => {
@@ -242,15 +261,15 @@ const api = {
   },
   requests: () => {
     needUnlocked()
-    return vault.requestList()
+    return requestsNow()
   },
   admit: (params) => {
     needUnlocked()
-    return vault.admit(params && params.key)
+    return mineAsks(params) ? own.vault.admit(params.key) : vault.admit(params && params.key)
   },
   refuse: (params) => {
     needUnlocked()
-    return vault.refuse(params && params.key)
+    return mineAsks(params) ? own.vault.refuse(params.key) : vault.refuse(params && params.key)
   },
   members: () => {
     needUnlocked()
@@ -264,11 +283,39 @@ const api = {
   // новой базы и кто остался без него (устройства без ящика: не обновлены)
   revoke: (params) => {
     needUnlocked()
-    return vault.revoke(params && params.key)
+    return vault.revoke(params && params.key, !!(params && params.all))
+  },
+  // Свои устройства (core/own.js): список, код для нового, отключить, подключить этот компьютер к другому своему
+  devices: () => {
+    needUnlocked()
+    return own.list()
+  },
+  deviceInvite: (params) => {
+    needUnlocked()
+    return own.invite()
+  },
+  deviceRevoke: (params) => {
+    needUnlocked()
+    return own.revoke(params && params.key)
+  },
+  deviceJoin: (params) => {
+    needUnlocked()
+    return own.join(params && params.code)
+  },
+  deviceJoinCancel: () => {
+    needUnlocked()
+    return own.cancelJoin()
+  },
+  // Этот компьютер отключили от своих: завести личные записи заново
+  personalRenew: async () => {
+    needUnlocked()
+    await own.vault.renew()
+    return true
   },
   // Доступ отозван или сундук переехал без ключа для этого устройства: войти по новому приглашению
   rejoin: async (params) => {
     needUnlocked()
+    if (isOwnCode(params && params.invite)) throw new Error('Это код своего устройства: его вводят в «Настройках», в разделе «Мои устройства»')
     return vault.rejoin(params && params.invite, { blind: pin.blind(), name: params && params.name })
   },
   // Передача прав админа: срок молчания (месяцев, 0 — не передавать), заявка помощника и её подтверждение через 14 дней
@@ -289,15 +336,17 @@ const api = {
     needUnlocked()
     return vault.createSheet()
   },
-  setName: (params) => {
+  // Имя устройства: одно и то же в общем сундуке и среди своих
+  setName: async (params) => {
     needUnlocked()
+    if (own.vault.base) await own.vault.setName(params && params.name)
     return vault.setName(params && params.name)
   },
   // Свои вкладки: общие (вкладки команды) и личные (видны только вам). [{ id, name, order, scope }]
   tabs: async () => {
     needUnlocked()
     const tag = (scope) => (t) => ({ ...t, scope })
-    return [...(await vault.tabs()).map(tag('shared')), ...(await personal.tabs()).map(tag('personal'))]
+    return [...(await vault.tabs()).map(tag('shared')), ...(await own.vault.tabs()).map(tag('personal'))]
   },
   // { scope, id?, name, order? } — создать (без id) или переименовать; общие меняют админ и помощник
   tabPut: (params) => {
@@ -311,7 +360,7 @@ const api = {
   list: async () => {
     needUnlocked()
     const tag = (scope) => (e) => ({ ...e, scope })
-    const all = [...(await vault.list()).map(tag('shared')), ...(await personal.list()).map(tag('personal'))]
+    const all = [...(await vault.list()).map(tag('shared')), ...(await own.vault.list()).map(tag('personal'))]
     // В списке запись видна по сайту; у старых записей без сайта — по названию
     const name = (e) => (e.site || e.title || e.login).replace(/^https?:\/\/(www\.)?/i, '').toLowerCase()
     return all.sort((a, b) => name(a).localeCompare(name(b)))
@@ -406,7 +455,7 @@ const api = {
 let closing = null
 function shutdown() {
   if (closing) return closing
-  closing = Promise.allSettled([vault.close(), personal.close()]).finally(async () => {
+  closing = Promise.allSettled([vault.close(), own.close()]).finally(async () => {
     await allWritten()
     if (isBare) Bare.exit(0)
     else process.exit(0)
@@ -428,6 +477,8 @@ async function handle(line) {
   }
   if (!Object.hasOwn(api, method)) return send({ id, error: 'Нет такого запроса: ' + method })
   try {
+    // Личные записи переезжают в базу другого своего компьютера: подождать, чтобы ничего не записать в старую
+    if (own.moving) await own.moving.catch(() => {})
     send({ id, result: (await api[method](params)) ?? null })
   } catch (err) {
     send({ id, error: err && err.message ? err.message : String(err) })

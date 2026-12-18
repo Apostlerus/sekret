@@ -9,6 +9,8 @@ export type {
   Field,
   InviteCode,
   JoinRequest,
+  OwnDevice,
+  OwnState,
   Member,
   NewEntry,
   Role,

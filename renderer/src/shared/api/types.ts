@@ -105,6 +105,29 @@ export interface VaultInfo {
   // Переезд в новую базу ещё идёт на этом устройстве
   moving?: boolean
   admin?: AdminState
+  // Вход по коду своего устройства: сначала приходят личные записи (mine.waiting), потом общий сундук
+  own?: boolean
+  mine?: OwnState
+}
+
+// Личная база и связь со своими устройствами (core/own.js)
+export interface OwnState {
+  waiting: boolean
+  rejected: string | null
+  // Этот компьютер отключили от своих (revoked) или личные записи переехали без него (orphan): здесь они стёрты
+  revoked: boolean
+  orphan: boolean
+  // Этот компьютер просится к другому вашему
+  joining: { name: string; rejected: string | null; waiting: boolean } | null
+}
+
+// Своё устройство: inShared — есть ли оно в общем сундуке
+export interface OwnDevice {
+  key: string
+  name: string
+  me: boolean
+  moving: boolean
+  inShared: boolean
 }
 
 // Что нашлось в файле для загрузки (core/transfer.js). Паролей здесь нет: они ждут в ядре
@@ -135,6 +158,8 @@ export interface Member {
   role: Role
   name: string
   me: boolean
+  // Чьё устройство: у устройств одного человека person одинаковый
+  person?: string
   // Устройство прежней базы, ещё не переехавшее после отзыва: примут, когда появится в сети
   moving?: boolean
 }
@@ -144,6 +169,8 @@ export interface JoinRequest {
   key: string
   name: string
   role: Role
+  // Просится своё устройство в личные записи, а не человек в общий сундук
+  own?: boolean
 }
 
 // Одноразовый код приглашения; expires — до какого времени (мс)

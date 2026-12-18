@@ -54,6 +54,9 @@ export function OpenVault({ onOpen }: { onOpen: (info: VaultInfo) => void }) {
           Войти
         </Button>
       </form>
+      <Text tone="muted" size="s">
+        Код с другого своего компьютера вводят сюда же: он начинается с «my-».
+      </Text>
       {words === null ? (
         <Button variant="ghost" onClick={() => setWords('')} data-role="recover-show">
           Восстановить по листу
