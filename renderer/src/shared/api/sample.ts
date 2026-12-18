@@ -330,6 +330,26 @@ export function sampleBackend(
           if (me) me.name = (args?.params as { name: string }).name
           return true as T
         }
+        case 'history': {
+          const e = entries.find((x) => x.id === (args?.params as { id: string }).id)!
+          const { trashed: _t, tabs: _tabs, scope: _s, change: _c, ...now } = e
+          const hour = 3600000
+          return (
+            e.version < 2
+              ? [now]
+              : [
+                  { ...now, at: Date.now() - hour, who: 'Ольга, ноутбук' },
+                  { ...now, version: e.version - 1, password: 'prezhniy-parol', at: Date.now() - 50 * hour, who: 'Владимир, ПК' },
+                  ...(e.version > 2 ? [{ ...now, version: 1, password: 'samyy-pervyy', login: 'old@example.com', note: '', fields: [], at: undefined }] : [])
+                ]
+          ) as T
+        }
+        case 'putBack': {
+          const { id, version } = args?.params as { id: string; version: number }
+          const e = entries.find((x) => x.id === id)!
+          Object.assign(e, { password: 'prezhniy-parol', back: version, version: e.version + 1, at: Date.now(), who: 'Владимир, ПК' })
+          return id as T
+        }
         case 'trash':
         case 'restore':
         case 'purge': {

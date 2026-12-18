@@ -25,10 +25,17 @@ export interface Entry {
   trashed: { at: number; by: string } | null
   version: number
   by: string
+  // Когда и кто записал эту версию; back — это возврат прежней версии. У записей до 0.0.20 ничего из этого нет
+  at?: number
+  who?: string
+  back?: number
   scope: Scope
   // Запись, которую мог видеть отозванный: todo — пароль ещё не сменили, done — сменили; null — не из списка
   change?: 'todo' | 'done' | null
 }
+
+// Версия записи в истории: от новой к старой, первая — нынешняя
+export type EntryVersion = Pick<Entry, 'id' | 'title' | 'site' | 'login' | 'password' | 'note' | 'fields' | 'version' | 'by' | 'at' | 'who' | 'back'>
 
 export interface NewEntry {
   id?: string

@@ -285,7 +285,12 @@ class Own {
         if (!ids.has(key)) ids.set(key, await next.putTab({ name: t.name }))
         renamed.set(t.id, ids.get(key))
       }
-      await next.putMany(entries.map((e) => ({ ...e, tabs: e.tabs.map((id) => renamed.get(id)).filter(Boolean) })))
+      const moved = []
+      for (const e of entries) {
+        const past = (await old.history(e.id)).slice(1).reverse()
+        moved.push({ ...e, past, tabs: e.tabs.map((id) => renamed.get(id)).filter(Boolean) })
+      }
+      await next.putMany(moved)
     }
     this.save({ dir: path.basename(next.dir), next: null })
     this.vault = next

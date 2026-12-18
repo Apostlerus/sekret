@@ -23,3 +23,10 @@
   flex-wrap: wrap;
   gap: var(--space-1);
 }
+
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}

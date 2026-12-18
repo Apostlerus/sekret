@@ -1,6 +1,7 @@
 export { countBy, customTab, matches, tabKey, type ScopeFilter } from './model/filter'
 export { TabChips } from './ui/TabChips'
 export { entryName, entryNote, siteLabel, siteUrl } from './model/site'
+export { changes, when } from './model/version'
 export { EntryRow } from './ui/EntryRow'
 export { PasswordField } from './ui/PasswordField'
 export { FieldsEditor, filledFields } from './ui/FieldsEditor'

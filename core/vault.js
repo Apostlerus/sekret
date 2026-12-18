@@ -58,6 +58,8 @@
 //   { type: 'entry.put', id, title, site, login, password, note, fields }   title — у записей до 0.1.0, новые его не задают
 //   { type: 'tab.put', id, name, order }          своя вкладка сундука (админ и помощник): создать или переименовать
 //   { type: 'tab.del', id }                        убрать вкладку; записи остаются, метка у них просто не показывается
+//                     at — часы автора; back — номер версии, которую вернули (есть, если это возврат)
+//   { type: 'epoch.history', items }               прежние версии записей из прошлой эпохи (только создатель эпохи)
 //   { type: 'entry.trash', id, at }                в корзину (at — часы того, кто удалил)
 //   { type: 'entry.restore', id }                  из корзины обратно
 //   { type: 'entry.purge', id }                    навсегда: из вида базы; в журнале остаётся зашифрованным до переезда
@@ -78,6 +80,8 @@
 //   entry/<id>        { id, title, site, login, password, note, fields, tabs, version, by, trashed }
 // tabs — в каких своих вкладках запись (id вкладок, как метки: может быть в нескольких). Старые версии tabs не присылают —
 // тогда у записи остаются прежние
+//   history/<id>/<версия>   прежняя версия записи целиком: кладётся, когда запись правят; корзина версий не прибавляет в историю.
+//                     at, who — когда и кто её записал (имя на тот момент: ключ устройства при переезде меняется)
 //   tochange/<id>     { done }                         запись, которую отозванный мог видеть: пароль надо сменить
 // trashed — { at, by }, пока запись в корзине; правка записи в корзине её не возвращает, возвращает только restore
 // fields — свои поля записи сверх логина и пароля: [{ name, value, secret }], например токен API.
@@ -242,6 +246,18 @@ function ownOf(m) {
   return out
 }
 
+// История записи: версии по порядку номеров
+const historyKey = (id, version) => `history/${id}/${String(version).padStart(8, '0')}`
+const historyRange = (id) => ({ gt: `history/${id}/`, lt: `history/${id}0` })
+// Когда, кто и не возврат ли это: у записей до 0.0.20 ничего из этого нет
+function originOf(e) {
+  const out = {}
+  if (isTime(e.at)) out.at = e.at
+  if (e.who) out.who = cleanName(e.who)
+  if (Number.isSafeInteger(e.back) && e.back > 0) out.back = e.back
+  return out
+}
+
 async function apply(nodes, view, host) {
   for (const node of nodes) {
     const op = node.value
@@ -301,6 +317,7 @@ async function apply(nodes, view, host) {
           tabs: cleanTabs(e.tabs),
           version: Number(e.version) || 1,
           by: String(e.by || '').slice(0, 8),
+          ...originOf(e),
           trashed: e.trashed && typeof e.trashed === 'object' ? { at: Number(e.trashed.at) || 0, by: String(e.trashed.by || '').slice(0, 8) } : null
         })
         if (init.value.revoked.length > 0) await view.put('tochange/' + e.id, { done: false })
@@ -535,9 +552,14 @@ async function apply(nodes, view, host) {
       if (!can.write(role)) continue
       if (typeof op.id !== 'string' || op.id.length > 64) continue
       const prev = await view.get('entry/' + op.id)
-      // Пароль после отзыва сменили — запись уходит из списка «Что сменить»
+      // Пароль после отзыва сменили — запись уходит из списка «Что сменить». Вернули прежний — снова в нём: отозванный мог его видеть
       if (prev !== null && String(op.password || '') !== prev.value.password && (await view.get('tochange/' + op.id)) !== null)
-        await view.put('tochange/' + op.id, { done: true })
+        await view.put('tochange/' + op.id, { done: !(Number.isSafeInteger(op.back) && op.back > 0) })
+      if (prev !== null) {
+        const { trashed: _trashed, tabs: _tabs, ...past } = prev.value
+        await view.put(historyKey(op.id, past.version), past)
+      }
+      const author = await view.get('member/' + writer)
       await view.put('entry/' + op.id, {
         id: op.id,
         title: String(op.title || ''),
@@ -549,6 +571,7 @@ async function apply(nodes, view, host) {
         tabs: Array.isArray(op.tabs) ? cleanTabs(op.tabs) : prev === null ? [] : prev.value.tabs || [],
         version: prev === null ? 1 : prev.value.version + 1,
         by: writer.slice(0, 8),
+        ...originOf({ at: op.at, back: op.back, who: author ? author.value.name : '' }),
         trashed: prev === null ? null : prev.value.trashed || null
       })
       continue
@@ -576,6 +599,27 @@ async function apply(nodes, view, host) {
       continue
     }
 
+    if (op.type === 'epoch.history') {
+      const init = await view.get('meta/init')
+      if (init === null || init.value.by !== writer || !Array.isArray(op.items)) continue
+      for (const e of op.items.slice(0, 200)) {
+        if (!e || typeof e.id !== 'string' || e.id.length > 64 || !Number.isSafeInteger(e.version) || e.version < 1) continue
+        await view.put(historyKey(e.id, e.version), {
+          id: e.id,
+          title: String(e.title || ''),
+          site: String(e.site || ''),
+          login: String(e.login || ''),
+          password: String(e.password || ''),
+          note: String(e.note || '').slice(0, 10000),
+          fields: cleanFields(e.fields),
+          version: e.version,
+          by: String(e.by || '').slice(0, 8),
+          ...originOf(e)
+        })
+      }
+      continue
+    }
+
     if (op.type === 'entry.trash' || op.type === 'entry.restore' || op.type === 'entry.purge') {
       if (!can.write(role) || typeof op.id !== 'string') continue
       if (op.type === 'entry.purge' && !can.admin(role)) continue
@@ -583,6 +627,7 @@ async function apply(nodes, view, host) {
       if (prev === null) continue
       if (op.type === 'entry.purge') {
         await view.del('entry/' + op.id)
+        for await (const { key } of view.createReadStream(historyRange(op.id))) await view.del(key)
         continue
       }
       const trashed = op.type === 'entry.trash' ? { at: Number(op.at) || 0, by: writer.slice(0, 8) } : null
@@ -1169,6 +1214,8 @@ class Vault {
     const sheet = await old.view.get('meta/recovery')
     const entries = []
     for await (const { value } of old.view.createReadStream({ gt: 'entry/', lt: 'entry0' })) entries.push(value)
+    const past = []
+    for await (const { value } of old.view.createReadStream({ gt: 'history/', lt: 'history0' })) past.push(value)
     const tabs = await this.tabs()
     const mine = await old.view.get('member/' + me)
     const myRole = handover ? 'admin' : this.role
@@ -1192,6 +1239,7 @@ class Vault {
       recovery: sheet && !handover ? sheet.value : null
     })
     for (let i = 0; i < entries.length; i += 100) await next.append({ type: 'epoch.carry', entries: entries.slice(i, i + 100) })
+    for (let i = 0; i < past.length; i += 100) await next.append({ type: 'epoch.history', items: past.slice(i, i + 100) })
     await next.update()
     const sealed = JSON.stringify({ key: hex(next.key), encryptionKey })
     for (const m of members) {
@@ -1522,32 +1570,64 @@ class Vault {
     }
   }
 
-  async put({ id = null, title = '', site = '', login, password, note = '', fields = [], tabs = [] }) {
+  async put({ id = null, title = '', site = '', login, password, note = '', fields = [], tabs = [], back = null }) {
     await this.needWrite()
     const entryId = id || hex(crypto.randomBytes(8))
-    await this.base.append({ type: 'entry.put', id: entryId, title, site, login, password, note, fields: cleanFields(fields), tabs: cleanTabs(tabs) })
+    const op = { type: 'entry.put', id: entryId, title, site, login, password, note, fields: cleanFields(fields), tabs: cleanTabs(tabs), at: this.now() }
+    await this.base.append(back ? { ...op, back } : op)
     await this.base.update()
     return entryId
   }
 
+  // Версии записи от новой к старой; первая — нынешняя
+  async history(id) {
+    if (!this.base) return []
+    await this.base.update()
+    const entry = await this.base.view.get('entry/' + id)
+    if (entry === null) return []
+    const out = [entry.value]
+    for await (const { value } of this.base.view.createReadStream({ ...historyRange(id), reverse: true })) out.push(value)
+    return out.map(({ trashed: _trashed, tabs: _tabs, ...v }) => ({ ...v, note: v.note || '', fields: v.fields || [] }))
+  }
+
+  // «Вернуть эту версию»: новая версия с прежними полями. Вкладки остаются нынешние: они не о содержимом
+  async putBack(id, version) {
+    const [current, ...past] = await this.history(id)
+    if (!current) throw new Error('Нет записи')
+    const old = past.find((v) => v.version === version)
+    if (!old) throw new Error('Такой версии в истории нет')
+    const { value } = await this.base.view.get('entry/' + id)
+    if (value.trashed) throw new Error('Запись в корзине: сначала верните её оттуда')
+    return this.put({ ...old, tabs: value.tabs || [], back: version })
+  }
+
   // Много записей сразу (загрузка из файла): пачками, чтобы не раздувать один блок журнала
+  // past — прежние версии записи от старой к новой (перенос со своего другого компьютера)
   async putMany(entries) {
     await this.needWrite()
-    for (let i = 0; i < entries.length; i += 50) {
-      await this.base.append(
-        entries.slice(i, i + 50).map((e) => ({
+    const now = this.now()
+    let batch = []
+    for (const e of entries) {
+      const id = hex(crypto.randomBytes(8))
+      // Запись со всей историей — в одной пачке: обрыв не оставит её с половиной версий
+      for (const v of [...(e.past || []), e])
+        batch.push({
           type: 'entry.put',
-          id: hex(crypto.randomBytes(8)),
-          title: e.title || '',
-          site: e.site || '',
-          login: e.login || '',
-          password: e.password || '',
-          note: e.note || '',
-          fields: cleanFields(e.fields),
-          tabs: cleanTabs(e.tabs)
-        }))
-      )
+          id,
+          title: v.title || '',
+          site: v.site || '',
+          login: v.login || '',
+          password: v.password || '',
+          note: v.note || '',
+          fields: cleanFields(v.fields),
+          tabs: cleanTabs(e.tabs),
+          at: v.at || (e.past ? null : now)
+        })
+      if (batch.length < 50) continue
+      await this.base.append(batch)
+      batch = []
     }
+    if (batch.length > 0) await this.base.append(batch)
     await this.base.update()
     return entries.length
   }

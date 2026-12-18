@@ -110,7 +110,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
           Пароль копии не восстановить. Запишите его на бумаге: в самой Секретнице он не поможет, если она пропадёт.
         </Text>
         <Text size="s" tone="muted">
-          Корзина в копию не входит.
+          Корзина и прежние версии в копию не входят.
         </Text>
         {error && (
           <Text size="s" tone="danger" data-role="export-error">

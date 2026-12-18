@@ -4,6 +4,7 @@ export type {
   CoreEvent,
   CoreStatus,
   Entry,
+  EntryVersion,
   ImportFile,
   ImportItem,
   Field,

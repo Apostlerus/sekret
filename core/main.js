@@ -254,6 +254,15 @@ const api = {
     needUnlocked()
     return pick(params && params.scope).mark('entry.purge', params && params.id)
   },
+  // История записи: { scope, id } → версии от новой к старой; вернуть прежнюю — { scope, id, version }
+  history: (params) => {
+    needUnlocked()
+    return pick(params && params.scope).history(params && params.id)
+  },
+  putBack: (params) => {
+    needUnlocked()
+    return pick(params && params.scope).putBack(params && params.id, params && params.version)
+  },
   // Роли и вход (core/vault.js): приглашение с ролью, заявки на вход, участники
   invite: (params) => {
     needUnlocked()

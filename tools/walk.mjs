@@ -192,6 +192,26 @@ if (
   throw new Error('не та запись: ' + JSON.stringify(e))
 say('в main пароль новый, сайт на месте, поля «Токен» (скрытое) и «Тариф» (открытое), версия 2')
 
+// История: щелчок по «версия 2» — обе версии, кто и что поменял; «Вернуть эту версию» даёт версию 3 с прежним паролем, b видит её
+const HIST = '[data-role=history-list]'
+const readShared = (p) =>
+  p.eval(
+    "window.__TAURI__.core.invoke('core_call', { method: 'list' }).then((l) => { const e = l.find((x) => x.scope === 'shared'); return e.version + ' ' + e.password })"
+  )
+const before = await main.eval(
+  "window.__TAURI__.core.invoke('core_call', { method: 'list' }).then((l) => window.__TAURI__.core.invoke('core_call', { method: 'history', params: l.find((x) => x.scope === 'shared') })).then((h) => h[1].password)"
+)
+await main.eval(`([...document.querySelectorAll('[data-role=history]')].find((x) => x.textContent.includes('версия 2')).click(), true)`)
+await main.until('история', has(`${HIST} [data-version="1"]`), 5000)
+const history = flat(await main.eval(text(HIST)))
+if (!history.includes('Мария') || !history.includes('пароль')) throw new Error('в истории нет автора или что поменялось: ' + history)
+await main.eval(click(`${HIST} [data-version="1"] [data-role=history-back]`))
+await main.until('версия 3', has(`${HIST} [data-version="3"]`), 10000)
+await main.eval(`(document.querySelector('dialog[open]').close(), true)`)
+await b.until('b видит возврат', `window.__TAURI__.core.invoke('core_call', { method: 'list' }).then((l) => l.some((e) => e.version === 3))`, 20000)
+if ((await readShared(b)) !== '3 ' + before) throw new Error('вернулся не тот пароль')
+say(`история: «${history}»; вернули версию 1, у b она стала версией 3`)
+
 // Личное: запись со вкладки «Личное» в main не должна дойти до b
 await main.eval(click('[role=tablist] [data-tab=personal]'))
 await main.until('форма стала личной', `document.querySelector('${ADD} [name=scope]').value === 'personal'`)

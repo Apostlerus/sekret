@@ -1,4 +1,5 @@
 .root {
+  white-space: normal;
   border: var(--border-width) var(--border-style) var(--color-border);
   border-radius: var(--radius-l);
   background: var(--color-surface);

@@ -2,17 +2,17 @@ import type { ReactNode } from 'react'
 import type { Entry } from '@/shared/api'
 import { LetterBadge, Tag, Text } from '@/shared/ui'
 import { entryName, entryNote } from '../model/site'
+import { when } from '../model/version'
 import s from './EntryRow.module.css'
 
-const when = (at: number) => (at ? new Date(at).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'давно')
-
 // Строка записи: буква, сайт и комментарий, логин, пароль, под ними свои поля. Что делать с ними, решают срезы
-// выше: они передают готовые элементы в site, login, password, fields и actions
+// выше: они передают готовые элементы в site, login, password, version, fields и actions
 export function EntryRow({
   entry,
   site,
   login,
   password,
+  version,
   fields,
   actions
 }: {
@@ -20,6 +20,7 @@ export function EntryRow({
   site: ReactNode
   login: ReactNode
   password: ReactNode
+  version: ReactNode
   fields?: ReactNode
   actions?: ReactNode
 }) {
@@ -36,8 +37,7 @@ export function EntryRow({
           </Text>
         )}
         <Text tone="muted" size="s" truncate>
-          {personal ? <Tag tone="personal">личное</Tag> : null}{' '}
-          {entry.trashed ? `удалено ${when(entry.trashed.at)} · ${entry.trashed.by}` : `версия ${entry.version} · ${entry.by}`}
+          {personal ? <Tag tone="personal">личное</Tag> : null} {entry.trashed ? `удалено ${when(entry.trashed.at)} · ${entry.trashed.by}` : version}
         </Text>
       </div>
       <div className={s.cell}>{login}</div>

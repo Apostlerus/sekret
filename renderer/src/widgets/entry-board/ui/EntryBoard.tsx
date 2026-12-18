@@ -5,11 +5,26 @@ import { useVault } from '@/entities/vault'
 import { AddEntry } from '@/features/add-entry'
 import { CopyLogin, CopyPassword, FieldList } from '@/features/copy-secret'
 import { EditEntry } from '@/features/edit-entry'
+import { HistoryButton } from '@/features/entry-history'
 import { SiteLink } from '@/features/open-site'
 import { ManageTabsButton } from '@/features/manage-tabs'
 import { PurgeButton, RestoreButton, TrashButton } from '@/features/trash-entry'
+import type { EntryVersion } from '@/shared/api'
 import { Card, Tabs, Tag, Text } from '@/shared/ui'
 import s from './EntryBoard.module.css'
+
+// Версия в истории целиком: пароль под точками, копируется щелчком, как в списке
+const showVersion = (v: EntryVersion) => (
+  <>
+    <Text size="s">{v.site || v.title}</Text>
+    <span className={s.pair}>
+      <CopyLogin login={v.login} />
+      <CopyPassword password={v.password} />
+    </span>
+    {v.note && <Text size="s">{v.note}</Text>}
+    {v.fields.length > 0 && <FieldList fields={v.fields} />}
+  </>
+)
 
 // Записи сундука: вкладки «Все · Общее · Личное · Корзина», форма новой записи, список
 export function EntryBoard({ query }: { query: string }) {
@@ -72,6 +87,7 @@ export function EntryBoard({ query }: { query: string }) {
             site={<SiteLink entry={e} />}
             login={<CopyLogin login={e.login} />}
             password={<CopyPassword password={e.password} />}
+            version={<HistoryButton entry={e} mayWrite={mayWrite(e.scope) && !e.trashed} show={showVersion} />}
             fields={
               (tab === 'change' || e.fields.length > 0 || (e.tabs || []).some((id) => tabName.has(e.scope + ':' + id))) && (
                 <>
