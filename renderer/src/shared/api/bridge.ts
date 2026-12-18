@@ -88,6 +88,8 @@ export const api = {
   // Окно
   // Сайт записи — в браузере системы (только http и https, проверяет и Rust)
   openSite: async (url: string) => (await current()).invoke<void>('open_site', { url }),
+  // Пароль в буфер: помечен секретным, стирается сам. Возвращает, через сколько секунд
+  copySecret: async (text: string) => (await current()).invoke<number>('copy_secret', { text }),
   uptimeMs: async () => (await current()).invoke<number>('uptime_ms'),
   updateStatus: async () => (await current()).invoke<UpdateStatus>('update_status'),
   // Проверить сейчас, не дожидаясь таймера (раз в 15 минут)

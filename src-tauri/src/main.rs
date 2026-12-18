@@ -26,6 +26,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
+mod clip;
 mod update;
 
 type Waiting = Arc<Mutex<HashMap<u64, Sender<Result<Value, String>>>>>;
@@ -249,12 +250,13 @@ fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, update::update_status, update::update_now, update::update_check])
+        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, clip::copy_secret, update::update_status, update::update_now, update::update_check])
         .setup(move |app| {
             let data = app.path().app_data_dir()?.join(&name);
             std::fs::create_dir_all(&data)?;
             let core = start_core(app.handle(), data);
             app.manage(core);
+            app.manage(clip::Clip::default());
             // Обновления — только у основного экземпляра собранной программы
             update::start(app.handle(), !cfg!(debug_assertions) && name == "main");
             let title = if name == "main" { "Секретница".to_string() } else { format!("Секретница — {}", name) };
@@ -270,6 +272,9 @@ fn main() {
 
     app.run(|handle, event| {
         if let RunEvent::Exit = event {
+            if let Some(clip) = handle.try_state::<clip::Clip>() {
+                clip.wipe_now();
+            }
             if let Some(core) = handle.try_state::<Core>() {
                 stop_core(&core);
             }

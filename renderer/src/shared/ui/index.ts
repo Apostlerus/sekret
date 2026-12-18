@@ -9,7 +9,7 @@ export { applySkin, currentSkin, DEFAULT_SKIN, saveSkin, SKINS, type SkinId } fr
 export { cx } from './lib/cx'
 
 export { Button, IconButton, type ButtonProps, type IconButtonProps } from './Button/Button'
-export { Input, PasswordInput, Select, TextArea, type InputProps, type SelectProps } from './Input/Input'
+export { Input, Checkbox, PasswordInput, Range, Select, TextArea, type InputProps, type SelectProps } from './Input/Input'
 export { Tabs } from './Tabs/Tabs'
 export { Banner, Bar, Card, LetterBadge, Progress, Tag } from './Surface/Surface'
 export { Heading, Text, TextLink, type TextProps } from './Text/Text'
@@ -20,6 +20,7 @@ export { Logo } from './Logo/Logo'
 export {
   CloseIcon,
   CopyIcon,
+  DiceIcon,
   DownloadIcon,
   EyeIcon,
   EyeOffIcon,

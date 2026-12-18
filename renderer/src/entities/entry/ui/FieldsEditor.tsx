@@ -1,5 +1,6 @@
 import type { Field } from '@/shared/api'
-import { Button, CloseIcon, IconButton, Input, LockIcon, PasswordInput, PlusIcon } from '@/shared/ui'
+import { Button, CloseIcon, IconButton, Input, LockIcon, PlusIcon } from '@/shared/ui'
+import { PasswordField } from './PasswordField'
 import s from './FieldsEditor.module.css'
 
 // Свои поля записи в форме: название, значение, замок «скрытое» и удаление. «+ поле» добавляет строку.
@@ -12,7 +13,13 @@ export function FieldsEditor({ fields, onChange }: { fields: Field[]; onChange: 
         <div key={i} className={s.row} data-field={i}>
           <Input name="fieldName" placeholder="Поле, например Токен" value={f.name} onChange={(e) => set(i, { name: e.target.value })} />
           {f.secret ? (
-            <PasswordInput name="fieldValue" placeholder="Значение" value={f.value} onChange={(e) => set(i, { value: e.target.value })} />
+            <PasswordField
+              onPick={(value) => set(i, { value })}
+              name="fieldValue"
+              placeholder="Значение"
+              value={f.value}
+              onChange={(e) => set(i, { value: e.target.value })}
+            />
           ) : (
             <Input name="fieldValue" placeholder="Значение" value={f.value} onChange={(e) => set(i, { value: e.target.value })} />
           )}

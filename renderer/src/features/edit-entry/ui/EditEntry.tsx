@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { entryName, entryNote, FieldsEditor, filledFields, TabChips } from '@/entities/entry'
+import { entryName, entryNote, FieldsEditor, filledFields, PasswordField, TabChips } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
 import { api, type Entry, type Field } from '@/shared/api'
-import { Button, Dialog, DialogActions, Input, KeyIcon, PasswordInput, Text, useToast } from '@/shared/ui'
+import { Button, Dialog, DialogActions, Input, KeyIcon, Text, useToast } from '@/shared/ui'
 import s from './EditEntry.module.css'
 
 // Что показать в форме: у старой записи без сайта название становится сайтом, иначе — комментарием
@@ -63,7 +63,14 @@ export function EditEntry({ entry }: { entry: Entry }) {
             <div className={s.grid}>
               <Input name="site" placeholder="Сайт или куда: host:22, Wi-Fi" required value={form.site} onChange={set('site')} />
               <Input name="login" placeholder="Логин" value={form.login} onChange={set('login')} />
-              <PasswordInput autoFocus name="password" placeholder="Пароль" value={form.password} onChange={set('password')} />
+              <PasswordField
+                onPick={(password) => setForm({ ...form, password })}
+                autoFocus
+                name="password"
+                placeholder="Пароль"
+                value={form.password}
+                onChange={set('password')}
+              />
               <Input name="note" placeholder="Комментарий" value={form.note} onChange={set('note')} />
             </div>
             <FieldsEditor fields={fields} onChange={setFields} />

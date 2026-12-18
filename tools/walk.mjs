@@ -405,6 +405,18 @@ await main.eval(click('[role=tablist] [data-tab=all]'))
 if (bShared !== 0 || !mainInfo.startsWith('1 admin')) throw new Error(`после отзыва: у b общих ${bShared}, main ${mainInfo}`)
 say(`отзыв: «${warning}»; b увидел отзыв через ${revokedMs} мс, общих записей у b 0; main — эпоха ${mainInfo}; «${summary}»`)
 
+// Генератор: кубик в форме, «Другой» меняет пароль, «Подставить» кладёт его в поле
+await main.eval(click(`${ADD} [data-role=generate]`))
+await main.until('генератор', has('[data-role=generated]'), 5000)
+const gen1 = await main.eval(`document.querySelector('[data-role=generated]').textContent`)
+await main.eval(click('[data-role=another]'))
+const gen2 = await main.eval(`document.querySelector('[data-role=generated]').textContent`)
+await main.eval(click('[data-role=use-password]'))
+const genField = await main.eval(`document.querySelector('${ADD} [name=password]').value`)
+await main.eval(fill(`${ADD} [name=password]`, ''))
+if (gen1 === gen2 || genField !== gen2) throw new Error('генератор: в поле не тот пароль')
+say(`генератор: ${gen2.length} знаков, «Другой» меняет, «Подставить» кладёт в поле`)
+
 // Лист восстановления: main делает лист, b стирает свой сундук («Забыли пин-код») и по словам становится админом.
 // Печать листа проверяем через CDP: PDF должен содержать только лист
 const unlockIf = async (page, pin) => {

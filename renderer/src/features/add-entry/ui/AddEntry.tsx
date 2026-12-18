@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { customTab, FieldsEditor, filledFields, TabChips, type ScopeFilter } from '@/entities/entry'
+import { customTab, FieldsEditor, filledFields, PasswordField, TabChips, type ScopeFilter } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
 import { api, type Field, type Scope } from '@/shared/api'
-import { Button, Input, PasswordInput, PlusIcon, Select, useToast } from '@/shared/ui'
+import { Button, Input, PlusIcon, Select, useToast } from '@/shared/ui'
 import s from './AddEntry.module.css'
 
 const empty = { site: '', login: '', password: '', note: '' }
@@ -53,7 +53,14 @@ export function AddEntry({ tab, sharedAllowed = true }: { tab: ScopeFilter; shar
       <div className={s.row}>
         <Input name="site" placeholder="Сайт или куда: host:22, Wi-Fi" required value={form.site} onChange={set('site')} />
         <Input name="login" placeholder="Логин" value={form.login} onChange={set('login')} />
-        <PasswordInput key={round} name="password" placeholder="Пароль" value={form.password} onChange={set('password')} />
+        <PasswordField
+          onPick={(password) => setForm({ ...form, password })}
+          key={round}
+          name="password"
+          placeholder="Пароль"
+          value={form.password}
+          onChange={set('password')}
+        />
         <Input name="note" placeholder="Комментарий" value={form.note} onChange={set('note')} />
         <Select
           name="scope"

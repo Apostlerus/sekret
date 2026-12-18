@@ -24,19 +24,24 @@ export function Input({ icon, action, mono, className, ...rest }: InputProps) {
 }
 
 // Поле пароля: точками, глаз справа показывает и прячет пароль
-export function PasswordInput(props: Omit<InputProps, 'type' | 'action'>) {
+// extra — ещё одна кнопка внутри поля, слева от глаза
+export function PasswordInput({ extra, className, ...props }: Omit<InputProps, 'type' | 'action'> & { extra?: ReactNode }) {
   const [shown, setShown] = useState(false)
   return (
     <Input
       {...props}
+      className={cx(!!extra && s.wide, className)}
       type={shown ? 'text' : 'password'}
       autoComplete="new-password"
       spellCheck={false}
       mono={shown}
       action={
-        <IconButton size="s" label={shown ? 'Скрыть пароль' : 'Показать пароль'} aria-pressed={shown} onClick={() => setShown(!shown)} data-role="eye">
-          {shown ? <EyeOffIcon /> : <EyeIcon />}
-        </IconButton>
+        <>
+          {extra}
+          <IconButton size="s" label={shown ? 'Скрыть пароль' : 'Показать пароль'} aria-pressed={shown} onClick={() => setShown(!shown)} data-role="eye">
+            {shown ? <EyeOffIcon /> : <EyeIcon />}
+          </IconButton>
+        </>
       }
     />
   )
@@ -45,6 +50,21 @@ export function PasswordInput(props: Omit<InputProps, 'type' | 'action'>) {
 // Поле в несколько строк
 export function TextArea({ className, ...rest }: ComponentProps<'textarea'>) {
   return <textarea className={cx(s.input, s.area, className)} {...rest} />
+}
+
+// Галочка с подписью
+export function Checkbox({ label, className, ...rest }: Omit<ComponentProps<'input'>, 'type'> & { label: ReactNode }) {
+  return (
+    <label className={cx(s.check, className)}>
+      <input type="checkbox" {...rest} />
+      {label}
+    </label>
+  )
+}
+
+// Ползунок
+export function Range({ className, ...rest }: Omit<ComponentProps<'input'>, 'type'>) {
+  return <input type="range" className={cx(s.range, className)} {...rest} />
 }
 
 export interface SelectProps extends ComponentProps<'select'> {

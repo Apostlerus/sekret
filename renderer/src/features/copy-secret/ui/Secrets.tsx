@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Field } from '@/shared/api'
-import { useCopy } from '@/shared/lib'
+import { useCopy, useCopySecret } from '@/shared/lib'
 import { EyeIcon, EyeOffIcon, IconButton, Text } from '@/shared/ui'
 import s from './Secrets.module.css'
 
@@ -15,9 +15,9 @@ export function CopyText({ value, label }: { value: string; label: string }) {
   )
 }
 
-// Скрытое значение: точками, щелчок копирует; глаз показывает само значение
+// Скрытое значение: точками, щелчок копирует на 30 секунд; глаз показывает само значение
 export function CopySecret({ value, label, role = 'secret' }: { value: string; label: string; role?: string }) {
-  const copy = useCopy()
+  const copy = useCopySecret()
   const [shown, setShown] = useState(false)
   if (!value) return <Text tone="muted">—</Text>
   return (
