@@ -1298,6 +1298,28 @@ class Vault {
     return entryId
   }
 
+  // Много записей сразу (загрузка из файла): пачками, чтобы не раздувать один блок журнала
+  async putMany(entries) {
+    await this.needWrite()
+    for (let i = 0; i < entries.length; i += 50) {
+      await this.base.append(
+        entries.slice(i, i + 50).map((e) => ({
+          type: 'entry.put',
+          id: hex(crypto.randomBytes(8)),
+          title: e.title || '',
+          site: e.site || '',
+          login: e.login || '',
+          password: e.password || '',
+          note: e.note || '',
+          fields: cleanFields(e.fields),
+          tabs: cleanTabs(e.tabs)
+        }))
+      )
+    }
+    await this.base.update()
+    return entries.length
+  }
+
   async needWrite() {
     if (!this.base) throw new Error('Вас ещё не пустили в сундук')
     if (!(await this.accepted())) throw new Error('Устройство ещё не принято в сундук')

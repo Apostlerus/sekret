@@ -28,6 +28,7 @@ use std::os::windows::process::CommandExt;
 
 mod clip;
 mod device;
+mod save;
 mod update;
 
 type Waiting = Arc<Mutex<HashMap<u64, Sender<Result<Value, String>>>>>;
@@ -287,7 +288,8 @@ fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, clip::copy_secret, update::update_status, update::update_now, update::update_check])
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, clip::copy_secret, save::save_copy, update::update_status, update::update_now, update::update_check])
         .setup(move |app| {
             let data = app.path().app_data_dir()?.join(&name);
             std::fs::create_dir_all(&data)?;

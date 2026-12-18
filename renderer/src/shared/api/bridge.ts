@@ -6,6 +6,7 @@ import type {
   CoreEvent,
   CoreStatus,
   Entry,
+  ImportFile,
   InviteCode,
   JoinRequest,
   Member,
@@ -85,7 +86,15 @@ export const api = {
   // Войти заново по новому приглашению после отзыва
   rejoin: (invite: string, name: string) => call<VaultInfo>('rejoin', { invite, name }),
 
+  // Копия в файл и загрузка из файла. importRead без пароля для нашей копии отвечает { needPassword }
+  exportCopy: (scopes: Scope[], password: string) => call<{ text: string; count: number }>('exportCopy', { scopes, password }),
+  importRead: (text: string, password?: string) => call<ImportFile | { needPassword: true }>('importRead', { text, password }),
+  importPut: (items: number[], scope: Scope) => call<{ count: number }>('importPut', { items, scope }),
+  importDrop: () => call<boolean>('importDrop'),
+
   // Окно
+  // Сохранить копию: место выбирают в диалоге системы. null — передумали
+  saveCopy: async (name: string, text: string) => (await current()).invoke<string | null>('save_copy', { name, text }),
   // Сайт записи — в браузере системы (только http и https, проверяет и Rust)
   openSite: async (url: string) => (await current()).invoke<void>('open_site', { url }),
   // Пароль в буфер: помечен секретным, стирается сам через seconds секунд

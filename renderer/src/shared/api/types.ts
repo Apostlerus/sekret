@@ -107,6 +107,28 @@ export interface VaultInfo {
   admin?: AdminState
 }
 
+// Что нашлось в файле для загрузки (core/transfer.js). Паролей здесь нет: они ждут в ядре
+export interface ImportItem {
+  i: number
+  site: string
+  login: string
+  note: string
+  // Раздел записи в копии Секретницы; у CSV его нет
+  own: Scope | null
+  // В каких разделах такая запись уже есть
+  dup: Scope[]
+  // Слишком длинная: обрежется
+  cut: boolean
+}
+export interface ImportFile {
+  // 'copy' — наша копия, иначе название программы или 'CSV'
+  source: string
+  at: number | null
+  // Пустых строк пропущено
+  empty: number
+  items: ImportItem[]
+}
+
 // Участник сундука: одно устройство. me — это устройство
 export interface Member {
   key: string

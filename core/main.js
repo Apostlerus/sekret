@@ -13,6 +13,7 @@ const Vault = require('./vault')
 const parseInviteOrThrow = Vault.parseInvite
 const { parseWords } = require('./recovery')
 const { Pin } = require('./pin')
+const { sealCopy, copyOf, openCopy, readCsv, sameKey, tooBig } = require('./transfer')
 
 const isBare = typeof Bare !== 'undefined'
 const argv = isBare ? Bare.argv : process.argv
@@ -121,6 +122,29 @@ async function openBoth(invite = null, name = '', words = null) {
   return info
 }
 
+// Файл, который сейчас загружают: записи ждут здесь, пока человек выбирает, что взять. Замок и отмена стирают
+let incoming = null
+
+const SCOPES = ['personal', 'shared']
+const live = async (scope) => (await pick(scope).list()).filter((e) => !e.trashed)
+
+// Вкладки из копии: с тем же названием — они, нет — новые. Кому нельзя или места нет — запись останется без вкладки
+async function tabsFrom(scope, wanted) {
+  const have = new Map((await pick(scope).tabs()).map((t) => [t.name.toLowerCase(), t.id]))
+  const ids = new Map()
+  for (const t of wanted) {
+    const key = String(t.name).toLowerCase()
+    if (!have.has(key)) {
+      const id = await pick(scope)
+        .putTab({ name: t.name })
+        .catch(() => null)
+      if (id) have.set(key, id)
+    }
+    if (have.has(key)) ids.set(t.id, have.get(key))
+  }
+  return ids
+}
+
 function needUnlocked() {
   if (!unlocked) throw new Error('Секретница заблокирована: нужен пин-код')
 }
@@ -163,6 +187,7 @@ const api = {
   },
   lock: () => {
     unlocked = false
+    incoming = null
     return true
   },
   // Сменить пин-код: { ok: true } или, если старый неверный, { ok: false, left, wait }.
@@ -290,6 +315,89 @@ const api = {
     // В списке запись видна по сайту; у старых записей без сайта — по названию
     const name = (e) => (e.site || e.title || e.login).replace(/^https?:\/\/(www\.)?/i, '').toLowerCase()
     return all.sort((a, b) => name(a).localeCompare(name(b)))
+  },
+  // Копия в файл (core/transfer.js): { scopes, password } → { text, count }. Корзина в копию не входит
+  exportCopy: async (params) => {
+    needUnlocked()
+    const scopes = SCOPES.filter((s) => params && Array.isArray(params.scopes) && params.scopes.includes(s))
+    const data = { at: Date.now() }
+    let count = 0
+    for (const scope of scopes) {
+      const entries = (await live(scope)).map(({ title, site, login, password, note, fields, tabs }) => ({ title, site, login, password, note, fields, tabs }))
+      data[scope] = { entries, tabs: (await pick(scope).tabs()).map(({ id, name }) => ({ id, name })) }
+      count += entries.length
+    }
+    if (count === 0) throw new Error('Сохранять нечего: записей нет')
+    return { text: sealCopy(data, params.password), count }
+  },
+  // Прочитать файл: { text, password? } → { needPassword } или { source, at, empty, items }. Пароли в окно не уходят;
+  // own — раздел записи в копии (у CSV нет), dup — в каких разделах такая запись уже есть, cut — не поместится целиком
+  importRead: async (params) => {
+    needUnlocked()
+    incoming = null
+    const text = String((params && params.text) || '').replace(/^\uFEFF/, '')
+    const file = copyOf(text)
+    let next
+    if (file) {
+      if (!params.password) return { needPassword: true }
+      const data = openCopy(file, params.password)
+      if (data === null) throw new Error('Пароль копии не подходит')
+      const entries = SCOPES.flatMap((s) => (data[s] ? data[s].entries.map((e) => ({ ...e, own: s })) : []))
+      next = { source: 'copy', at: data.at, empty: 0, entries, tabs: { personal: data.personal?.tabs ?? [], shared: data.shared?.tabs ?? [] } }
+    } else next = { ...readCsv(text), at: null, tabs: null }
+    const have = {}
+    for (const s of SCOPES) have[s] = new Set((await live(s)).map(sameKey))
+    const seen = new Set()
+    const items = next.entries.map((e, i) => {
+      const key = sameKey(e)
+      // Повтор внутри самого файла
+      const twice = seen.has((e.own || '') + key)
+      seen.add((e.own || '') + key)
+      return {
+        i,
+        site: e.site || e.title || '',
+        login: e.login,
+        note: e.note,
+        own: e.own || null,
+        dup: SCOPES.filter((s) => twice || have[s].has(key)),
+        cut: tooBig(e)
+      }
+    })
+    needUnlocked()
+    incoming = next
+    return { source: next.source, at: next.at, empty: next.empty, items }
+  },
+  // Взять выбранное: { items: [i], scope } — scope нужен только CSV, записи копии идут в свои разделы
+  importPut: async (params) => {
+    needUnlocked()
+    if (!incoming) throw new Error('Файл уже закрыт: выберите его снова')
+    const { entries, tabs } = incoming
+    const chosen = [...new Set(params && params.items)].map((i) => entries[i]).filter(Boolean)
+    const groups = new Map()
+    for (const e of chosen) {
+      const scope = e.own || (params.scope === 'shared' ? 'shared' : 'personal')
+      if (!groups.has(scope)) groups.set(scope, [])
+      groups.get(scope).push(e)
+    }
+    // Сначала проверить права во всех разделах, чтобы не загрузить половину
+    for (const scope of groups.keys()) await pick(scope).needWrite()
+    let count = 0
+    for (const [scope, list] of groups) {
+      const used = new Set(list.flatMap((e) => e.tabs || []))
+      const ids = tabs
+        ? await tabsFrom(
+            scope,
+            tabs[scope].filter((t) => used.has(t.id))
+          )
+        : new Map()
+      count += await pick(scope).putMany(list.map((e) => ({ ...e, tabs: (e.tabs || []).map((t) => ids.get(t)).filter(Boolean) })))
+    }
+    incoming = null
+    return { count }
+  },
+  importDrop: () => {
+    incoming = null
+    return true
   },
   exists: () => vault.exists(),
   ping: () => 'pong'

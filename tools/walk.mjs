@@ -417,6 +417,47 @@ await main.eval(fill(`${ADD} [name=password]`, ''))
 if (gen1 === gen2 || genField !== gen2) throw new Error('генератор: в поле не тот пароль')
 say(`генератор: ${gen2.length} знаков, «Другой» меняет, «Подставить» кладёт в поле`)
 
+// Копия и загрузка. Диалог системы отсюда не нажать, поэтому текст копии берём у ядра, а файл подкладываем в поле выбора
+const feed = (name, body) => `(async () => {
+  const d = new DataTransfer()
+  d.items.add(new File([${JSON.stringify(body)}], ${JSON.stringify(name)}))
+  const i = document.querySelector('[data-role=import-file]')
+  i.files = d.files
+  i.dispatchEvent(new Event('change', { bubbles: true }))
+  return true
+})()`
+const COPY_PASSWORD = 'пароль копии для прохода'
+const personalOf = `window.__TAURI__.core.invoke('core_call', { method: 'list' }).then((l) => l.filter((e) => e.scope === 'personal' && !e.trashed).length)`
+await main.eval(
+  `window.__TAURI__.core.invoke('core_call', { method: 'put', params: { scope: 'personal', site: 'copy.example', login: 'u', password: 'copy-secret' } })`
+)
+const copyText = await main.eval(
+  `window.__TAURI__.core.invoke('core_call', { method: 'exportCopy', params: { scopes: ['personal'], password: ${JSON.stringify(COPY_PASSWORD)} } }).then((r) => r.text)`
+)
+const bBefore = await b.eval(personalOf)
+await b.eval(click('[data-role=settings]'))
+await b.until('настройки', has('[data-role=import]'), 5000)
+await b.eval(click('[data-role=import]'))
+await b.until('окно загрузки', has('[data-role=import-file]'), 5000)
+await b.eval(feed('копия.sekret', copyText))
+await b.until('пароль копии', has('[name=copyPassword]'), 5000)
+await b.eval(fill('[name=copyPassword]', COPY_PASSWORD))
+await b.eval(click('[data-role=import-open]'))
+await b.until('список из копии', has('[data-role=import-list]'), 15000)
+await b.eval(click('[data-role=import-load]'))
+await b.until('копия загружена', `!${has('[data-role=import-list]')}`, 10000)
+const bCopied = await b.eval(personalOf)
+await b.eval(click('[data-role=import]'))
+await b.until('окно загрузки CSV', has('[data-role=import-file]'), 5000)
+await b.eval(feed('Chrome.csv', 'name,url,username,password\nx,https://csv-one.example,u,"p,1"\ny,https://csv-two.example,u,p2\n'))
+await b.until('список из CSV', has('[data-role=import-list]'), 5000)
+await b.eval(click('[data-role=import-load]'))
+await b.until('CSV загружен', `!${has('[data-role=import-list]')}`, 10000)
+const bAll = await b.eval(personalOf)
+await b.eval(`(document.querySelectorAll('dialog[open]').forEach((d) => d.dispatchEvent(new Event('cancel', { cancelable: true }))), true)`)
+if (bCopied <= bBefore || bAll !== bCopied + 2) throw new Error(`загрузка: личных было ${bBefore}, после копии ${bCopied}, после CSV ${bAll}`)
+say(`копия и загрузка: личных у b было ${bBefore}, из копии main стало ${bCopied}, из CSV ${bAll}`)
+
 // Лист восстановления: main делает лист, b стирает свой сундук («Забыли пин-код») и по словам становится админом.
 // Печать листа проверяем через CDP: PDF должен содержать только лист
 const unlockIf = async (page, pin) => {

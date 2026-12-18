@@ -4,6 +4,8 @@ export type {
   CoreEvent,
   CoreStatus,
   Entry,
+  ImportFile,
+  ImportItem,
   Field,
   InviteCode,
   JoinRequest,

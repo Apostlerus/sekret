@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ChangePin } from '@/features/change-pin'
 import { HandoverTerm } from '@/features/handover'
 import { RecoverySheet } from '@/features/recovery-sheet'
+import { ExportCopy, ImportFileButton } from '@/features/transfer'
 import { SkinPicker } from '@/features/switch-skin'
 import { isAdmin } from '@/entities/member'
 import { useVault } from '@/entities/vault'
@@ -55,6 +56,17 @@ function SettingsDialog({ unlocked, onClose }: { unlocked: boolean; onClose: () 
         <Section title="Пин-код" hint="Только для этого устройства">
           <ChangePin />
           <DeviceNote />
+        </Section>
+      )}
+      {unlocked && (
+        <Section title="Копия и перенос" hint="На случай, если компьютер сломается">
+          <Text tone="muted" size="s">
+            Копия — зашифрованный файл с записями, она открывается на любом компьютере. Личные записи есть только на этом устройстве: без копии их не вернуть.
+          </Text>
+          <div className={s.row}>
+            <ExportCopy />
+            <ImportFileButton />
+          </div>
         </Section>
       )}
       {unlocked && <AdminSections />}

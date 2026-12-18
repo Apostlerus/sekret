@@ -176,6 +176,7 @@ export function sampleBackend(
         await navigator.clipboard.writeText(String(args?.text))
         return undefined as T
       }
+      if (command === 'save_copy') return ('C:\\Users\\vladimir\\Documents\\' + String(args?.name)) as T
       if (command === 'update_status' || command === 'update_check') return update as T
       if (command === 'update_now') return undefined as T
       if (command !== 'core_call') throw new Error('Нет такой команды: ' + command)
@@ -202,6 +203,35 @@ export function sampleBackend(
           return info as T
         case 'list':
           return [...entries].sort((a, b) => entryName(a).localeCompare(entryName(b))) as T
+        case 'exportCopy':
+          return { text: '{"sekret":"copy"}', count: entries.length } as T
+        // Образец: любой файл на { — копия (пароль любой), остальное — выгрузка Chrome
+        case 'importRead': {
+          const { text, password } = args?.params as { text: string; password?: string }
+          const copy = text.startsWith('{')
+          if (copy && !password) return { needPassword: true } as T
+          const names = [
+            'github.com',
+            'mail.example.com',
+            'ozon.ru',
+            'очень-длинный-адрес-личного-кабинета.example.com/accounts/sign-in/index.html',
+            'gosuslugi.ru'
+          ]
+          const items = [...names, ...Array.from({ length: 30 }, (_, n) => `site-${n + 1}.example.com`)].map((site, i) => ({
+            i,
+            site,
+            login: i % 4 === 3 ? '' : 'vladimir@example.com',
+            note: i === 0 ? 'Рабочий' : '',
+            own: copy ? (i % 3 === 0 ? 'shared' : 'personal') : null,
+            dup: i === 1 ? ['personal', 'shared'] : [],
+            cut: i === 4
+          }))
+          return { source: copy ? 'copy' : 'Chrome', at: copy ? Date.now() - 3 * DAYS : null, empty: 2, items } as T
+        }
+        case 'importPut':
+          return { count: (args?.params as { items: number[] }).items.length } as T
+        case 'importDrop':
+          return true as T
         case 'invite':
           return { code: 'yry' + 'x8k3qm1n'.repeat(13), role: (args?.params as { role: Role }).role, expires: Date.now() + 86400000 } as T
         case 'requests':
