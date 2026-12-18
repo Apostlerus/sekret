@@ -1,0 +1,88 @@
+import { useState } from 'react'
+import { useVault } from '@/entities/vault'
+import { api } from '@/shared/api'
+import { useHoldLock } from '@/shared/lib'
+import { Button, Dialog, DialogActions, KeyIcon, Text, useToast } from '@/shared/ui'
+import s from './RecoverySheet.module.css'
+
+// Лист восстановления: 24 слова на бумаге. Ядро слов не хранит — показать их второй раз нельзя, можно сделать новый лист
+export function RecoverySheet() {
+  const { info, refresh } = useVault()
+  const toast = useToast()
+  const [words, setWords] = useState<string[] | null>(null)
+  const [asking, setAsking] = useState(false)
+  const has = !!info?.admin?.sheet
+
+  const create = async () => {
+    setAsking(false)
+    try {
+      setWords((await api.createSheet()).words)
+      await refresh()
+    } catch (e) {
+      toast(String(e))
+    }
+  }
+
+  return (
+    <>
+      <Text tone="muted" size="s">
+        24 слова на бумаге. Если этот компьютер сломается или забудется пин-код, по ним вы снова станете админом на другом компьютере. Нужно, чтобы в этот
+        момент был в сети хотя бы один участник: записи придут от него. Личные записи лист не возвращает.
+      </Text>
+      <div className={s.row}>
+        <Button icon={<KeyIcon />} onClick={() => (has ? setAsking(true) : void create())} data-role="sheet-create">
+          {has ? 'Сделать новый лист' : 'Сделать лист'}
+        </Button>
+        <Text size="s" tone={has ? 'muted' : 'danger'} data-role="sheet-state">
+          {has ? 'лист сделан' : 'листа ещё нет'}
+        </Text>
+      </div>
+      {asking && (
+        <Dialog title="Сделать новый лист?" onClose={() => setAsking(false)}>
+          <Text>Прежний лист перестанет действовать: его можно будет выбросить.</Text>
+          <DialogActions>
+            <Button variant="ghost" onClick={() => setAsking(false)}>
+              Отмена
+            </Button>
+            <Button variant="primary" onClick={create} data-role="sheet-replace">
+              Сделать новый
+            </Button>
+          </DialogActions>
+        </Dialog>
+      )}
+      {words && <Sheet words={words} onClose={() => setWords(null)} />}
+    </>
+  )
+}
+
+function Sheet({ words, onClose }: { words: string[]; onClose: () => void }) {
+  useHoldLock()
+  // Щелчок мимо и Esc лист не закрывают: второй раз эти слова не показать
+  return (
+    <Dialog title="Лист восстановления Секретницы" onClose={() => {}} wide>
+      <div className={s.sheet} data-role="sheet">
+        <Text className={s.printTitle}>Лист восстановления Секретницы, {new Date().toLocaleDateString('ru-RU')}</Text>
+        <ol className={s.words} data-role="sheet-words">
+          {words.map((w, i) => (
+            <li key={i}>{w}</li>
+          ))}
+        </ol>
+        <Text size="s">
+          Как пользоваться: установите Секретницу на новый компьютер и на первом экране выберите «Восстановить по листу». Кто-то из участников должен быть в
+          сети.
+        </Text>
+      </div>
+      <Text size="s" tone="danger">
+        Кто прочитает лист, тот сможет стать админом. Храните его там же, где важные бумаги, не фотографируйте и не пересылайте. Слова показываются один раз.
+      </Text>
+      <DialogActions>
+        <Button onClick={() => window.print()} data-role="sheet-print">
+          Напечатать
+        </Button>
+        <Button variant="primary" onClick={onClose} data-role="sheet-done">
+          Слова на бумаге, закрыть
+        </Button>
+      </DialogActions>
+    </Dialog>
+  )
+}

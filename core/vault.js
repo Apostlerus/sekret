@@ -67,6 +67,10 @@
 // trashed — { at, by }, пока запись в корзине; правка записи в корзине её не возвращает, возвращает только restore
 // fields — свои поля записи сверх логина и пароля: [{ name, value, secret }], например токен API.
 // secret — показывать ли точками. У записей до полей fields нет: читается как []
+//
+// Права админа. Молчит дольше срока — помощник заявляет права (claim), через 14 дней с заверением свидетеля
+// подтверждает (claim.confirm) и переезжает с сундуком в новую эпоху уже админом. Отметки «на связи» — alive/<устройство>.
+// Лист восстановления (core/recovery.js): recovery.set кладёт открытый ключ листа, recovery.claim делает устройство админом.
 const fs = require('fs')
 const path = require('path')
 const Corestore = require('corestore')
@@ -77,6 +81,7 @@ const b4a = require('b4a')
 const Autobase = require('autobase')
 const BlindPairing = require('blind-pairing')
 const z32 = require('z32')
+const recovery = require('./recovery')
 const { openBase } = require('./base')
 
 const sodium = require('sodium-native')
@@ -139,9 +144,9 @@ const cleanName = (name) =>
     .slice(0, 64)
 
 // Роли. Права проверяет каждый компьютер сам в apply: действие без права у всех одинаково не применяется
-const ROLES = ['admin', 'helper', 'member', 'viewer']
+const ROLES = ['admin', 'helper', 'helper2', 'member', 'viewer']
 const can = {
-  write: (role) => role === 'admin' || role === 'helper' || role === 'member',
+  write: (role) => role === 'admin' || role === 'helper' || role === 'helper2' || role === 'member',
   invite: (role) => role === 'admin' || role === 'helper',
   admin: (role) => role === 'admin'
 }
@@ -155,7 +160,47 @@ async function roleOf(view, writer) {
   return init !== null && init.value.by === writer ? 'admin' : 'member'
 }
 
-const INVITE_TTL = 24 * 60 * 60 * 1000
+const DAY = 24 * 60 * 60 * 1000
+const INVITE_TTL = DAY
+// Передача прав админа после молчания: срок задаёт админ (0 — не передавать), заявка ждёт 14 дней
+const HANDOVER_MONTHS = [0, 3, 6, 12]
+const DEFAULT_MONTHS = 6
+const CLAIM_WAIT = 14 * DAY
+const isTime = (at) => Number.isFinite(at) && at > 0
+
+// Кто сейчас с этой ролью: { key, name, alive }. Устройство, не успевшее переехать, лежит в carry/
+async function holderOf(view, role) {
+  for (const prefix of ['member', 'carry']) {
+    for await (const { key, value } of view.createReadStream({ gt: prefix + '/', lt: prefix + '0' })) {
+      if (value.role !== role) continue
+      const id = key.slice(prefix.length + 1)
+      const alive = prefix === 'member' ? await view.get('alive/' + id) : null
+      return { key: id, name: value.name, alive: alive ? alive.value.at : value.alive || null }
+    }
+  }
+  return null
+}
+
+// Может ли помощник с этой ролью заявить права админа в момент at. Нет отметки «на связи» — срок не считается
+async function mayClaim(view, role, at) {
+  if (role !== 'helper' && role !== 'helper2') return false
+  const settings = await view.get('meta/settings')
+  const period = (settings ? settings.value.months : DEFAULT_MONTHS) * 30 * DAY
+  if (period === 0) return false
+  const silent = (who) => who.alive !== null && at - who.alive >= period
+  const admin = await holderOf(view, 'admin')
+  if (admin === null || !silent(admin)) return false
+  if (role === 'helper') return true
+  const helper = await holderOf(view, 'helper')
+  return helper === null || silent(helper)
+}
+
+// Сколько устройств в сундуке, вместе с непереехавшими: вдвоём свидетеля нет
+async function deviceCount(view) {
+  let n = 0
+  for (const prefix of ['device', 'carry']) for await (const _ of view.createReadStream({ gt: prefix + '/', lt: prefix + '0' })) n++
+  return n
+}
 
 async function apply(nodes, view, host) {
   for (const node of nodes) {
@@ -179,6 +224,8 @@ async function apply(nodes, view, host) {
         by: writer,
         epoch: Number(op.epoch) || 0,
         prev: isKey(op.prev) ? op.prev : null,
+        // Права перешли после молчания админа: новому админу нужен помощник
+        handover: op.handover === true,
         revoked: Array.isArray(op.revoked) ? op.revoked.map(cleanName).slice(0, 32) : []
       })
       await view.put('meta/roles', {})
@@ -189,8 +236,12 @@ async function apply(nodes, view, host) {
       }
       for (const m of Array.isArray(op.members) ? op.members.slice(0, 1000) : []) {
         if (!m || !isKey(m.old) || m.old === writer || !ROLES.includes(m.role)) continue
-        await view.put('carry/' + m.old, { role: m.role, name: cleanName(m.name) })
+        await view.put('carry/' + m.old, { role: m.role, name: cleanName(m.name), alive: isTime(m.alive) ? m.alive : null })
       }
+      if (isTime(op.alive)) await view.put('alive/' + writer, { at: op.alive })
+      if (HANDOVER_MONTHS.includes(op.months)) await view.put('meta/settings', { months: op.months })
+      if (op.recovery && isKey(op.recovery.sign))
+        await view.put('meta/recovery', { sign: op.recovery.sign, used: Array.isArray(op.recovery.used) ? op.recovery.used.filter(isKey) : [] })
       continue
     }
 
@@ -246,19 +297,23 @@ async function apply(nodes, view, host) {
     if (op.type === 'member.revoke') {
       if (!can.invite(role) || !isKey(op.key) || op.key === writer) continue
       const target = await roleOf(view, op.key)
-      if (target === null || target === 'admin' || (target === 'helper' && !can.admin(role))) continue
+      if (target === null || target === 'admin' || (target.startsWith('helper') && !can.admin(role))) continue
       const member = await view.get('member/' + op.key)
       await view.put('revoked/' + op.key, { name: member ? member.value.name : '', by: writer, at: Number(op.at) || 0 })
       await view.del('member/' + op.key)
       await view.del('device/' + op.key)
       await view.del('box/' + op.key)
+      await view.del('alive/' + op.key)
       // Писателем Autobase он остаётся (removeWriter внутри apply закрывает вид базы у всех), но его записи
       // не применяются: роли у него больше нет. А старая база после отзыва брошена — сундук переезжает
       continue
     }
 
     if (op.type === 'epoch.moved') {
-      if (!can.invite(role) || !isKey(op.key) || (await view.get('meta/moved')) !== null) continue
+      if (!isKey(op.key) || (await view.get('meta/moved')) !== null) continue
+      // Второй помощник переезжает только с подтверждённой заявкой на права админа
+      const claim = await view.get('meta/claim')
+      if (!can.invite(role) && !(claim !== null && claim.value.confirmed && claim.value.by === writer)) continue
       const seals = {}
       for (const [k, v] of Object.entries(op.seals || {})) if (isKey(k) && typeof v === 'string' && v.length < 1000) seals[k] = v
       await view.put('meta/moved', { key: op.key, epoch: Number(op.epoch) || 0, seals, by: writer })
@@ -269,8 +324,9 @@ async function apply(nodes, view, host) {
       if (!can.invite(role) || !isKey(op.old) || !isKey(op.key)) continue
       const carried = await view.get('carry/' + op.old)
       if (carried === null || (await view.get('device/' + op.key)) !== null) continue
-      const { role: carriedRole, name } = carried.value
-      await host.addWriter(unhex(op.key), { indexer: carriedRole === 'admin' || carriedRole === 'helper' })
+      const { role: carriedRole, name, alive } = carried.value
+      await host.addWriter(unhex(op.key), { indexer: carriedRole === 'admin' || carriedRole === 'helper' || carriedRole === 'helper2' })
+      if (alive) await view.put('alive/' + op.key, { at: alive })
       await view.put('device/' + op.key, {})
       await view.put('member/' + op.key, { role: carriedRole, name, by: writer })
       await view.del('carry/' + op.old)
@@ -300,19 +356,77 @@ async function apply(nodes, view, host) {
       if (invite.value.role === 'helper' && !can.admin(role)) continue
       await host.addWriter(unhex(op.key), { indexer: invite.value.role === 'helper' })
       await view.put('device/' + op.key, {})
-      if (invite.value.role === 'helper') await demoteHelpers(view)
+      if (invite.value.role === 'helper') await demote(view, 'helper')
       await view.put('member/' + op.key, { role: invite.value.role, name: cleanName(op.name), by: writer })
       await view.put('invite/' + op.invite, { ...invite.value, used: op.key })
       continue
     }
 
     if (op.type === 'member.role') {
-      if (!can.admin(role) || !isKey(op.key) || op.key === writer || !['helper', 'member', 'viewer'].includes(op.role)) continue
+      if (!can.admin(role) || !isKey(op.key) || op.key === writer || !['helper', 'helper2', 'member', 'viewer'].includes(op.role)) continue
       const target = await roleOf(view, op.key)
       if (target === null || target === 'admin') continue
       const prev = await view.get('member/' + op.key)
-      if (op.role === 'helper') await demoteHelpers(view)
+      if (op.role === 'helper' || op.role === 'helper2') await demote(view, op.role)
       await view.put('member/' + op.key, { ...(prev ? prev.value : { name: '', by: writer }), role: op.role })
+      continue
+    }
+
+    // Отметка «на связи»: по ней считают молчание админа. Отметка админа снимает заявку на его права, а отметки
+    // остальных её заверяют: видел заявку и прожил после этого 14 дней по своим часам
+    if (op.type === 'alive') {
+      if (!isTime(op.at)) continue
+      await view.put('alive/' + writer, { at: op.at })
+      const claim = await view.get('meta/claim')
+      if (claim === null || claim.value.by === writer) continue
+      if (role === 'admin' || (role === 'helper' && claim.value.role === 'helper2')) {
+        await view.del('meta/claim')
+        continue
+      }
+      const seen = claim.value.seen[writer]
+      if (seen === undefined) await view.put('meta/claim', { ...claim.value, seen: { ...claim.value.seen, [writer]: op.at } })
+      else if (!claim.value.witness && op.at - seen >= CLAIM_WAIT) await view.put('meta/claim', { ...claim.value, witness: writer })
+      continue
+    }
+
+    if (op.type === 'settings') {
+      if (can.admin(role) && HANDOVER_MONTHS.includes(op.months)) await view.put('meta/settings', { months: op.months })
+      continue
+    }
+
+    if (op.type === 'claim') {
+      if (!isTime(op.at) || (await view.get('meta/claim')) !== null || !(await mayClaim(view, role, op.at))) continue
+      await view.put('meta/claim', { by: writer, role, at: op.at, seen: {}, witness: null, confirmed: false })
+      continue
+    }
+
+    if (op.type === 'claim.confirm') {
+      const claim = await view.get('meta/claim')
+      if (claim === null || claim.value.by !== writer || !isTime(op.at) || op.at - claim.value.at < CLAIM_WAIT) continue
+      if (!claim.value.witness && (await deviceCount(view)) > 2) continue
+      await view.put('meta/claim', { ...claim.value, confirmed: true })
+      continue
+    }
+
+    // Лист восстановления (core/recovery.js): новый лист заменяет прежний
+    if (op.type === 'recovery.set') {
+      if (can.admin(role) && isKey(op.sign)) await view.put('meta/recovery', { sign: op.sign, used: [] })
+      continue
+    }
+
+    // Устройство с листом становится админом. Пишет любой принятый, право даёт подпись ключом листа
+    if (op.type === 'recovery.claim') {
+      const sheet = await view.get('meta/recovery')
+      if (sheet === null || !recovery.verifyClaim(sheet.value.sign, op.key, op.sig)) continue
+      if (sheet.value.used.includes(op.key) || (await view.get('device/' + op.key)) !== null) continue
+      const old = await holderOf(view, 'admin')
+      await host.addWriter(unhex(op.key), { indexer: true })
+      await demote(view, 'admin')
+      await view.put('device/' + op.key, {})
+      await view.put('member/' + op.key, { role: 'admin', name: cleanName(op.name), by: writer })
+      await view.put('meta/recovery', { ...sheet.value, used: [...sheet.value.used, op.key] })
+      await view.put('meta/recovered', { key: op.key, name: cleanName(op.name), old: old ? old.key : null, oldName: old ? old.name : '' })
+      await view.del('meta/claim')
       continue
     }
 
@@ -376,10 +490,12 @@ async function apply(nodes, view, host) {
   }
 }
 
-// Помощник один: новый помощник сменяет прежнего, тот становится участником
-async function demoteHelpers(view) {
-  for await (const { key, value } of view.createReadStream({ gt: 'member/', lt: 'member0' })) {
-    if (value.role === 'helper') await view.put(key, { ...value, role: 'member' })
+// Админ, помощник и второй помощник — по одному: новый сменяет прежнего, тот становится участником
+async function demote(view, role) {
+  for (const prefix of ['member', 'carry']) {
+    for await (const { key, value } of view.createReadStream({ gt: prefix + '/', lt: prefix + '0' })) {
+      if (value.role === role) await view.put(key, { ...value, role: 'member' })
+    }
   }
 }
 
@@ -405,8 +521,10 @@ const REJECTED = {
 
 class Vault {
   // dir — папка данных этого устройства; onchange(event, data) — события для окна
-  constructor(dir, onchange = () => {}, { network = true } = {}) {
+  constructor(dir, onchange = () => {}, { network = true, now = Date.now } = {}) {
     this.dir = dir
+    // Часы: подставляются в проверках
+    this.now = now
     this.network = network
     this.onchange = onchange
     this.store = null
@@ -426,6 +544,11 @@ class Vault {
     // Кому на этом устройстве отказали: повторная заявка того же журнала получает отказ сразу
     this.refused = new Set()
     this.rejected = null
+    // Лист восстановления: чью тему держим в сети и (на новом устройстве) просьба, которую шлём участникам
+    this.sheetSign = null
+    this.asking = null
+    this.timer = null
+    this.admin = {}
   }
 
   get stateFile() {
@@ -451,8 +574,9 @@ class Vault {
   // invite — код приглашения, если сундука на устройстве ещё нет и нужно войти в чужой; name — «Мария, ноутбук».
   // blind — шифрование ключа сундука ключом из пин-кода (Pin.blind).
   // По приглашению сундук открывается не сразу: устройство ждёт, пока его пустят (info().waiting)
-  async open(invite = null, { blind, name = '' } = {}) {
-    if (this.base !== null || this.candidate !== null) return this.info()
+  // words — 24 слова листа восстановления вместо приглашения
+  async open(invite = null, { blind, name = '', words = null } = {}) {
+    if (this.base !== null || this.candidate !== null || this.asking !== null) return this.info()
     // Отозвали, или сундук переехал без ключа для этого устройства: базы нет, ждём нового приглашения
     const known = this.readState()
     if (known && (known.revoked || known.orphan)) {
@@ -466,7 +590,11 @@ class Vault {
     let fresh = false
     let encryptionKey = null
     if (state === null) {
-      if (invite) {
+      if (words) {
+        // Слова на диске — только под ключом из пин-кода
+        const sealed = await blind.encrypt(recovery.parseWords(words))
+        state = { key: null, joined: false, pending: { sheet: hex(sealed.value), name: cleanName(name) } }
+      } else if (invite) {
         parseInvite(invite)
         state = { key: null, joined: false, pending: { invite: String(invite).trim(), name: cleanName(name) } }
       } else {
@@ -483,7 +611,8 @@ class Vault {
 
     if (state.pending) {
       this.writeState()
-      await this.startPairing()
+      if (state.pending.sheet) await this.startRecovery()
+      else await this.startPairing()
       return this.info()
     }
     await this.openBase(encryptionKey, fresh)
@@ -499,12 +628,103 @@ class Vault {
       // Без этого вход до создателя сундука не доходит (то же в Kot, core/messenger.js)
       const stream = this.store.replicate(conn)
       this.wakeup.addStream(stream)
+      this.openSheetChannel(conn)
       this.onchange('peers', this.swarm.connections.size)
       // После close сундука swarm уже null: соединения закрываются позже
       conn.on('close', () => this.swarm && this.onchange('peers', this.swarm.connections.size))
       conn.on('error', () => {})
     })
     this.pairing = new BlindPairing(this.swarm, { poll: 5000 })
+  }
+
+  // Новое устройство с листом: ищет участников сундука по теме листа и просит принять его админом
+  async startRecovery() {
+    if (!this.network) throw new Error('Восстановление без сети невозможно')
+    const { pending } = this.state
+    const { value: entropy, rotated } = await this.blind.decrypt({ value: unhex(pending.sheet) })
+    if (rotated) {
+      pending.sheet = hex((await this.blind.encrypt(entropy)).value)
+      this.writeState()
+    }
+    const key = hex(await Autobase.getLocalKey(this.store))
+    this.asking = recovery.createAsk(entropy, key, pending.name)
+    this.startNetwork()
+    const search = this.swarm.join(recovery.topicOf(this.asking.sign), { server: false, client: true })
+    // Участник может появиться позже: ищем заново, пока не ответят
+    this.timer = setInterval(() => search.refresh({ server: false, client: true }).catch(() => {}), 15 * 1000)
+  }
+
+  async onSheetAnswer(sealed) {
+    const asking = this.asking
+    if (!asking || asking.done) return
+    const text = boxOpen(sealed, asking.box.pk, asking.box.sk)
+    if (text === null) return
+    const { key, encryptionKey } = JSON.parse(text)
+    if (!isKey(key) || !isKey(encryptionKey)) return
+    asking.done = true
+    clearInterval(this.timer)
+    await this.swarm.leave(recovery.topicOf(asking.sign)).catch(() => {})
+    this.state = { key, joined: false }
+    this.writeState()
+    await this.openBase(encryptionKey, false)
+    this.asking = null
+    this.onchange('update', this.info())
+  }
+
+  openSheetChannel(conn) {
+    const fail = (err) => console.error('recovery', err.message)
+    if (this.asking && !this.asking.done)
+      recovery.openChannel(conn, this.asking.sign, { ask: this.asking.ask, onanswer: (sealed) => this.onSheetAnswer(sealed).catch(fail) })
+    else if (this.sheetSign) recovery.openChannel(conn, this.sheetSign, { onask: (ask, reply) => this.onSheetAsk(ask, reply).catch(fail) })
+  }
+
+  // Просьба с листом пришла на это устройство: записать в базу и отдать ключ сундука
+  async onSheetAsk(ask, reply) {
+    if (!this.base || !(await this.accepted())) return
+    const view = this.base.view
+    // Сундук уже переехал, а это устройство ещё нет: отсюда отдавать нечего
+    if ((await view.get('meta/moved')) !== null) return
+    const sheet = await view.get('meta/recovery')
+    if (sheet === null || !recovery.verifyAsk(sheet.value.sign, ask)) return
+    if (!sheet.value.used.includes(ask.key)) {
+      await this.base.append({ type: 'recovery.claim', key: ask.key, name: cleanName(ask.name), sig: ask.sig })
+      await this.base.update()
+    }
+    if ((await this.base.view.get('device/' + ask.key)) === null) return
+    reply(boxSeal(unhex(ask.box), JSON.stringify({ key: hex(this.base.key), encryptionKey: hex(this.base.encryptionKey) })))
+  }
+
+  // Держать в сети тему действующего листа
+  async syncSheet() {
+    const sheet = await this.base.view.get('meta/recovery')
+    const sign = sheet && (await this.base.view.get('device/' + hex(this.base.local.key))) !== null ? sheet.value.sign : null
+    if (sign === this.sheetSign) return
+    const prev = this.sheetSign
+    this.sheetSign = sign
+    if (prev) await this.swarm.leave(recovery.topicOf(prev)).catch(() => {})
+    if (sign === null) return
+    for (const conn of this.swarm.connections) this.openSheetChannel(conn)
+    this.swarm.join(recovery.topicOf(sign), { server: true, client: false })
+  }
+
+  // Отметка «на связи» раз в день. Сразу — если висит заявка на права админа, которую я снимаю (админ, для второго
+  // помощника — и первый), ещё не видел или уже могу заверить
+  async ensureAlive() {
+    const me = hex(this.base.local.key)
+    const view = this.base.view
+    if ((await view.get('device/' + me)) === null) return
+    const now = this.now()
+    const last = await view.get('alive/' + me)
+    let due = last === null || now - last.value.at >= DAY
+    const claim = await view.get('meta/claim')
+    if (claim !== null && claim.value.by !== me) {
+      const seen = claim.value.seen[me]
+      due = due || this.role === 'admin' || (this.role === 'helper' && claim.value.role === 'helper2')
+      due = due || seen === undefined || (!claim.value.witness && now - seen >= CLAIM_WAIT)
+    }
+    if (!due) return
+    await this.base.append({ type: 'alive', at: now })
+    await this.base.update()
   }
 
   // Новичок: по коду находит в сети участников сундука и ждёт ответа. Ключ сундука приходит только после «Пустить»
@@ -555,6 +775,9 @@ class Vault {
 
   async openBase(encryptionKey, fresh) {
     const state = this.state
+    clearInterval(this.timer)
+    // Отметка «на связи» и срок заявки зависят от часов, а не только от обновлений базы
+    if (this.network) this.timer = setInterval(() => this.settle().catch((err) => console.error('settle', err.message)), 60 * 60 * 1000)
     this.startNetwork()
     const base = await this.openEpochBase({ key: state.key, encryptionKey, ns: state.ns || null })
     const migrated = !!state.encryptionKey
@@ -615,6 +838,9 @@ class Vault {
       await this.followMove()
       if (!this.base) return
       await this.settlePrev()
+      await this.ensureAlive()
+      await this.syncSheet()
+      await this.refreshRole()
     }
     this.settleRequests().catch(() => {})
     this.onchange('update', this.info())
@@ -732,13 +958,19 @@ class Vault {
     const target = await roleOf(this.base.view, key)
     if (target === null) throw new Error('Такого устройства в сундуке нет')
     if (target === 'admin') throw new Error('Админа отозвать нельзя')
-    if (target === 'helper' && !can.admin(this.role)) throw new Error('Помощника отзывает только админ')
+    if (target.startsWith('helper') && !can.admin(this.role)) throw new Error('Помощника отзывает только админ')
     const member = await this.base.view.get('member/' + key)
     const name = member ? member.value.name : ''
     await this.base.append({ type: 'member.revoke', key, at: Date.now() })
     await this.base.update()
     if ((await this.base.view.get('revoked/' + key)) === null) throw new Error('Отзыв не применился')
+    return this.migrate({ revoked: [name || key.slice(0, 8)] })
+  }
 
+  // Переезд сундука в новую эпоху: после отзыва и при передаче прав админа (handover: я становлюсь админом,
+  // прежний админ — участником, его лист восстановления больше не действует)
+  async migrate({ revoked = [], handover = false }) {
+    const me = hex(this.base.local.key)
     // Кто остаётся и с какими ролями; записи — как есть, кроме удалённых навсегда (их в виде уже нет)
     const old = this.base
     const members = []
@@ -747,13 +979,18 @@ class Vault {
       const id = k.slice('device/'.length)
       if (id === me) continue
       const m = await old.view.get('member/' + id)
-      members.push({ old: id, role: await roleOf(old.view, id), name: m ? m.value.name : '' })
+      const role = await roleOf(old.view, id)
+      const alive = await old.view.get('alive/' + id)
+      members.push({ old: id, role: handover && role === 'admin' ? 'member' : role, name: m ? m.value.name : '', alive: alive ? alive.value.at : null })
     }
+    const init = await old.view.get('meta/init')
+    const settings = await old.view.get('meta/settings')
+    const sheet = await old.view.get('meta/recovery')
     const entries = []
     for await (const { value } of old.view.createReadStream({ gt: 'entry/', lt: 'entry0' })) entries.push(value)
     const tabs = await this.tabs()
     const mine = await old.view.get('member/' + me)
-    const myRole = this.role
+    const myRole = handover ? 'admin' : this.role
     const encryptionKey = hex(crypto.randomBytes(32))
     const epoch = this.epoch() + 1
     const next = await this.moveTo({ encryptionKey, ns: hex(crypto.randomBytes(8)), joined: true })
@@ -765,7 +1002,11 @@ class Vault {
       name: mine ? mine.value.name : '',
       members,
       tabs,
-      revoked: [name || key.slice(0, 8)]
+      revoked,
+      handover: handover || !!(init && init.value.handover),
+      alive: this.now(),
+      months: settings ? settings.value.months : DEFAULT_MONTHS,
+      recovery: sheet && !handover ? sheet.value : null
     })
     for (let i = 0; i < entries.length; i += 100) await next.append({ type: 'epoch.carry', entries: entries.slice(i, i + 100) })
     await next.update()
@@ -778,6 +1019,55 @@ class Vault {
     await old.update()
     await this.settle()
     return { moved: members.filter((m) => seals[m.old]).length, left: members.filter((m) => !seals[m.old]).map((m) => m.name) }
+  }
+
+  // Срок молчания админа, после которого помощник может заявить права: 3, 6, 12 месяцев или 0 — не передавать
+  async setHandover(months) {
+    if (!can.admin(this.role)) throw new Error('Срок передачи прав меняет админ')
+    if (!HANDOVER_MONTHS.includes(months)) throw new Error('Нет такого срока')
+    await this.base.append({ type: 'settings', months })
+    await this.base.update()
+    await this.settle()
+    return true
+  }
+
+  // Помощник заявляет права админа: видят все, через 14 дней — confirmClaim
+  async claim() {
+    await this.base.update()
+    await this.refreshRole()
+    if (!this.admin.canClaim) throw new Error('Заявить права пока нельзя: срок молчания админа не прошёл')
+    await this.base.append({ type: 'claim', at: this.now() })
+    await this.base.update()
+    if ((await this.base.view.get('meta/claim')) === null) throw new Error('Заявка не применилась')
+    await this.settle()
+    return true
+  }
+
+  async confirmClaim() {
+    await this.base.update()
+    await this.refreshRole()
+    const me = hex(this.base.local.key)
+    const claim = await this.base.view.get('meta/claim')
+    if (claim === null || claim.value.by !== me) throw new Error('Заявки нет: админ вернулся')
+    if (this.now() - claim.value.at < CLAIM_WAIT) throw new Error('Четырнадцать дней ещё не прошли')
+    await this.base.append({ type: 'claim.confirm', at: this.now() })
+    await this.base.update()
+    const after = await this.base.view.get('meta/claim')
+    if (after === null || !after.value.confirmed) throw new Error('Нужен свидетель: ни один другой участник ещё не был в сети через 14 дней после заявки')
+    return this.migrate({ handover: true })
+  }
+
+  // Новый лист восстановления: слова показываются один раз, прежний лист перестаёт действовать
+  async createSheet() {
+    await this.refreshRole()
+    if (!can.admin(this.role)) throw new Error('Лист восстановления делает админ')
+    const { words, sign } = recovery.createSheet()
+    await this.base.append({ type: 'recovery.set', sign })
+    await this.base.update()
+    const sheet = await this.base.view.get('meta/recovery')
+    if (sheet === null || sheet.value.sign !== sign) throw new Error('Лист не записался')
+    await this.settle()
+    return { words }
   }
 
   // Отозванное устройство (или оставшееся без ключа после переезда) входит заново по новому приглашению.
@@ -806,6 +1096,45 @@ class Vault {
     const init = await this.base.view.get('meta/init')
     this.revokedNames = init && init.value.revoked ? init.value.revoked : []
     this.epochNo = init && init.value.epoch ? init.value.epoch : 0
+    if (this.network) await this.refreshAdmin(init)
+  }
+
+  // Всё про права админа для окна: срок, заявка, лист, восстановление
+  async refreshAdmin(init) {
+    const view = this.base.view
+    const me = hex(this.base.local.key)
+    const now = this.now()
+    const settings = await view.get('meta/settings')
+    const sheet = await view.get('meta/recovery')
+    const recovered = await view.get('meta/recovered')
+    const claim = await view.get('meta/claim')
+    const devices = await deviceCount(view)
+    let claimInfo = null
+    if (claim !== null) {
+      const { by, at, witness } = claim.value
+      const member = await view.get('member/' + by)
+      claimInfo = {
+        name: member ? member.value.name : '',
+        mine: by === me,
+        at,
+        readyAt: at + CLAIM_WAIT,
+        ready: now - at >= CLAIM_WAIT,
+        witness: !!witness || devices <= 2,
+        // Часы помощника спешат: заявка из будущего
+        ahead: at - now > 10 * 60 * 1000
+      }
+    }
+    // Прежнее устройство админа после восстановления по листу — пока оно в сундуке
+    const oldThere = recovered !== null && recovered.value.old && (await view.get('device/' + recovered.value.old)) !== null
+    this.admin = {
+      months: settings ? settings.value.months : DEFAULT_MONTHS,
+      devices,
+      claim: claimInfo,
+      canClaim: claim === null && (await mayClaim(view, this.role, now)),
+      sheet: sheet !== null,
+      needHelper: this.role === 'admin' && !!(init && init.value.handover) && (await holderOf(view, 'helper')) === null,
+      recovered: oldThere ? { key: recovered.value.key, name: recovered.value.name, oldName: recovered.value.oldName, oldMe: recovered.value.old === me } : null
+    }
   }
 
   // Заявка новичка пришла на это устройство. Если его уже пустили (здесь или на другом устройстве) — отдаём ключ.
@@ -940,6 +1269,7 @@ class Vault {
       return {
         waiting: true,
         name: this.state ? (this.state.pending || {}).name || '' : '',
+        recovering: this.asking !== null,
         rejected: this.rejected,
         writable: false,
         role: null,
@@ -955,7 +1285,8 @@ class Vault {
       epoch: this.epoch(),
       // Кого отозвали при переходе в эту эпоху: для списка «Что сменить»
       changeAfter: this.revokedNames,
-      moving: this.prev !== null
+      moving: this.prev !== null,
+      admin: this.admin
     }
   }
 
@@ -1034,6 +1365,8 @@ class Vault {
   }
 
   async closeAll() {
+    clearInterval(this.timer)
+    this.timer = null
     for (const pending of this.requests.values()) for (const resolve of pending.waiters) resolve()
     this.requests.clear()
     if (this.pairing) await this.pairing.close().catch(() => {})
@@ -1045,6 +1378,9 @@ class Vault {
     // После close тот же объект можно открыть снова (после «Забыли пин-код» — уже новый сундук)
     this.swarm = this.wakeup = this.pairing = this.candidate = this.base = this.prev = this.store = null
     this.role = null
+    this.sheetSign = null
+    this.asking = null
+    this.admin = {}
   }
 
   async close() {

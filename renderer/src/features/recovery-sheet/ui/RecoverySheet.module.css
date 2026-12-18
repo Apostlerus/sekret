@@ -1,0 +1,54 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sheet {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.words {
+  columns: 3;
+  margin: 0;
+  padding-left: 2.2em;
+  font-family: var(--font-mono);
+  line-height: 1.9;
+}
+
+.printTitle {
+  display: none;
+}
+
+/* Печать: только лист, чёрным по белому */
+@media print {
+  :global(body *) {
+    visibility: hidden;
+  }
+  /* Окно диалога (и окно настроек под ним) не должно обрезать лист: у скинов свой срез, поэтому !important: снимаем срез угла, рамку и прокрутку */
+  :global(dialog) {
+    clip-path: none !important;
+    overflow: visible !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: none !important;
+  }
+  .sheet,
+  .sheet * {
+    visibility: visible;
+    color: #000;
+    background: none;
+    text-shadow: none;
+  }
+  .sheet {
+    position: fixed;
+    inset: 0;
+    align-content: start;
+    padding: 12mm;
+    font-size: 14pt;
+  }
+  .printTitle {
+    display: block;
+  }
+}

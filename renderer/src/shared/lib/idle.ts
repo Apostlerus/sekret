@@ -13,6 +13,18 @@ export function setLockAfterMinutes(minutes: number) {
   localStorage.setItem(KEY, String(minutes))
 }
 
+// Пока на экране то, что переписывают на бумагу, замок ждёт не меньше 15 минут
+const HOLD_MINUTES = 15
+let holds = 0
+export function useHoldLock() {
+  useEffect(() => {
+    holds++
+    return () => {
+      holds--
+    }
+  }, [])
+}
+
 const ACTIVITY = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const
 
 // onIdle — когда в окне никто ничего не делал lockAfterMinutes() минут. Свёрнутое окно событий не получает:
@@ -25,7 +37,8 @@ export function useIdle(onIdle: () => void) {
     const touch = () => (last.current = Date.now())
     for (const e of ACTIVITY) window.addEventListener(e, touch, { passive: true })
     const timer = setInterval(() => {
-      if (Date.now() - last.current >= lockAfterMinutes() * 60000) {
+      const minutes = holds > 0 ? Math.max(HOLD_MINUTES, lockAfterMinutes()) : lockAfterMinutes()
+      if (Date.now() - last.current >= minutes * 60000) {
         last.current = Date.now()
         cb.current()
       }

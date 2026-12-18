@@ -11,6 +11,7 @@ const fs = require('fs')
 const path = require('path')
 const Vault = require('./vault')
 const parseInviteOrThrow = Vault.parseInvite
+const { parseWords } = require('./recovery')
 const { Pin } = require('./pin')
 
 const isBare = typeof Bare !== 'undefined'
@@ -110,9 +111,9 @@ const pin = new Pin(dir)
 let unlocked = false
 let opened = false
 
-async function openBoth(invite = null, name = '') {
+async function openBoth(invite = null, name = '', words = null) {
   const blind = pin.blind()
-  const info = await vault.open(invite, { blind, name })
+  const info = await vault.open(invite, { blind, name, words })
   await personal.open(null, { blind })
   opened = true
   // После смены пин-кода Autobase при открытии перешифровал ключи обоих сундуков новым ключом
@@ -132,8 +133,9 @@ const api = {
   open: async (params) => {
     if (vault.exists()) throw new Error('Сундук на этом устройстве уже есть')
     if (params && params.invite) parseInviteOrThrow(params.invite)
+    if (params && params.words) parseWords(params.words)
     pin.create(params && params.pin)
-    const info = await openBoth(params && params.invite, params && params.name)
+    const info = await openBoth(params && params.invite, params && params.name, params && params.words)
     unlocked = true
     return info
   },
@@ -237,6 +239,24 @@ const api = {
   rejoin: async (params) => {
     needUnlocked()
     return vault.rejoin(params && params.invite, { blind: pin.blind(), name: params && params.name })
+  },
+  // Передача прав админа: срок молчания (месяцев, 0 — не передавать), заявка помощника и её подтверждение через 14 дней
+  setHandover: (params) => {
+    needUnlocked()
+    return vault.setHandover(params && params.months)
+  },
+  claim: () => {
+    needUnlocked()
+    return vault.claim()
+  },
+  confirmClaim: () => {
+    needUnlocked()
+    return vault.confirmClaim()
+  },
+  // Новый лист восстановления: { words } — 24 слова, показать один раз
+  createSheet: () => {
+    needUnlocked()
+    return vault.createSheet()
   },
   setName: (params) => {
     needUnlocked()

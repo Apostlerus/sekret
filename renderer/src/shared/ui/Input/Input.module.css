@@ -14,7 +14,9 @@
   border-radius: var(--radius-s);
   box-shadow: var(--shadow-sunken);
   padding: 7px 10px;
-  transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
+  transition:
+    border-color var(--motion-fast),
+    box-shadow var(--motion-fast);
 }
 
 .input::placeholder {
@@ -25,7 +27,10 @@
 .input:focus {
   outline: none;
   border-color: var(--color-focus);
-  box-shadow: var(--shadow-sunken), 0 0 0 2px var(--color-accent-soft), var(--glow-box);
+  box-shadow:
+    var(--shadow-sunken),
+    0 0 0 2px var(--color-accent-soft),
+    var(--glow-box);
 }
 
 .withIcon {
@@ -34,6 +39,11 @@
 
 .withAction {
   padding-right: 36px;
+}
+
+.area {
+  resize: vertical;
+  line-height: 1.5;
 }
 
 .mono {

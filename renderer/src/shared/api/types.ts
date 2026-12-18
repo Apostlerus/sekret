@@ -62,7 +62,24 @@ export interface CoreStatus {
 export type UnlockResult = { ok: true; info: VaultInfo } | { ok: false; left?: number; wait?: number }
 
 // Роль в общем сундуке: админ, помощник, участник, только просмотр
-export type Role = 'admin' | 'helper' | 'member' | 'viewer'
+// helper2 — второй помощник: права участника, но может принять права админа, когда молчат и админ, и помощник
+export type Role = 'admin' | 'helper' | 'helper2' | 'member' | 'viewer'
+
+// Права админа: передача после молчания и лист восстановления
+export interface AdminState {
+  // Срок молчания админа в месяцах; 0 — права не передаются
+  months: number
+  devices: number
+  // Заявка на права админа. readyAt — когда её можно подтвердить; ahead — часы заявителя спешат
+  claim: { name: string; mine: boolean; at: number; readyAt: number; ready: boolean; witness: boolean; ahead: boolean } | null
+  canClaim: boolean
+  // Лист восстановления сделан
+  sheet: boolean
+  // Права перешли после молчания, а помощник ещё не назначен
+  needHelper: boolean
+  // Права восстановлены по листу, а прежнее устройство админа ещё в сундуке; oldMe — это оно
+  recovered: { key: string; name: string; oldName: string; oldMe: boolean } | null
+}
 
 // Состояние сундука. waiting — вход по приглашению: ждём, пока пустят (name — как представились,
 // rejected — почему не пустили); role — роль этого устройства
@@ -70,6 +87,8 @@ export interface VaultInfo {
   waiting: boolean
   name?: string
   rejected?: string | null
+  // Ждём не «Пустить», а любого участника в сети: вход по листу восстановления
+  recovering?: boolean
   writable: boolean
   role: Role | null
   peers: number
@@ -83,6 +102,7 @@ export interface VaultInfo {
   changeAfter?: string[]
   // Переезд в новую базу ещё идёт на этом устройстве
   moving?: boolean
+  admin?: AdminState
 }
 
 // Участник сундука: одно устройство. me — это устройство

@@ -33,12 +33,17 @@ export function WaitPage({ info, onOpen, onRestart }: { info: VaultInfo; onOpen:
           <Logo size={56} />
           <div>
             <Heading level={1}>Секретница</Heading>
-            <Text tone="muted">{info.rejected ? 'Вход не удался' : 'Ждём, пока вас пустят'}</Text>
+            <Text tone="muted">{info.rejected ? 'Вход не удался' : info.recovering ? 'Ищем участников сундука' : 'Ждём, пока вас пустят'}</Text>
           </div>
         </div>
         {info.rejected ? (
           <Text tone="danger" data-role="rejected">
             {info.rejected}
+          </Text>
+        ) : info.recovering ? (
+          <Text data-role="recovering">
+            Слова приняты. Осталось, чтобы кто-нибудь из участников открыл Секретницу: сундук придёт от него, подтверждать ничего не нужно. Если все в сети, а
+            сундук не открывается, проверьте, что лист последний: новый лист отменяет прежний.
           </Text>
         ) : (
           <Text>
@@ -50,7 +55,7 @@ export function WaitPage({ info, onOpen, onRestart }: { info: VaultInfo; onOpen:
           в сети: {info.peers}
         </Text>
         <Button variant={info.rejected ? 'primary' : 'ghost'} onClick={restart} data-role="restart">
-          Ввести другой код
+          {info.recovering ? 'Начать заново' : 'Ввести другой код'}
         </Button>
       </Card>
     </div>

@@ -9,7 +9,7 @@ export { applySkin, currentSkin, DEFAULT_SKIN, saveSkin, SKINS, type SkinId } fr
 export { cx } from './lib/cx'
 
 export { Button, IconButton, type ButtonProps, type IconButtonProps } from './Button/Button'
-export { Input, PasswordInput, Select, type InputProps, type SelectProps } from './Input/Input'
+export { Input, PasswordInput, Select, TextArea, type InputProps, type SelectProps } from './Input/Input'
 export { Tabs } from './Tabs/Tabs'
 export { Banner, Bar, Card, LetterBadge, Progress, Tag } from './Surface/Surface'
 export { Heading, Text, TextLink, type TextProps } from './Text/Text'
@@ -17,4 +17,20 @@ export { Dialog, DialogActions } from './Dialog/Dialog'
 export { ToastProvider, useToast } from './Toast/Toast'
 export { Logo } from './Logo/Logo'
 
-export { CloseIcon, CopyIcon, DownloadIcon, EyeIcon, EyeOffIcon, InviteIcon, KeyIcon, LockIcon, PaletteIcon, PlusIcon, RestoreIcon, SearchIcon, SettingsIcon, TrashIcon, UsersIcon } from './icons'
+export {
+  CloseIcon,
+  CopyIcon,
+  DownloadIcon,
+  EyeIcon,
+  EyeOffIcon,
+  InviteIcon,
+  KeyIcon,
+  LockIcon,
+  PaletteIcon,
+  PlusIcon,
+  RestoreIcon,
+  SearchIcon,
+  SettingsIcon,
+  TrashIcon,
+  UsersIcon
+} from './icons'

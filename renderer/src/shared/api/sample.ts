@@ -119,8 +119,29 @@ const info: VaultInfo = {
   role: 'admin',
   peers: 2,
   length: 42,
-  accepted: true
+  accepted: true,
+  admin: { months: 6, devices: 4, claim: null, canClaim: false, sheet: false, needHelper: false, recovered: null }
 }
+// Образец для полос о правах админа: kit.html?app&handover=claim|mine|ready|can|helper|recovered|old
+const DAYS = 86400000
+const demo = new URLSearchParams(location.search).get('handover')
+const claimOf = (mine: boolean, ago: number, witness = false) => ({
+  name: 'Ольга, ноутбук',
+  mine,
+  at: Date.now() - ago * DAYS,
+  readyAt: Date.now() + (14 - ago) * DAYS,
+  ready: ago >= 14,
+  witness,
+  ahead: false
+})
+const recoveredOf = (oldMe: boolean) => ({ key: 'k9', name: 'Владимир, новый ПК', oldName: 'Владимир, ноутбук', oldMe })
+if (demo)
+  Object.assign(info.admin!, {
+    claim: demo === 'claim' ? { ...claimOf(false, 2), ahead: true } : demo === 'mine' ? claimOf(true, 2) : demo === 'ready' ? claimOf(true, 15, true) : null,
+    canClaim: demo === 'can',
+    needHelper: demo === 'helper',
+    recovered: demo === 'recovered' || demo === 'old' ? recoveredOf(demo === 'old') : null
+  })
 
 const tabs: VaultTab[] = [
   { id: 'srv', name: 'Сервера', order: 1, scope: 'shared' },
@@ -195,11 +216,28 @@ export function sampleBackend(
           return members.map((m) => ({ ...m })) as T
         case 'setRole': {
           const { key, role } = args?.params as { key: string; role: Role }
-          if (role === 'helper') members.forEach((m) => m.role === 'helper' && (m.role = 'member'))
+          if (role === 'helper' || role === 'helper2') members.forEach((m) => m.role === role && (m.role = 'member'))
           const m = members.find((x) => x.key === key)
           if (m) m.role = role
           return true as T
         }
+        case 'setHandover':
+          info.admin!.months = (args?.params as { months: number }).months
+          return true as T
+        case 'claim':
+          Object.assign(info.admin!, { canClaim: false, claim: claimOf(true, 0) })
+          return true as T
+        case 'confirmClaim':
+          Object.assign(info.admin!, { claim: null, needHelper: true })
+          return { moved: 2, left: [] } as T
+        case 'createSheet':
+          info.admin!.sheet = true
+          return {
+            words:
+              'абзац абонент абсурд авангард авария август авиация автор молекула молния молодой молчать момент монета монитор монолог аэропорт вывод пускать гвоздь берег ветер город дерево'.split(
+                ' '
+              )
+          } as T
         case 'tabs':
           return tabs.map((t) => ({ ...t })) as T
         case 'tabPut': {

@@ -46,7 +46,8 @@ export const api = {
   status: () => call<CoreStatus>('status'),
   // Новый сундук (без invite) или вход по приглашению; pin — пин-код этого устройства
   // name — как устройство увидят другие: «Мария, ноутбук»
-  open: (params: { pin: string; invite?: string; name?: string }) => call<VaultInfo>('open', params),
+  // words — 24 слова листа восстановления вместо приглашения
+  open: (params: { pin: string; invite?: string; words?: string; name?: string }) => call<VaultInfo>('open', params),
   // Сундук до пин-кода: задать пин-код
   setPin: (pin: string) => call<VaultInfo>('setPin', { pin }),
   unlock: (pin: string) => call<UnlockResult>('unlock', { pin }),
@@ -70,6 +71,11 @@ export const api = {
   members: () => call<Member[]>('members'),
   setRole: (key: string, role: Role) => call<boolean>('setRole', { key, role }),
   setName: (name: string) => call<boolean>('setName', { name }),
+  // Права админа: срок молчания (0 — не передавать), заявка помощника, подтверждение через 14 дней, лист восстановления
+  setHandover: (months: number) => call<boolean>('setHandover', { months }),
+  claim: () => call<boolean>('claim'),
+  confirmClaim: () => call<{ moved: number; left: string[] }>('confirmClaim'),
+  createSheet: () => call<{ words: string[] }>('createSheet'),
   tabs: () => call<VaultTab[]>('tabs'),
   // Создать (без id) или переименовать вкладку
   tabPut: (tab: { scope: Scope; id?: string; name: string }) => call<string>('tabPut', tab),

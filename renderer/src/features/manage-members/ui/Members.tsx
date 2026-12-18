@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { canInvite, grantable, isAdmin, ROLE_LABEL } from '@/entities/member'
+import { assignable, canInvite, isAdmin, ROLE_LABEL } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { api, type Member, type Role } from '@/shared/api'
 import { Button, Dialog, DialogActions, Input, LetterBadge, Select, Text, UsersIcon, useToast } from '@/shared/ui'
@@ -26,7 +26,7 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
   const [revoking, setRevoking] = useState<Member | null>(null)
   const admin = isAdmin(info?.role)
   // Отзывают админ и помощник; админа — никто, помощника — только админ, себя — нельзя
-  const mayRevoke = (m: Member) => canInvite(info?.role) && !m.me && !m.moving && m.role !== 'admin' && (admin || m.role !== 'helper')
+  const mayRevoke = (m: Member) => canInvite(info?.role) && !m.me && !m.moving && m.role !== 'admin' && (admin || !m.role.startsWith('helper'))
   const seen = entries.filter((e) => e.scope === 'shared').length
 
   const load = async () => {
@@ -69,7 +69,7 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
                 name="memberRole"
                 value={m.role}
                 onChange={(e) => act(() => api.setRole(m.key, e.target.value as Role), 'Роль изменена')}
-                options={grantable(info?.role).map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
+                options={assignable(info?.role).map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
               />
             ) : (
               <Text data-role="role">{ROLE_LABEL[m.role]}</Text>
@@ -85,7 +85,8 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       <Text tone="muted" size="s">
-        Помощник один: новый помощник сменяет прежнего. После отзыва сундук переезжает в новую базу с новым ключом, остальные переезжают сами.
+        Помощник и второй помощник — по одному: новый сменяет прежнего. Второй помощник пишет записи, как участник, и может принять права админа, когда молчат и
+        админ, и помощник. После отзыва сундук переезжает в новую базу с новым ключом, остальные переезжают сами.
       </Text>
       {revoking && (
         <Dialog title={'Отозвать доступ: ' + (revoking.name || 'устройство ' + revoking.key.slice(0, 8))} onClose={() => setRevoking(null)}>

@@ -42,6 +42,11 @@ export function PasswordInput(props: Omit<InputProps, 'type' | 'action'>) {
   )
 }
 
+// Поле в несколько строк
+export function TextArea({ className, ...rest }: ComponentProps<'textarea'>) {
+  return <textarea className={cx(s.input, s.area, className)} {...rest} />
+}
+
 export interface SelectProps extends ComponentProps<'select'> {
   options: { value: string; label: string }[]
 }

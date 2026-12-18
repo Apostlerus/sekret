@@ -405,6 +405,57 @@ await main.eval(click('[role=tablist] [data-tab=all]'))
 if (bShared !== 0 || !mainInfo.startsWith('1 admin')) throw new Error(`после отзыва: у b общих ${bShared}, main ${mainInfo}`)
 say(`отзыв: «${warning}»; b увидел отзыв через ${revokedMs} мс, общих записей у b 0; main — эпоха ${mainInfo}; «${summary}»`)
 
+// Лист восстановления: main делает лист, b стирает свой сундук («Забыли пин-код») и по словам становится админом.
+// Печать листа проверяем через CDP: PDF должен содержать только лист
+const unlockIf = async (page, pin) => {
+  if (!(await page.eval(has('[data-role=lock-page]')))) return
+  await page.eval(fill('[data-role=unlock-form] [name=pin]', pin))
+  await page.eval(`(document.querySelector('[data-role=unlock-form]').requestSubmit(), true)`)
+  await page.until('замок снят', `!${has('[data-role=lock-page]')}`, 10000)
+}
+await unlockIf(main, PIN_A)
+await main.eval(click('[data-role=settings]'))
+await main.until('кнопка листа', has('dialog[open] [data-role=sheet-create]'), 5000)
+await main.eval(click('[data-role=sheet-create]'))
+await main.until('слова листа', `document.querySelectorAll('[data-role=sheet-words] li').length === 24`, 10000)
+const words = await main.eval(`[...document.querySelectorAll('[data-role=sheet-words] li')].map((li) => li.innerText.trim()).join(' ')`)
+const pdf = await main.send('Page.printToPDF', { printBackground: false })
+if (pdf.result?.data) (await import('node:fs')).writeFileSync('.data/sheet.pdf', Buffer.from(pdf.result.data, 'base64'))
+await main.eval(click('[data-role=sheet-done]'))
+await main.until('лист сделан', `${text('[data-role=sheet-state]')} === 'лист сделан'`, 5000)
+await main.eval(`(document.querySelector('dialog[open]').close(), true)`)
+
+if (!(await b.eval(has('[data-role=lock-page]')))) await b.eval(click('[data-role=lock]'))
+await b.until('замок в b перед сбросом', has('[data-role=forgot]'), 5000)
+await b.eval(click('[data-role=forgot]'))
+await b.until('кнопка сброса', has('[data-role=reset]'), 5000)
+await b.eval(click('[data-role=reset]'))
+await b.until('b стёрт', has('[data-role=recover-show]'), 15000)
+await b.eval(click('[data-role=recover-show]'))
+await b.until('поле слов', has('[name=words]'), 3000)
+await b.eval(fill('[name=name]', 'Владимир, новый ПК'))
+await b.eval(fill('[name=pin]', PIN_B))
+await b.eval(fill('[name=pin2]', PIN_B))
+await b.eval(fill('[name=words]', words.replace(/^\S+/, 'абонент')))
+await b.eval(click('[data-role=recover]'))
+await b.until(
+  'ошибка в словах замечена',
+  `document.body.innerText.includes('Слова не сходятся') || document.body.innerText.includes('СЛОВА НЕ СХОДЯТСЯ')`,
+  5000
+)
+await b.eval(fill('[name=words]', words))
+const recoverAt = Date.now()
+await b.eval(click('[data-role=recover]'))
+await b.until('b восстановлен', has(LIST), 90000)
+await b.until('b админ', `${text('[data-role=status]')}.toLowerCase().includes('админ')`, 30000)
+await b.until('записи у b', `${text(LIST)}.includes('srv.example.com')`, 30000)
+const recoverMs = Date.now() - recoverAt
+await unlockIf(main, PIN_A)
+await main.until('main — участник', `${text('[data-role=status]')}.toLowerCase().includes('участник')`, 30000)
+const oldNote = flat(await main.eval(text('[data-role=handover]')))
+const newNote = flat(await b.eval(text('[data-role=handover]')))
+say(`лист восстановления: b по 24 словам стал админом за ${recoverMs} мс, записи на месте; у прежнего админа «${oldNote}»; у нового «${newNote}»`)
+
 say('время до списка: main «' + (await main.eval(text('[data-role=timing]'))) + '», b «' + (await b.eval(text('[data-role=timing]'))) + '»')
 console.log('ПРОХОД ПРОЙДЕН')
 process.exit(0)

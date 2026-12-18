@@ -1,6 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChangePin } from '@/features/change-pin'
+import { HandoverTerm } from '@/features/handover'
+import { RecoverySheet } from '@/features/recovery-sheet'
 import { SkinPicker } from '@/features/switch-skin'
+import { isAdmin } from '@/entities/member'
+import { useVault } from '@/entities/vault'
 import { api } from '@/shared/api'
 import { LOCK_AFTER_OPTIONS, lockAfterMinutes, setLockAfterMinutes } from '@/shared/lib'
 import { Button, Dialog, Heading, IconButton, Select, SettingsIcon, Text } from '@/shared/ui'
@@ -49,6 +53,7 @@ function SettingsDialog({ unlocked, onClose }: { unlocked: boolean; onClose: () 
           <ChangePin />
         </Section>
       )}
+      {unlocked && <AdminSections />}
       <Section title="О программе">
         <Text tone="muted" size="s">
           Секретница{version ? `, версия ${version}` : ''}. Обновления приходят с GitHub: программа проверяет их раз в 15 минут, ставятся по кнопке «Обновить»
@@ -57,6 +62,22 @@ function SettingsDialog({ unlocked, onClose }: { unlocked: boolean; onClose: () 
         <CheckUpdates />
       </Section>
     </Dialog>
+  )
+}
+
+// Только у админа общего сундука: лист восстановления и срок передачи прав
+function AdminSections() {
+  const { info } = useVault()
+  if (!isAdmin(info?.role)) return null
+  return (
+    <>
+      <Section title="Лист восстановления" hint="На случай, если компьютер сломается">
+        <RecoverySheet />
+      </Section>
+      <Section title="Передача прав админа" hint="На случай, если вы пропадёте">
+        <HandoverTerm />
+      </Section>
+    </>
   )
 }
 

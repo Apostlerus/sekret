@@ -1,4 +1,4 @@
-export { LOCK_AFTER_OPTIONS, lockAfterMinutes, setLockAfterMinutes, useIdle } from './idle'
+export { LOCK_AFTER_OPTIONS, lockAfterMinutes, setLockAfterMinutes, useHoldLock, useIdle } from './idle'
 export { useCopy } from './useCopy'
 
 // Байты в мегабайты с запятой: 5,2

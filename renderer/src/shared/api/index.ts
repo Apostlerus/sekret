@@ -1,5 +1,6 @@
 export { api, setBackend, type Backend } from './bridge'
 export type {
+  AdminState,
   CoreEvent,
   CoreStatus,
   Entry,
