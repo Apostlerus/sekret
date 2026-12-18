@@ -1,13 +1,11 @@
 // Буфер обмена для паролей. Обычное копирование из окна (navigator.clipboard) для них не годится: Windows кладёт
 // скопированное в журнал (Win+V) и отправляет на другие устройства, а сам пароль остаётся в буфере до следующей копии.
-// Здесь пароль помечается секретным (для Windows, macOS и менеджеров буфера в Linux) и через 30 секунд стирается,
-// если в буфере всё ещё он. Закрыли программу раньше — стирается при выходе.
+// Здесь пароль помечается секретным (для Windows, macOS и менеджеров буфера в Linux) и через срок из «Настроек»
+// стирается, если в буфере всё ещё он. Закрыли программу раньше — стирается при выходе.
 use arboard::Clipboard;
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
-
-pub const CLEAR_AFTER: u64 = 30;
 
 #[derive(Default)]
 struct Inner {
@@ -83,12 +81,12 @@ fn mark_secret(board: &mut Clipboard) -> arboard::Set<'_> {
     board.set().exclude_from_history()
 }
 
-// Скопировать пароль; отвечает, через сколько секунд он сотрётся
+// Скопировать пароль и стереть через seconds секунд (от 10 до 300)
 #[tauri::command]
-pub fn copy_secret(app: AppHandle, text: String) -> Result<u64, String> {
+pub fn copy_secret(app: AppHandle, text: String, seconds: u64) -> Result<(), String> {
     let turn = app.state::<Clip>().put(text)?;
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(CLEAR_AFTER));
+        std::thread::sleep(Duration::from_secs(seconds.clamp(10, 300)));
         for _ in 0..20 {
             if app.state::<Clip>().wipe(Some(turn)) {
                 return;
@@ -96,5 +94,5 @@ pub fn copy_secret(app: AppHandle, text: String) -> Result<u64, String> {
             std::thread::sleep(Duration::from_millis(250));
         }
     });
-    Ok(CLEAR_AFTER)
+    Ok(())
 }

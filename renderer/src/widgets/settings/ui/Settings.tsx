@@ -6,7 +6,7 @@ import { SkinPicker } from '@/features/switch-skin'
 import { isAdmin } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { api } from '@/shared/api'
-import { LOCK_AFTER_OPTIONS, lockAfterMinutes, setLockAfterMinutes } from '@/shared/lib'
+import { CLEAR_AFTER_OPTIONS, clearAfterSeconds, LOCK_AFTER_OPTIONS, lockAfterMinutes, setClearAfterSeconds, setLockAfterMinutes } from '@/shared/lib'
 import { Button, Dialog, Heading, IconButton, Select, SettingsIcon, Text } from '@/shared/ui'
 import s from './Settings.module.css'
 
@@ -47,6 +47,9 @@ function SettingsDialog({ unlocked, onClose }: { unlocked: boolean; onClose: () 
       </Section>
       <Section title="Блокировка" hint="После простоя окно закрывается, нужен пин-код">
         <LockAfter />
+      </Section>
+      <Section title="Буфер обмена" hint="Скопированный пароль стирается сам">
+        <ClearAfter />
       </Section>
       {unlocked && (
         <Section title="Пин-код" hint="Только для этого устройства">
@@ -137,6 +140,25 @@ function LockAfter() {
           setValue(n)
         }}
         options={LOCK_AFTER_OPTIONS.map((n) => ({ value: String(n), label: minutes(n) }))}
+      />
+    </div>
+  )
+}
+
+function ClearAfter() {
+  const [value, setValue] = useState(clearAfterSeconds())
+  return (
+    <div className={s.row}>
+      <Text>Стирать через</Text>
+      <Select
+        name="clearAfter"
+        value={String(value)}
+        onChange={(e) => {
+          const n = Number(e.target.value)
+          setClearAfterSeconds(n)
+          setValue(n)
+        }}
+        options={CLEAR_AFTER_OPTIONS.map((o) => ({ value: String(o.seconds), label: o.label }))}
       />
     </div>
   )

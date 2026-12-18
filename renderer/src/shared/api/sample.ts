@@ -174,7 +174,7 @@ export function sampleBackend(
       }
       if (command === 'copy_secret') {
         await navigator.clipboard.writeText(String(args?.text))
-        return 30 as T
+        return undefined as T
       }
       if (command === 'update_status' || command === 'update_check') return update as T
       if (command === 'update_now') return undefined as T

@@ -15,7 +15,7 @@ export function CopyText({ value, label }: { value: string; label: string }) {
   )
 }
 
-// Скрытое значение: точками, щелчок копирует на 30 секунд; глаз показывает само значение
+// Скрытое значение: точками, щелчок копирует на время (срок — в «Настройках»); глаз показывает само значение
 export function CopySecret({ value, label, role = 'secret' }: { value: string; label: string; role?: string }) {
   const copy = useCopySecret()
   const [shown, setShown] = useState(false)
