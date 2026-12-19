@@ -99,6 +99,7 @@ const crypto = require('hypercore-crypto')
 const b4a = require('b4a')
 const Autobase = require('autobase')
 const BlindPairing = require('blind-pairing')
+const { watchNetwork } = require('./network')
 const z32 = require('z32')
 const recovery = require('./recovery')
 const { openBase } = require('./base')
@@ -677,6 +678,7 @@ class Vault {
     this.onchange = onchange
     this.store = null
     this.swarm = null
+    this.watch = null
     this.wakeup = null
     this.pairing = null
     this.candidate = null
@@ -790,6 +792,7 @@ class Vault {
       conn.on('error', () => {})
     })
     this.pairing = new BlindPairing(this.swarm, { poll: 5000 })
+    this.watch = watchNetwork(this.swarm, { onreopen: (n) => n < 10 && console.error('сеть молчит, сокет открыт заново, попытка', n) })
   }
 
   // Код общего сундука из личной базы. Прежний код устарел — переходим на новый
@@ -1703,14 +1706,18 @@ class Vault {
     this.timer = null
     for (const pending of this.requests.values()) for (const resolve of pending.waiters) resolve()
     this.requests.clear()
-    if (this.pairing) await this.pairing.close().catch(() => {})
-    if (this.swarm) await this.swarm.destroy()
+    const { swarm, pairing } = this
+    if (swarm)
+      await this.watch.close(async () => {
+        await pairing.close().catch(() => {})
+        await swarm.destroy()
+      })
     if (this.wakeup) this.wakeup.destroy()
     if (this.prev) await this.prev.close().catch(() => {})
     if (this.base) await this.base.close()
     if (this.store) await this.store.close()
     // После close тот же объект можно открыть снова (после «Забыли пин-код» — уже новый сундук)
-    this.swarm = this.wakeup = this.pairing = this.candidate = this.base = this.prev = this.store = null
+    this.swarm = this.watch = this.wakeup = this.pairing = this.candidate = this.base = this.prev = this.store = null
     this.role = null
     this.sheetSign = null
     this.asking = null
