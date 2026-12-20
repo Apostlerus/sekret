@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { customTab, FieldsEditor, filledFields, PasswordField, TabChips, type ScopeFilter } from '@/entities/entry'
+import { useEffect, useState, type ReactNode } from 'react'
+import { customTab, envKey, FieldsEditor, filledFields, PasswordField, TabChips, type ScopeFilter } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
 import { api, type Field, type Scope } from '@/shared/api'
 import { Button, Input, PlusIcon, Select, useToast } from '@/shared/ui'
@@ -9,8 +9,19 @@ const empty = { site: '', login: '', password: '', note: '' }
 
 // Новая запись. Общая или личная: по умолчанию туда, где открыта вкладка; со вкладки «Все» — в общее
 // sharedAllowed — можно ли писать в общий сундук («только просмотр» добавляет лишь личные записи)
-export function AddEntry({ tab, sharedAllowed = true }: { tab: ScopeFilter; sharedAllowed?: boolean }) {
-  const { refresh, tabs } = useVault()
+// env — среда, выбранная фильтром: новая запись получает её; envExtra — кнопка «Среды» в конце ряда
+export function AddEntry({
+  tab,
+  sharedAllowed = true,
+  env = null,
+  envExtra
+}: {
+  tab: ScopeFilter
+  sharedAllowed?: boolean
+  env?: string | null
+  envExtra?: ReactNode
+}) {
+  const { refresh, tabs, envs } = useVault()
   // Со своей вкладки запись ложится в неё (и в её сундук — общий или личный)
   const custom = customTab(tab)
   const toast = useToast()
@@ -22,6 +33,10 @@ export function AddEntry({ tab, sharedAllowed = true }: { tab: ScopeFilter; shar
   const [scope, setScope] = useState<Scope>(initial)
   const initialTabs = () => (custom && custom.scope === initial() ? [custom.id] : [])
   const [inTabs, setInTabs] = useState<string[]>(initialTabs)
+  // Среду помним по названию: у общих и личных записей среды свои
+  const [inEnv, setInEnv] = useState<string | null>(env)
+  const scopeEnvs = envs.filter((v) => v.scope === scope)
+  const picked = scopeEnvs.filter((v) => envKey(v) === inEnv).map((v) => v.id)
   // Пароль после добавления снова под точками: поле пересоздаётся с новым ключом
   const [round, setRound] = useState(0)
 
@@ -29,6 +44,8 @@ export function AddEntry({ tab, sharedAllowed = true }: { tab: ScopeFilter; shar
     setScope(initial())
     setInTabs(initialTabs())
   }, [tab, sharedAllowed])
+
+  useEffect(() => setInEnv(env), [env])
 
   const set = (key: keyof typeof empty) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
 
@@ -39,10 +56,11 @@ export function AddEntry({ tab, sharedAllowed = true }: { tab: ScopeFilter; shar
       onSubmit={async (e) => {
         e.preventDefault()
         try {
-          await api.put({ scope, ...form, fields: filledFields(fields), tabs: inTabs })
+          await api.put({ scope, ...form, fields: filledFields(fields), tabs: [...inTabs, ...picked] })
           setForm(empty)
           setFields([])
           setInTabs(initialTabs())
+          setInEnv(env)
           setRound(round + 1)
           await refresh()
         } catch (err) {
@@ -85,6 +103,15 @@ export function AddEntry({ tab, sharedAllowed = true }: { tab: ScopeFilter; shar
       </div>
       <FieldsEditor fields={fields} onChange={setFields} />
       <TabChips tabs={tabs.filter((t) => t.scope === scope)} value={inTabs} onChange={setInTabs} />
+      <TabChips
+        label="Среда:"
+        role="env-chips"
+        single
+        tabs={scopeEnvs}
+        value={picked}
+        onChange={([id]) => setInEnv(id ? envKey(scopeEnvs.find((v) => v.id === id)!) : null)}
+        extra={envExtra}
+      />
     </form>
   )
 }

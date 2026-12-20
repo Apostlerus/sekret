@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { api, type Entry, type VaultInfo, type VaultTab } from '@/shared/api'
+import { api, type Entry, type Env, type VaultInfo, type VaultTab } from '@/shared/api'
 
 interface VaultState {
   info: VaultInfo | null
   entries: Entry[]
   // Свои вкладки: общие и личные
   tabs: VaultTab[]
+  // Среды: прод, стейдж, тест и свои, у общих и личных записей отдельно
+  envs: Env[]
   // Перечитать записи и состояние: после своей правки
   refresh: () => Promise<void>
   stopped: boolean
@@ -20,13 +22,15 @@ export function VaultProvider({ initial, children }: { initial: VaultInfo; child
   const [info, setInfo] = useState<VaultInfo | null>(initial)
   const [entries, setEntries] = useState<Entry[]>([])
   const [tabs, setTabs] = useState<VaultTab[]>([])
+  const [envs, setEnvs] = useState<Env[]>([])
   const [stopped, setStopped] = useState(false)
   const [loaded, setLoaded] = useState(false)
 
   const refresh = useCallback(async () => {
-    const [list, next, tabList] = await Promise.all([api.list(), api.info(), api.tabs()])
+    const [list, next, tabList, envList] = await Promise.all([api.list(), api.info(), api.tabs(), api.envs()])
     setEntries(list)
     setTabs(tabList)
+    setEnvs(envList)
     setInfo(next)
     setLoaded(true)
   }, [])
@@ -48,7 +52,7 @@ export function VaultProvider({ initial, children }: { initial: VaultInfo; child
     }
   }, [refresh])
 
-  return <VaultContext.Provider value={{ info, entries, tabs, refresh, stopped, loaded }}>{children}</VaultContext.Provider>
+  return <VaultContext.Provider value={{ info, entries, tabs, envs, refresh, stopped, loaded }}>{children}</VaultContext.Provider>
 }
 
 export function useVault() {

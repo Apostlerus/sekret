@@ -41,6 +41,6 @@ export function LetterBadge({ text, personal = false }: { text: string; personal
 }
 
 // Небольшая пометка: «личное»
-export function Tag({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'personal' | 'accent' }) {
+export function Tag({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'personal' | 'accent' | 'danger' }) {
   return <span className={cx(s.tag, s[`tag_${tone}`])}>{children}</span>
 }

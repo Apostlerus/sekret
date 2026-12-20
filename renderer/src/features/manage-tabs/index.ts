@@ -1,1 +1,1 @@
-export { ManageTabsButton } from './ui/ManageTabs'
+export { ManageEnvs, ManageEnvsButton, ManageTabsButton } from './ui/ManageTabs'

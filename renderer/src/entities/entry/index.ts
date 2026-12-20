@@ -1,4 +1,6 @@
 export { countBy, customTab, matches, tabKey, type ScopeFilter } from './model/filter'
+export { envCounts, envKey, envOf, envTone } from './model/env'
+export { EnvFilter } from './ui/EnvFilter'
 export { TabChips } from './ui/TabChips'
 export { entryName, entryNote, siteLabel, siteUrl } from './model/site'
 export { changes, when } from './model/version'

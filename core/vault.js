@@ -57,6 +57,7 @@
 //   { type: 'epoch.admit', old, key }              в новой базе: устройство old переехало с журналом key
 //   { type: 'entry.put', id, title, site, login, password, note, fields }   title — у записей до 0.1.0, новые его не задают
 //   { type: 'tab.put', id, name, order }          своя вкладка сундука (админ и помощник): создать или переименовать
+//                     env: true — не вкладка, а среда: прод, стейдж, тест. Метка у записи та же, в tabs
 //   { type: 'tab.del', id }                        убрать вкладку; записи остаются, метка у них просто не показывается
 //                     at — часы автора; back — номер версии, которую вернули (есть, если это возврат)
 //   { type: 'epoch.history', items }               прежние версии записей из прошлой эпохи (только создатель эпохи)
@@ -76,7 +77,8 @@
 //   meta/moved        { key, epoch, seals, by }        в старой базе: куда переехал сундук
 //   meta/init         { by, epoch, prev, revoked }     у новой эпохи — с какой базы она продолжается и кого отозвали
 //   meta/roles        {}                               роли включены: вход только по приглашению с подтверждением
-//   tab/<id>          { name, order }                  своя вкладка
+//   tab/<id>          { name, order, env, hidden }     своя вкладка; env — среда, hidden — встроенная среда, которую убрали.
+//                     Встроенные среды (ENVS) есть в каждом сундуке без записи в базе: она появляется, если их меняют
 //   entry/<id>        { id, title, site, login, password, note, fields, tabs, version, by, trashed }
 // tabs — в каких своих вкладках запись (id вкладок, как метки: может быть в нескольких). Старые версии tabs не присылают —
 // тогда у записи остаются прежние
@@ -152,6 +154,19 @@ function cleanFields(fields) {
 }
 const MAX_TABS = 32
 const isTabId = (id) => typeof id === 'string' && /^[0-9a-z]{1,16}$/.test(id)
+const ENVS = [
+  { id: 'envprod', name: 'Прод', order: 1 },
+  { id: 'envstage', name: 'Стейдж', order: 2 },
+  { id: 'envtest', name: 'Тест', order: 3 }
+]
+const isBuiltInEnv = (id) => ENVS.some((e) => e.id === id)
+// Значение tab/<id> в виде базы
+function tabValue(t, env) {
+  const out = { name: String(t.name).slice(0, 40), order: Number(t.order) || 0 }
+  if (env) out.env = true
+  if (env && t.hidden === true) out.hidden = true
+  return out
+}
 function cleanTabs(tabs) {
   if (!Array.isArray(tabs)) return []
   return [...new Set(tabs.filter(isTabId))].slice(0, MAX_TABS)
@@ -289,7 +304,7 @@ async function apply(nodes, view, host) {
       await view.put('device/' + writer, {})
       await view.put('member/' + writer, { role: myRole, name: cleanName(op.name), by: writer, ...ownOf(op) })
       for (const t of Array.isArray(op.tabs) ? op.tabs.slice(0, MAX_TABS) : []) {
-        if (t && isTabId(t.id) && t.name) await view.put('tab/' + t.id, { name: String(t.name).slice(0, 40), order: Number(t.order) || 0 })
+        if (t && isTabId(t.id) && t.name) await view.put('tab/' + t.id, tabValue(t, t.env === true || isBuiltInEnv(t.id)))
       }
       for (const m of Array.isArray(op.members) ? op.members.slice(0, 1000) : []) {
         if (!m || !isKey(m.old) || m.old === writer || !ROLES.includes(m.role)) continue
@@ -590,13 +605,16 @@ async function apply(nodes, view, host) {
         for await (const _ of view.createReadStream({ gt: 'tab/', lt: 'tab0' })) count++
         if (count >= MAX_TABS) continue
       }
-      await view.put('tab/' + op.id, { name, order: Number(op.order) || 0 })
+      const env = isBuiltInEnv(op.id) || (prev === null ? op.env === true : prev.value.env === true)
+      await view.put('tab/' + op.id, tabValue({ name, order: op.order }, env))
       continue
     }
 
     if (op.type === 'tab.del') {
       if (!can.invite(role) || !isTabId(op.id)) continue
-      await view.del('tab/' + op.id)
+      const builtIn = ENVS.find((e) => e.id === op.id)
+      if (builtIn) await view.put('tab/' + op.id, tabValue({ ...builtIn, hidden: true }, true))
+      else await view.del('tab/' + op.id)
       continue
     }
 
@@ -1219,7 +1237,7 @@ class Vault {
     for await (const { value } of old.view.createReadStream({ gt: 'entry/', lt: 'entry0' })) entries.push(value)
     const past = []
     for await (const { value } of old.view.createReadStream({ gt: 'history/', lt: 'history0' })) past.push(value)
-    const tabs = await this.tabs()
+    const tabs = await this.storedTabs()
     const mine = await old.view.get('member/' + me)
     const myRole = handover ? 'admin' : this.role
     const encryptionKey = hex(crypto.randomBytes(32))
@@ -1652,31 +1670,50 @@ class Vault {
     return true
   }
 
-  // Свои вкладки сундука по порядку: [{ id, name, order }]
-  async tabs() {
+  // Вкладки и среды, как они лежат в базе: [{ id, name, order, env, hidden }]
+  async storedTabs() {
     if (!this.base) return []
     const out = []
     for await (const { key, value } of this.base.view.createReadStream({ gt: 'tab/', lt: 'tab0' })) out.push({ id: key.slice('tab/'.length), ...value })
     return out.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
   }
 
-  // Создать или переименовать вкладку (id нет — новая); вкладки меняют админ и помощник
-  async putTab({ id = null, name, order = null }) {
+  // Свои вкладки сундука по порядку: [{ id, name, order }]
+  async tabs() {
+    return (await this.storedTabs()).filter((t) => !t.env)
+  }
+
+  // Среды: встроенные (переименованные — с новым именем, убранных нет) и свои
+  async envs() {
+    if (!this.base) return []
+    const stored = (await this.storedTabs()).filter((t) => t.env)
+    const untouched = ENVS.filter((e) => !stored.some((t) => t.id === e.id)).map((e) => ({ ...e, env: true }))
+    return [...untouched, ...stored.filter((t) => !t.hidden)].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+  }
+
+  // Создать или переименовать вкладку или среду (id нет — новая); меняют админ и помощник
+  async putTab({ id = null, name, order = null, env = false }) {
     await this.needWrite()
-    if (!can.invite(this.role)) throw new Error('Вкладки меняют админ и помощник')
-    if (!String(name || '').trim()) throw new Error('У вкладки нужно название')
-    const tabs = await this.tabs()
-    const tabId = id || hex(crypto.randomBytes(5))
-    const prev = tabs.find((t) => t.id === tabId)
+    if (!can.invite(this.role)) throw new Error((env ? 'Среды' : 'Вкладки') + ' меняют админ и помощник')
+    const title = String(name || '').trim()
+    if (!title) throw new Error(env ? 'У среды нужно название' : 'У вкладки нужно название')
+    const tabs = env ? await this.envs() : await this.tabs()
+    const same = (t) => t.name.toLowerCase() === title.toLowerCase()
+    if (env && tabs.some((t) => same(t) && t.id !== id)) throw new Error('Такая среда уже есть')
+    // Убранную встроенную возвращает новая с тем же названием: метки у записей оживают
+    const back = env && !id ? ENVS.find((e) => same(e) && !tabs.some((t) => t.id === e.id)) : null
+    const tabId = id || (back ? back.id : hex(crypto.randomBytes(5)))
+    const prev = tabs.find((t) => t.id === tabId) || back
     const nextOrder = order !== null ? Number(order) : prev ? prev.order : tabs.reduce((m, t) => Math.max(m, t.order), 0) + 1
-    await this.base.append({ type: 'tab.put', id: tabId, name: String(name).trim(), order: nextOrder })
+    const op = { type: 'tab.put', id: tabId, name: title, order: nextOrder }
+    await this.base.append(env ? { ...op, env: true } : op)
     await this.base.update()
     return tabId
   }
 
   async delTab(id) {
     await this.needWrite()
-    if (!can.invite(this.role)) throw new Error('Вкладки меняют админ и помощник')
+    if (!can.invite(this.role)) throw new Error('Вкладки и среды меняют админ и помощник')
     await this.base.append({ type: 'tab.del', id })
     await this.base.update()
     return true

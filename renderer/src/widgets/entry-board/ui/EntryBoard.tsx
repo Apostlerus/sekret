@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { countBy, customTab, EntryRow, matches, tabKey, type ScopeFilter } from '@/entities/entry'
+import { countBy, customTab, EntryRow, envCounts, EnvFilter, envKey, envOf, envTone, matches, tabKey, type ScopeFilter } from '@/entities/entry'
 import { canInvite, canWrite, isAdmin } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { AddEntry } from '@/features/add-entry'
@@ -7,9 +7,9 @@ import { CopyLogin, CopyPassword, FieldList } from '@/features/copy-secret'
 import { EditEntry } from '@/features/edit-entry'
 import { HistoryButton } from '@/features/entry-history'
 import { SiteLink } from '@/features/open-site'
-import { ManageTabsButton } from '@/features/manage-tabs'
+import { ManageEnvs, ManageEnvsButton, ManageTabsButton } from '@/features/manage-tabs'
 import { PurgeButton, RestoreButton, TrashButton } from '@/features/trash-entry'
-import type { EntryVersion } from '@/shared/api'
+import type { Entry, EntryVersion, Env } from '@/shared/api'
 import { Card, Tabs, Tag, Text } from '@/shared/ui'
 import s from './EntryBoard.module.css'
 
@@ -26,9 +26,11 @@ const showVersion = (v: EntryVersion) => (
   </>
 )
 
+const EnvTag = ({ env }: { env: Env | null }) => env && <Tag tone={envTone(env)}>{env.name}</Tag>
+
 // Записи сундука: вкладки «Все · Общее · Личное · Корзина», форма новой записи, список
 export function EntryBoard({ query }: { query: string }) {
-  const { entries, loaded, info, tabs: own } = useVault()
+  const { entries, loaded, info, tabs: own, envs } = useVault()
   // «Только просмотр» меняет лишь свои личные записи; общие — смотреть и копировать
   const writeShared = canWrite(info?.role)
   const mayWrite = (scope: 'shared' | 'personal') => scope === 'personal' || writeShared
@@ -43,7 +45,18 @@ export function EntryBoard({ query }: { query: string }) {
   const count = countBy(entries)
   // «Что сменить» видят админ и помощник, пока в списке есть записи
   const showChange = canInvite(info?.role) && count.change > 0
-  const shown = entries.filter((e) => matches(e, tab, query)).sort((a, b) => (tab === 'change' ? Number(a.change === 'done') - Number(b.change === 'done') : 0))
+  // Среда сужает любую вкладку и остаётся выбранной, когда вкладку меняют. Среду убрали — фильтр снимается
+  const [pickedEnv, setPickedEnv] = useState<string | null>(null)
+  const env = envs.some((v) => envKey(v) === pickedEnv) ? pickedEnv : null
+  const inEnv = (e: Entry) => {
+    const own = envOf(e, envs)
+    return !env || (!!own && envKey(own) === env)
+  }
+  const [envsOpen, setEnvsOpen] = useState(false)
+  const inTab = entries.filter((e) => matches(e, tab, ''))
+  const shown = entries
+    .filter((e) => matches(e, tab, query) && inEnv(e))
+    .sort((a, b) => (tab === 'change' ? Number(a.change === 'done') - Number(b.change === 'done') : 0))
 
   return (
     <div className={s.root}>
@@ -65,6 +78,7 @@ export function EntryBoard({ query }: { query: string }) {
         ]}
         extra={<ManageTabsButton />}
       />
+      <EnvFilter items={envCounts(inTab, envs, env)} value={env} onChange={setPickedEnv} />
       {tab === 'change' ? (
         <Text size="s" data-role="change-summary">
           Пароли, которые {info?.changeAfter?.length ? `видел(а) ${info.changeAfter.join(', ')}` : 'видел отозванный'}: стереть их у него нельзя — их надо
@@ -76,15 +90,17 @@ export function EntryBoard({ query }: { query: string }) {
         </Text>
       ) : (
         <Card>
-          <AddEntry tab={tab} sharedAllowed={writeShared} />
+          <AddEntry tab={tab} sharedAllowed={writeShared} env={env} envExtra={<ManageEnvsButton onClick={() => setEnvsOpen(true)} />} />
         </Card>
       )}
+      {envsOpen && <ManageEnvs onClose={() => setEnvsOpen(false)} />}
       <Card className={s.list} data-role="list">
         {shown.map((e) => (
           <EntryRow
             key={e.scope + e.id}
             entry={e}
             site={<SiteLink entry={e} />}
+            env={<EnvTag env={envOf(e, envs)} />}
             login={<CopyLogin login={e.login} />}
             password={<CopyPassword password={e.password} />}
             version={<HistoryButton entry={e} mayWrite={mayWrite(e.scope) && !e.trashed} show={showVersion} />}
@@ -126,7 +142,7 @@ export function EntryBoard({ query }: { query: string }) {
         ))}
         {loaded && shown.length === 0 && (
           <Text tone="muted" className={s.empty}>
-            {query
+            {query || env
               ? 'Ничего не нашлось'
               : tab === 'trash'
                 ? 'Корзина пуста'

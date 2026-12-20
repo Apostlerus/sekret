@@ -143,15 +143,16 @@ let incoming = null
 const SCOPES = ['personal', 'shared']
 const live = async (scope) => (await pick(scope).list()).filter((e) => !e.trashed)
 
-// Вкладки из копии: с тем же названием — они, нет — новые. Кому нельзя или места нет — запись останется без вкладки
+// Вкладки и среды из копии: с тем же названием — они, нет — новые. Кому нельзя или места нет — запись останется без вкладки
 async function tabsFrom(scope, wanted) {
-  const have = new Map((await pick(scope).tabs()).map((t) => [t.name.toLowerCase(), t.id]))
+  const keyOf = (t) => (t.env ? 'среда ' : 'вкладка ') + String(t.name).toLowerCase()
+  const have = new Map([...(await pick(scope).tabs()), ...(await pick(scope).envs())].map((t) => [keyOf(t), t.id]))
   const ids = new Map()
   for (const t of wanted) {
-    const key = String(t.name).toLowerCase()
+    const key = keyOf(t)
     if (!have.has(key)) {
       const id = await pick(scope)
-        .putTab({ name: t.name })
+        .putTab({ name: t.name, env: !!t.env })
         .catch(() => null)
       if (id) have.set(key, id)
     }
@@ -357,7 +358,13 @@ const api = {
     const tag = (scope) => (t) => ({ ...t, scope })
     return [...(await vault.tabs()).map(tag('shared')), ...(await own.vault.tabs()).map(tag('personal'))]
   },
-  // { scope, id?, name, order? } — создать (без id) или переименовать; общие меняют админ и помощник
+  // Среды: прод, стейдж, тест и свои. Устроены как вкладки, метка записи — в том же поле tabs
+  envs: async () => {
+    needUnlocked()
+    const tag = (scope) => (t) => ({ ...t, scope })
+    return [...(await vault.envs()).map(tag('shared')), ...(await own.vault.envs()).map(tag('personal'))]
+  },
+  // { scope, id?, name, order?, env? } — создать (без id) или переименовать; общие меняют админ и помощник
   tabPut: (params) => {
     needUnlocked()
     return pick(params && params.scope).putTab(params || {})
@@ -382,7 +389,7 @@ const api = {
     let count = 0
     for (const scope of scopes) {
       const entries = (await live(scope)).map(({ title, site, login, password, note, fields, tabs }) => ({ title, site, login, password, note, fields, tabs }))
-      data[scope] = { entries, tabs: (await pick(scope).tabs()).map(({ id, name }) => ({ id, name })) }
+      data[scope] = { entries, tabs: [...(await pick(scope).tabs()), ...(await pick(scope).envs())].map(({ id, name, env }) => ({ id, name, env: !!env })) }
       count += entries.length
     }
     if (count === 0) throw new Error('Сохранять нечего: записей нет')

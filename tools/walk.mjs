@@ -375,6 +375,7 @@ await main.eval(`([...document.querySelectorAll('[role=tablist] [role=tab]')].fi
 await main.eval(fill(`${ADD} [name=site]`, 'srv.example.com'))
 await main.eval(fill(`${ADD} [name=login]`, 'root'))
 await main.eval(fill(`${ADD} [name=password]`, 'srv-pass'))
+await main.eval(click('[data-role=env-chips] [data-chip=envprod]'))
 const tabAt = Date.now()
 await main.eval(`(document.querySelector('${ADD}').requestSubmit(), true)`)
 await main.until('запись во вкладке', `${text(LIST)}.includes('srv.example.com')`, 10000)
@@ -390,6 +391,27 @@ await b.eval(click('[role=tablist] [data-tab=all]'))
 await main.eval(click('[role=tablist] [data-tab=all]'))
 if (!bTabList.includes('srv.example.com') || bTabList.includes('mail.example.com')) throw new Error('вкладка у b: ' + bTabList)
 say(`своя вкладка: main создал «Сервера» и добавил в неё запись, b увидел через ${bTabMs} мс; во вкладке у b только она`)
+
+// Среда: метка «Прод» видна у b, фильтр оставляет только её; своя среда из окна доходит до b, форма записи при этом не отправляется
+const envRow = `[...document.querySelectorAll('[data-entry]')].some((x) => x.innerText.includes('srv.example.com') && x.innerText.toLowerCase().includes('прод'))`
+await b.until('у b метка «Прод»', envRow, 10000)
+await b.eval(click('[data-env="прод"]'))
+await b.until('у b только прод', `document.querySelectorAll('[data-entry]').length === 1 && ${envRow}`, 5000)
+await b.eval(click('[data-env=all]'))
+const rowsBefore = await main.eval(`document.querySelectorAll('[data-entry]').length`)
+await main.eval(click('[data-role=manage-envs]'))
+await main.until('окно сред', has('dialog[open] [data-tabs-scope=shared] [data-tab-row=envtest]'), 5000)
+await main.eval(fill('dialog[open] [data-tabs-scope=shared] [name=newTab]', 'Демо'))
+await main.eval(`([...document.querySelectorAll('dialog[open] [data-tabs-scope=shared] form')].at(-1).requestSubmit(), true)`)
+await main.until('среда в форме', `${text('[data-role=env-chips]')}.toLowerCase().includes('демо')`, 5000)
+await main.eval(`(document.querySelector('dialog[open]').close(), true)`)
+if ((await main.eval(`document.querySelectorAll('[data-entry]').length`)) !== rowsBefore) throw new Error('новая среда отправила форму записи')
+await b.until(
+  'у b новая среда',
+  `window.__TAURI__.core.invoke('core_call', { method: 'envs' }).then((l) => l.some((e) => e.name === 'Демо' && e.scope === 'shared'))`,
+  20000
+)
+say('среды: у b метка «Прод» и фильтр по ней, своя среда «Демо» дошла')
 
 // Отзыв: main отзывает b в «Участниках» — у b общий сундук стёрт и плашка «отозван», личное на месте;
 // main переехал в новую базу, общие записи в «Что сменить».

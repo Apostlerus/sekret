@@ -15,7 +15,9 @@ const toForm = (e: Entry) => ({
 
 // «Изменить»: сайт, логин, пароль, комментарий и свои поля записи. Прежние значения остаются в истории
 export function EditEntry({ entry }: { entry: Entry }) {
-  const { refresh, tabs } = useVault()
+  const { refresh, tabs, envs } = useVault()
+  // Метка записи одна на вкладки и среды: в форме они порознь
+  const isEnv = (id: string) => envs.some((v) => v.scope === entry.scope && v.id === id)
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(() => toForm(entry))
@@ -75,6 +77,14 @@ export function EditEntry({ entry }: { entry: Entry }) {
             </div>
             <FieldsEditor fields={fields} onChange={setFields} />
             <TabChips tabs={tabs.filter((t) => t.scope === entry.scope)} value={inTabs} onChange={setInTabs} />
+            <TabChips
+              label="Среда:"
+              role="env-chips"
+              single
+              tabs={envs.filter((v) => v.scope === entry.scope)}
+              value={inTabs.filter(isEnv)}
+              onChange={(ids) => setInTabs([...inTabs.filter((id) => !isEnv(id)), ...ids])}
+            />
             <DialogActions>
               <Button variant="ghost" onClick={() => setOpen(false)}>
                 Отмена

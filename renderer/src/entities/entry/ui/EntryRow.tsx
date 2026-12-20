@@ -10,6 +10,7 @@ import s from './EntryRow.module.css'
 export function EntryRow({
   entry,
   site,
+  env,
   login,
   password,
   version,
@@ -18,6 +19,8 @@ export function EntryRow({
 }: {
   entry: Entry
   site: ReactNode
+  // Метка среды: «Прод»
+  env?: ReactNode
   login: ReactNode
   password: ReactNode
   version: ReactNode
@@ -30,7 +33,9 @@ export function EntryRow({
     <div className={s.root} data-entry={entry.id}>
       <LetterBadge text={entryName(entry)} personal={personal} />
       <div className={s.title}>
-        <div className={s.name}>{site}</div>
+        <div className={s.name}>
+          {site} {env}
+        </div>
         {note && (
           <Text size="s" truncate title={note} data-role="note">
             {note}

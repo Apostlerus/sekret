@@ -125,3 +125,9 @@
   background: var(--color-accent-soft);
   color: var(--color-accent);
 }
+
+.tag_danger {
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  color: var(--color-danger);
+  font-weight: var(--font-weight-medium);
+}

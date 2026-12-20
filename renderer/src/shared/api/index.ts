@@ -5,6 +5,7 @@ export type {
   CoreStatus,
   Entry,
   EntryVersion,
+  Env,
   ImportFile,
   ImportItem,
   Field,

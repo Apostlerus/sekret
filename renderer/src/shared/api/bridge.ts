@@ -7,6 +7,7 @@ import type {
   CoreStatus,
   Entry,
   EntryVersion,
+  Env,
   ImportFile,
   InviteCode,
   JoinRequest,
@@ -84,7 +85,9 @@ export const api = {
   createSheet: () => call<{ words: string[] }>('createSheet'),
   tabs: () => call<VaultTab[]>('tabs'),
   // Создать (без id) или переименовать вкладку
-  tabPut: (tab: { scope: Scope; id?: string; name: string }) => call<string>('tabPut', tab),
+  envs: () => call<Env[]>('envs'),
+  // env: true — среда, а не вкладка
+  tabPut: (tab: { scope: Scope; id?: string; name: string; env?: boolean }) => call<string>('tabPut', tab),
   tabDel: (tab: { scope: Scope; id: string }) => call<boolean>('tabDel', tab),
   // Отозвать устройство: сундук переезжает без него. moved — сколько устройств получили новый ключ, left — кто без него
   // all — все устройства этого человека

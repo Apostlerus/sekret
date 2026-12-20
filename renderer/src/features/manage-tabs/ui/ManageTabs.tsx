@@ -19,6 +19,39 @@ export function ManageTabsButton() {
   )
 }
 
+// Среды: прод, стейдж, тест есть сразу; их можно переименовать, убрать и добавить свои.
+// Кнопка стоит внутри формы новой записи, а в окне свои формы, поэтому окно рисует доска, а не кнопка
+export function ManageEnvsButton({ onClick }: { onClick: () => void }) {
+  return (
+    <IconButton label="Среды" size="s" data-role="manage-envs" onClick={onClick}>
+      <PlusIcon />
+    </IconButton>
+  )
+}
+
+export function ManageEnvs({ onClose }: { onClose: () => void }) {
+  const { info, envs } = useVault()
+  const shared = canWrite(info?.role) || canInvite(info?.role)
+  return (
+    <Dialog title="Среды" onClose={onClose} wide>
+      <Text tone="muted" size="s">
+        Среда отмечает запись и сужает список внутри любой вкладки. Пароли она не скрывает: общие записи любой среды видит вся команда.
+      </Text>
+      {shared && (
+        <TabSection
+          env
+          scope="shared"
+          title="Для общих записей"
+          tabs={envs.filter((t) => t.scope === 'shared')}
+          editable={canInvite(info?.role)}
+          readOnlyNote="Общие среды меняют админ и помощник."
+        />
+      )}
+      <TabSection env scope="personal" title="Для личных записей" tabs={envs.filter((t) => t.scope === 'personal')} editable />
+    </Dialog>
+  )
+}
+
 function ManageTabs({ onClose }: { onClose: () => void }) {
   const { info, tabs } = useVault()
   // Общий сундук: вкладки меняют админ и помощник; если общего сундука нет (отозван) — только личные
@@ -43,12 +76,14 @@ function ManageTabs({ onClose }: { onClose: () => void }) {
 }
 
 function TabSection({
+  env = false,
   scope,
   title,
   tabs,
   editable,
   readOnlyNote
 }: {
+  env?: boolean
   scope: Scope
   title: string
   tabs: VaultTab[]
@@ -71,16 +106,17 @@ function TabSection({
       <Heading level={3}>{title}</Heading>
       {tabs.map((t) => (
         <TabRow
-          key={t.id}
+          key={t.id + t.name}
+          env={env}
           tab={t}
           editable={editable}
-          onSave={(n) => act(() => api.tabPut({ scope, id: t.id, name: n }))}
+          onSave={(n) => act(() => api.tabPut({ scope, id: t.id, name: n, env }))}
           onDelete={() => act(() => api.tabDel({ scope, id: t.id }))}
         />
       ))}
       {tabs.length === 0 && (
         <Text tone="muted" size="s">
-          Вкладок пока нет.
+          {env ? 'Сред нет.' : 'Вкладок пока нет.'}
         </Text>
       )}
       {editable ? (
@@ -90,12 +126,17 @@ function TabSection({
             e.preventDefault()
             if (!name.trim()) return
             void act(async () => {
-              await api.tabPut({ scope, name: name.trim() })
+              await api.tabPut({ scope, name: name.trim(), env })
               setName('')
             })
           }}
         >
-          <Input name="newTab" placeholder="Новая вкладка: «Сервера», «Бухгалтерия»" value={name} onChange={(e) => setName(e.target.value)} />
+          <Input
+            name="newTab"
+            placeholder={env ? 'Новая среда: «Демо», «Предпрод»' : 'Новая вкладка: «Сервера», «Бухгалтерия»'}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
           <Button type="submit" icon={<PlusIcon />} disabled={!name.trim()} data-role="add-tab">
             Добавить
           </Button>
@@ -111,7 +152,19 @@ function TabSection({
   )
 }
 
-function TabRow({ tab, editable, onSave, onDelete }: { tab: VaultTab; editable: boolean; onSave: (name: string) => void; onDelete: () => void }) {
+function TabRow({
+  tab,
+  env,
+  editable,
+  onSave,
+  onDelete
+}: {
+  tab: VaultTab
+  env: boolean
+  editable: boolean
+  onSave: (name: string) => void
+  onDelete: () => void
+}) {
   const [name, setName] = useState(tab.name)
   if (!editable) return <Text data-tab-row={tab.id}>{tab.name}</Text>
   return (
@@ -127,7 +180,7 @@ function TabRow({ tab, editable, onSave, onDelete }: { tab: VaultTab; editable: 
       <Button type="submit" variant="ghost" disabled={!name.trim() || name.trim() === tab.name}>
         Переименовать
       </Button>
-      <IconButton label="Убрать вкладку" size="s" data-role="del-tab" onClick={onDelete}>
+      <IconButton label={env ? 'Убрать среду' : 'Убрать вкладку'} size="s" data-role="del-tab" onClick={onDelete}>
         <TrashIcon />
       </IconButton>
     </form>

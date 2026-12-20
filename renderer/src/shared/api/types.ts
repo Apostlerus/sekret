@@ -57,6 +57,9 @@ export interface VaultTab {
   scope: Scope
 }
 
+// Среда: прод, стейдж, тест или своя. Устроена как вкладка, метка записи — в том же поле tabs
+export type Env = VaultTab
+
 // Что показать при запуске: есть ли сундук, задан ли пин-код, введён ли. wait — мс до следующей попытки
 export interface CoreStatus {
   exists: boolean

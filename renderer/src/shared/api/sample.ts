@@ -1,7 +1,7 @@
 // Ядро-образец для витрины UI kit: те же запросы, что у настоящего, данные в памяти страницы.
 // В приложение не попадает: его подключает только app/kit.tsx.
 import type { Backend } from './bridge'
-import type { Entry, JoinRequest, Member, NewEntry, OwnDevice, OwnState, Role, Scope, UpdateStatus, VaultInfo, VaultTab } from './types'
+import type { Entry, Env, JoinRequest, Member, NewEntry, OwnDevice, OwnState, Role, Scope, UpdateStatus, VaultInfo, VaultTab } from './types'
 
 const entryName = (e: Entry) => (e.site || e.title || e.login).replace(/^https?:\/\/(www\.)?/i, '').toLowerCase()
 
@@ -150,6 +150,14 @@ const tabs: VaultTab[] = [
   { id: 'buh', name: 'Бухгалтерия', order: 2, scope: 'shared' }
 ]
 entries[0].tabs = ['buh']
+const envs: Env[] = (['shared', 'personal'] as Scope[]).flatMap((scope) => [
+  { id: 'envprod', name: 'Прод', order: 1, scope },
+  { id: 'envstage', name: 'Стейдж', order: 2, scope },
+  { id: 'envtest', name: 'Тест', order: 3, scope }
+])
+entries[1].tabs = ['envprod']
+entries[2].tabs = ['envstage']
+entries[3].tabs = ['srv', 'envprod']
 
 const members: Member[] = [
   { key: 'k1', role: 'admin', name: 'Владимир, ПК', me: true },
@@ -301,17 +309,22 @@ export function sampleBackend(
           } as T
         case 'tabs':
           return tabs.map((t) => ({ ...t })) as T
+        case 'envs':
+          return envs.map((t) => ({ ...t })) as T
         case 'tabPut': {
-          const t = args?.params as { scope: Scope; id?: string; name: string }
-          const prev = t.id ? tabs.find((x) => x.id === t.id && x.scope === t.scope) : undefined
+          const t = args?.params as { scope: Scope; id?: string; name: string; env?: boolean }
+          const list = t.env ? envs : tabs
+          const prev = t.id ? list.find((x) => x.id === t.id && x.scope === t.scope) : undefined
           if (prev) prev.name = t.name
-          else tabs.push({ id: 't' + Date.now(), name: t.name, order: tabs.length + 1, scope: t.scope })
+          else list.push({ id: 't' + Date.now(), name: t.name, order: list.length + 1, scope: t.scope })
           return (t.id ?? 'new') as T
         }
         case 'tabDel': {
           const t = args?.params as { scope: Scope; id: string }
-          const i = tabs.findIndex((x) => x.id === t.id && x.scope === t.scope)
-          if (i >= 0) tabs.splice(i, 1)
+          for (const list of [tabs, envs]) {
+            const i = list.findIndex((x) => x.id === t.id && x.scope === t.scope)
+            if (i >= 0) list.splice(i, 1)
+          }
           return true as T
         }
         // Отзыв в образце: устройство уходит, общие записи попадают в «Что сменить»
