@@ -1,4 +1,4 @@
-export { countBy, customTab, matches, tabKey, type ScopeFilter } from './model/filter'
+export { countBy, customTab, isVaultTab, matches, tabKey, type ScopeFilter } from './model/filter'
 export { envCounts, envKey, envOf, envTone } from './model/env'
 export { EnvFilter } from './ui/EnvFilter'
 export { TabChips } from './ui/TabChips'

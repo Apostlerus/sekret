@@ -35,7 +35,8 @@
 // Версии до 0.0.19 этих записей не знают: сначала обновить всех, потом подключать вторые устройства.
 //
 // Записи в базе:
-//   { type: 'init', name }                         создатель базы — админ
+//   { type: 'init', name, title }                  создатель базы — админ; title — название сундука
+//   { type: 'vault.name', name }                   админ меняет название сундука
 //   { type: 'join' }                               вход до ролей (до 0.0.11): принимался сам; после roles.on не действует
 //   { type: 'roles.on' }                           админ включает роли в сундуке до 0.0.11
 //   { type: 'member.invite', id, publicKey, role, expires }   одноразовое приглашение (blind-pairing) с ролью
@@ -49,6 +50,13 @@
 //   { type: 'own.shared', key }                    личная база: журнал этого устройства в общем сундуке
 //   { type: 'own.want' }                           личная база: этому устройству нужен код общего сундука
 //   { type: 'own.link', to, code, expires }        личная база: код общего сундука для устройства to
+//   Остальные сундуки (core/vaults.js) называются по id — это person человека в том сундуке: он один у всех его
+//   устройств и не меняется при переездах. Записи — только в личной базе:
+//   { type: 'own.vault', id, key, epoch, name }    у человека есть такой сундук; key и epoch — его нынешняя база
+//   { type: 'own.gone', id }                       человек убрал сундук: со всех своих компьютеров
+//   { type: 'own.wish', id }                       этому устройству нужен код сундука id
+//   { type: 'own.code', to, id, code, expires }    код сундука id для устройства to
+//   { type: 'own.seat', id, key }                  это устройство уже в сундуке id, его журнал там — key
 //   { type: 'device.box', pk }                     открытый ключ ящика устройства: им запечатывают ключ новой эпохи
 //   { type: 'epoch.moved', key, epoch, seals }     сундук переехал; seals — { устройство: печать } (только админ, помощник)
 //   { type: 'epoch.join', key }                    в старой базе: мой журнал в новой — key
@@ -62,15 +70,19 @@
 //   { type: 'tab.del', id }                        убрать вкладку; записи остаются, метка у них просто не показывается
 //                     at — часы автора; back — номер версии, которую вернули (есть, если это возврат)
 //   { type: 'epoch.history', items }               прежние версии записей из прошлой эпохи (только создатель эпохи)
+//   { type: 'entry.tochange', id }                 запись перенесли сюда из другого сундука: пароль там видели, его надо сменить
 //   { type: 'entry.trash', id, at }                в корзину (at — часы того, кто удалил)
 //   { type: 'entry.restore', id }                  из корзины обратно
 //   { type: 'entry.purge', id }                    навсегда: из вида базы; в журнале остаётся зашифрованным до переезда
 // Вид базы:
 //   device/<журнал>   {}                               принятое устройство (писатель Autobase)
 //   member/<журнал>   { role, name, by }               роль: admin, helper, member, viewer; у устройств до ролей записи нет
-//                     person — чьё устройство; shared, want — только в личной базе (см. own.shared, own.want)
+//                     person — чьё устройство; shared, want, seats, wishes — только в личной базе (см. own.*)
 //   invite/<id>       { publicKey, role, expires, by, used }, у приглашения своего устройства role own и person
 //   link/<журнал>     { code, expires }                личная база: код общего сундука для этого устройства
+//   code/<журнал>/<id> { code, expires }               личная база: код сундука id для этого устройства
+//   vault/<id>        { key, epoch, name } или { gone }  личная база: сундуки человека
+//   meta/name         { name }                         название сундука; нет — не называли
 //   box/<журнал>      { pk }                           ящик устройства
 //   revoked/<журнал>  { name, by, at }                 отозванное устройство
 //   join/<журнал>     { key }                          в старой базе: журнал устройства в новой
@@ -180,6 +192,12 @@ const cleanName = (name) =>
     .trim()
     .slice(0, 64)
 
+// Название сундука
+const cleanTitle = (title) =>
+  String(title || '')
+    .trim()
+    .slice(0, 40)
+
 // Роли. Права проверяет каждый компьютер сам в apply: действие без права у всех одинаково не применяется
 const ROLES = ['admin', 'helper', 'helper2', 'member', 'viewer']
 const can = {
@@ -261,6 +279,8 @@ function ownOf(m) {
   if (isKey(m.person)) out.person = m.person
   if (isKey(m.shared)) out.shared = m.shared
   if (m.want === true) out.want = true
+  if (m.seats && typeof m.seats === 'object') out.seats = Object.fromEntries(Object.entries(m.seats).filter(([id, key]) => isKey(id) && isKey(key)))
+  if (Array.isArray(m.wishes)) out.wishes = m.wishes.filter(isKey)
   return out
 }
 
@@ -288,6 +308,7 @@ async function apply(nodes, view, host) {
       await view.put('meta/roles', {})
       await view.put('device/' + writer, {})
       await view.put('member/' + writer, { role: 'admin', name: cleanName(op.name), by: writer })
+      if (cleanTitle(op.title)) await view.put('meta/name', { name: cleanTitle(op.title) })
       continue
     }
 
@@ -312,6 +333,7 @@ async function apply(nodes, view, host) {
         if (!m || !isKey(m.old) || m.old === writer || !ROLES.includes(m.role)) continue
         await view.put('carry/' + m.old, { role: m.role, name: cleanName(m.name), alive: isTime(m.alive) ? m.alive : null, ...ownOf(m) })
       }
+      if (cleanTitle(op.title)) await view.put('meta/name', { name: cleanTitle(op.title) })
       if (isTime(op.alive)) await view.put('alive/' + writer, { at: op.alive })
       if (HANDOVER_MONTHS.includes(op.months)) await view.put('meta/settings', { months: op.months })
       if (op.recovery && isKey(op.recovery.sign))
@@ -383,6 +405,7 @@ async function apply(nodes, view, host) {
       await view.del('box/' + op.key)
       await view.del('alive/' + op.key)
       await view.del('link/' + op.key)
+      for await (const { key } of view.createReadStream({ gt: `code/${op.key}/`, lt: `code/${op.key}0` })) await view.del(key)
       // Писателем Autobase он остаётся (removeWriter внутри apply закрывает вид базы у всех), но его записи
       // не применяются: роли у него больше нет. А старая база после отзыва брошена — сундук переезжает
       continue
@@ -413,6 +436,11 @@ async function apply(nodes, view, host) {
       await view.put('device/' + op.key, {})
       await view.put('member/' + op.key, { role: carriedRole, name, by: writer, ...own })
       await view.del('carry/' + op.old)
+      continue
+    }
+
+    if (op.type === 'vault.name') {
+      if (can.admin(role) && cleanTitle(op.name)) await view.put('meta/name', { name: cleanTitle(op.name) })
       continue
     }
 
@@ -488,6 +516,41 @@ async function apply(nodes, view, host) {
       if (!isKey(op.to) || typeof op.code !== 'string' || op.code.length > 1000 || (await view.get('device/' + op.to)) === null) continue
       if ((await personOf(view, op.to)) !== (await personOf(view, writer))) continue
       await view.put('link/' + op.to, { code: op.code, expires: Number(op.expires) || 0 })
+      continue
+    }
+
+    if (op.type === 'own.vault') {
+      if (!isKey(op.id) || !isKey(op.key)) continue
+      const prev = await view.get('vault/' + op.id)
+      const epoch = Number.isSafeInteger(op.epoch) && op.epoch >= 0 ? op.epoch : 0
+      // Отставшее устройство не возвращает прежнюю базу
+      if (prev !== null && (prev.value.gone || prev.value.epoch >= epoch)) continue
+      await view.put('vault/' + op.id, { key: op.key, epoch, name: cleanTitle(op.name) })
+      continue
+    }
+
+    if (op.type === 'own.gone') {
+      if (isKey(op.id)) await view.put('vault/' + op.id, { gone: true })
+      continue
+    }
+
+    if (op.type === 'own.wish' || op.type === 'own.seat') {
+      const me = await view.get('member/' + writer)
+      if (me === null || !isKey(op.id)) continue
+      const { seats = {}, wishes = [] } = me.value
+      const rest = wishes.filter((id) => id !== op.id)
+      if (op.type === 'own.wish') await view.put('member/' + writer, { ...me.value, wishes: [...rest, op.id].slice(-64) })
+      else if (isKey(op.key)) {
+        await view.put('member/' + writer, { ...me.value, wishes: rest, seats: { ...seats, [op.id]: op.key } })
+        await view.del(`code/${writer}/${op.id}`)
+      }
+      continue
+    }
+
+    if (op.type === 'own.code') {
+      if (!isKey(op.to) || !isKey(op.id) || typeof op.code !== 'string' || op.code.length > 1000 || (await view.get('device/' + op.to)) === null) continue
+      if ((await personOf(view, op.to)) !== (await personOf(view, writer))) continue
+      await view.put(`code/${op.to}/${op.id}`, { code: op.code, expires: Number(op.expires) || 0 })
       continue
     }
 
@@ -630,6 +693,11 @@ async function apply(nodes, view, host) {
       continue
     }
 
+    if (op.type === 'entry.tochange') {
+      if (can.write(role) && typeof op.id === 'string' && (await view.get('entry/' + op.id)) !== null) await view.put('tochange/' + op.id, { done: false })
+      continue
+    }
+
     if (op.type === 'epoch.history') {
       const init = await view.get('meta/init')
       if (init === null || init.value.by !== writer || !Array.isArray(op.items)) continue
@@ -730,6 +798,7 @@ class Vault {
     this.asking = null
     this.timer = null
     this.admin = {}
+    this.title = ''
   }
 
   get stateFile() {
@@ -758,10 +827,12 @@ class Vault {
   // По приглашению сундук открывается не сразу: устройство ждёт, пока его пустят (info().waiting)
   // words — 24 слова листа восстановления вместо приглашения
   // viaOwn — вместо приглашения: код общего сундука придёт из личной базы (link)
-  async open(invite = null, { blind, name = '', words = null, viaOwn = false } = {}) {
+  // title — название нового сундука или, с viaOwn, того, которого ждём
+  async open(invite = null, { blind, name = '', words = null, viaOwn = false, title = '', again = false } = {}) {
     if (this.base !== null || this.candidate !== null || this.asking !== null) return this.info()
     // Отозвали, или сундук переехал без ключа для этого устройства: базы нет, ждём нового приглашения
     const known = this.readState()
+    this.title = (known && known.title) || cleanTitle(title)
     if (this.own) this.network = known ? !!known.net : !!invite
     if (known && (known.revoked || known.orphan)) {
       this.state = known
@@ -783,9 +854,9 @@ class Vault {
         state = { key: null, joined: false, pending: { sheet: hex(sealed.value), name: cleanName(name) } }
       } else if (invite) {
         parseInvite(invite)
-        state = { key: null, joined: false, pending: { invite: String(invite).trim(), name: cleanName(name) } }
+        state = { key: null, joined: false, pending: { invite: String(invite).trim(), name: cleanName(name), again: !!again } }
       } else {
-        state = { key: null, joined: true, name: cleanName(name) }
+        state = { key: null, joined: true, name: cleanName(name), title: cleanTitle(title) }
         encryptionKey = hex(crypto.randomBytes(32))
         fresh = true
       }
@@ -1020,7 +1091,7 @@ class Vault {
     // Сундук до пин-кода: открытый ключ ещё лежит в старых файлах базы. Уплотняем её сразу, чтобы их не осталось
     if (migrated) await this.store.storage.compact({ reclaim: true })
 
-    if (fresh) await base.append({ type: 'init', name: state.name || '' })
+    if (fresh) await base.append({ type: 'init', name: state.name || '', ...(state.title ? { title: state.title } : {}) })
     this.attach(base)
     await this.refreshRole()
     // Сундук до ролей: админ включает их, и вход по старому приглашению закрывается
@@ -1144,7 +1215,17 @@ class Vault {
     if (this.prev) await this.closePrev()
     // Секрет ящика — под ключ новой эпохи; открытый ключ тот же
     const box = keys ? { pk: hex(keys.pk), sk: hex(secretSeal(keys.sk, next.encryptionKey)), for: hex(next.key) } : null
-    this.state = { key: hex(next.key), joined, ns, box, prev: { key: hex(old.key), ns: this.state.ns || null } }
+    const was = [...(this.state.was || []), hex(old.key)].slice(-50)
+    this.state = {
+      key: hex(next.key),
+      joined,
+      ns,
+      box,
+      was,
+      person: this.state.person,
+      title: this.state.title,
+      prev: { key: hex(old.key), ns: this.state.ns || null }
+    }
     this.writeState()
     if (hold) {
       this.state.prev.until = this.now() + REVOKED_HOLD
@@ -1250,6 +1331,8 @@ class Vault {
     const past = []
     for await (const { value } of old.view.createReadStream({ gt: 'history/', lt: 'history0' })) past.push(value)
     const stars = await this.stars()
+    const title = await old.view.get('meta/name')
+    const vaults = await this.ownVaults()
     const tabs = await this.storedTabs()
     const mine = await old.view.get('member/' + me)
     const myRole = handover ? 'admin' : this.role
@@ -1262,6 +1345,7 @@ class Vault {
       prev: hex(old.key),
       role: myRole,
       name: mine ? mine.value.name : '',
+      title: title ? title.value.name : '',
       ...ownOf(mine ? mine.value : {}),
       person: myPerson,
       members,
@@ -1275,6 +1359,7 @@ class Vault {
     for (let i = 0; i < entries.length; i += 100) await next.append({ type: 'epoch.carry', entries: entries.slice(i, i + 100) })
     for (let i = 0; i < past.length; i += 100) await next.append({ type: 'epoch.history', items: past.slice(i, i + 100) })
     for (let i = 0; i < stars.length; i += 200) await next.append({ type: 'star', ids: stars.slice(i, i + 200), on: true })
+    for (const v of vaults) await next.append(v.gone ? { type: 'own.gone', id: v.id } : { type: 'own.vault', ...v })
     await next.update()
     const sealed = JSON.stringify({ key: hex(next.key), encryptionKey })
     for (const m of members) {
@@ -1341,18 +1426,21 @@ class Vault {
   async rejoin(invite, { blind, name }) {
     if (!this.state || !(this.state.revoked || this.state.orphan)) throw new Error('Сундук на этом устройстве есть: входить заново не нужно')
     parseInvite(invite)
+    const { title } = this
     await this.closeAll()
     fs.rmSync(path.join(this.dir, 'store'), { recursive: true, force: true })
     fs.rmSync(this.stateFile, { force: true })
     this.state = null
-    return this.open(invite, { blind, name })
+    return this.open(invite, { blind, name, title, again: true })
   }
 
   // Стереть общий сундук с диска (отозвали, или переезд без ключа для меня). Личная база — в своей папке, её не трогаем
   async wipe(mark) {
+    const { title, person } = this.state
     await this.closeAll()
     fs.rmSync(path.join(this.dir, 'store'), { recursive: true, force: true })
-    this.state = mark
+    // person — чтобы не попросить этот сундук у своего другого компьютера снова
+    this.state = { ...mark, title, person }
     this.writeState()
   }
 
@@ -1362,7 +1450,47 @@ class Vault {
     const init = await this.base.view.get('meta/init')
     this.revokedNames = init && init.value.revoked ? init.value.revoked : []
     this.epochNo = init && init.value.epoch ? init.value.epoch : 0
+    await this.refreshTitle()
     if (this.network) await this.refreshAdmin(init)
+  }
+
+  // Название и свой person держим и в state.json: они нужны, когда базы уже нет (отозвали)
+  async refreshTitle() {
+    const name = await this.base.view.get('meta/name')
+    const me = hex(this.base.local.key)
+    const person = this.role === null ? this.state.person : await personOf(this.base.view, me)
+    this.title = name ? name.value.name : this.title
+    if (this.state.title === this.title && this.state.person === person) return
+    this.state.title = this.title
+    this.state.person = person
+    this.writeState()
+  }
+
+  // Кто я в этом сундуке: одно и то же на всех моих компьютерах, до приёма — null
+  person() {
+    return (this.state && this.state.person) || null
+  }
+
+  // Это ли база сундука, нынешняя или прежняя
+  knows(key) {
+    return !!this.state && (this.state.key === key || (this.state.was || []).includes(key))
+  }
+
+  async setTitle(title) {
+    await this.refreshRole()
+    if (!can.admin(this.role)) throw new Error('Название сундука меняет админ')
+    if (!cleanTitle(title)) throw new Error('У сундука нужно название')
+    await this.base.append({ type: 'vault.name', name: cleanTitle(title) })
+    await this.base.update()
+    await this.settle()
+    return true
+  }
+
+  // Личная база: сундуки человека, [{ id, key, epoch, name }] или { id, gone }
+  async ownVaults() {
+    const out = []
+    for await (const { key, value } of this.base.view.createReadStream({ gt: 'vault/', lt: 'vault0' })) out.push({ id: key.slice('vault/'.length), ...value })
+    return out
   }
 
   // Всё про права админа для окна: срок, заявка, лист, восстановление
@@ -1546,8 +1674,8 @@ class Vault {
     for await (const { key } of this.base.view.createReadStream({ gt: 'device/', lt: 'device0' })) {
       const id = key.slice('device/'.length)
       const member = await this.base.view.get('member/' + id)
-      const { name = '', person = id, shared = null, want = false } = member ? member.value : {}
-      out.push({ key: id, role: await roleOf(this.base.view, id), name, me: id === me, person, shared, want })
+      const { name = '', person = id, shared = null, want = false, seats = {}, wishes = [] } = member ? member.value : {}
+      out.push({ key: id, role: await roleOf(this.base.view, id), name, me: id === me, person, shared, want, seats, wishes })
     }
     // Ещё не переехали в эту эпоху: роль и имя перенесены, устройство примут, когда оно появится в сети
     for await (const { key, value } of this.base.view.createReadStream({ gt: 'carry/', lt: 'carry0' }))
@@ -1559,7 +1687,9 @@ class Vault {
         moving: true,
         person: value.person || key.slice('carry/'.length),
         shared: value.shared || null,
-        want: !!value.want
+        want: !!value.want,
+        seats: value.seats || {},
+        wishes: value.wishes || []
       })
     // Устройства одного человека — рядом
     const order = (m) => ROLES.indexOf(m.role)
@@ -1578,10 +1708,13 @@ class Vault {
     const peers = this.swarm ? this.swarm.connections.size : 0
     // revoked — доступ отозвали; orphan — сундук переехал без ключа для этого устройства. Сундук стёрт, нужно новое приглашение
     if (this.state && (this.state.revoked || this.state.orphan))
-      return { waiting: false, revoked: !!this.state.revoked, orphan: !!this.state.orphan, writable: false, role: null, peers, length: 0 }
+      return { waiting: false, title: this.title, revoked: !!this.state.revoked, orphan: !!this.state.orphan, writable: false, role: null, peers, length: 0 }
     if (!this.base)
       return {
         waiting: true,
+        title: this.title,
+        // Вход заново после отзыва: остальное на этом компьютере уже есть
+        again: !!(this.state && this.state.pending && this.state.pending.again),
         name: this.state ? (this.state.pending || {}).name || '' : '',
         recovering: this.asking !== null,
         own: this.wantsLink(),
@@ -1593,6 +1726,7 @@ class Vault {
       }
     return {
       waiting: false,
+      title: this.title,
       writable: this.base.writable,
       role: this.role,
       peers,
@@ -1665,6 +1799,11 @@ class Vault {
     if (batch.length > 0) await this.base.append(batch)
     await this.base.update()
     return entries.length
+  }
+
+  // Запись пришла из другого сундука, где её пароль видели: в «Что сменить»
+  async markChange(id) {
+    await this.note({ type: 'entry.tochange', id })
   }
 
   async needWrite() {

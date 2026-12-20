@@ -23,9 +23,10 @@ export function ExportCopy() {
 
 function ExportDialog({ onClose }: { onClose: () => void }) {
   useHoldLock()
-  const { entries } = useVault()
+  const { entries, vaults } = useVault()
+  const places = [{ scope: 'personal', label: 'Личные' }, ...vaults.map((v) => ({ scope: v.scope, label: vaults.length > 1 ? v.label : 'Общие' }))]
   const count = (scope: Scope) => entries.filter((e) => e.scope === scope && !e.trashed).length
-  const [take, setTake] = useState({ personal: count('personal') > 0, shared: count('shared') > 0 })
+  const [take, setTake] = useState<Scope[]>(() => places.map((p) => p.scope).filter((x) => count(x) > 0))
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
   const [error, setError] = useState('')
@@ -38,10 +39,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     setBusy(true)
     setError('')
     try {
-      const { text, count } = await api.exportCopy(
-        (['personal', 'shared'] as const).filter((x) => take[x]),
-        password
-      )
+      const { text, count } = await api.exportCopy(take, password)
       const path = await api.saveCopy(`Секретница ${new Date().toLocaleDateString('sv-SE')}.sekret`, text)
       if (path) setSaved({ path, count })
     } catch (e) {
@@ -80,20 +78,16 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
         }}
       >
         <div className={s.row}>
-          <Checkbox
-            label={`Личные: ${count('personal')}`}
-            name="personal"
-            checked={take.personal}
-            disabled={!count('personal')}
-            onChange={(e) => setTake({ ...take, personal: e.target.checked })}
-          />
-          <Checkbox
-            label={`Общие: ${count('shared')}`}
-            name="shared"
-            checked={take.shared}
-            disabled={!count('shared')}
-            onChange={(e) => setTake({ ...take, shared: e.target.checked })}
-          />
+          {places.map((p) => (
+            <Checkbox
+              key={p.scope}
+              label={`${p.label}: ${count(p.scope)}`}
+              name={p.scope}
+              checked={take.includes(p.scope)}
+              disabled={!count(p.scope)}
+              onChange={(e) => setTake(e.target.checked ? [...take, p.scope] : take.filter((x) => x !== p.scope))}
+            />
+          ))}
         </div>
         <PasswordField
           name="copyPassword"
@@ -121,7 +115,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
           <Button variant="ghost" onClick={onClose}>
             Отмена
           </Button>
-          <Button type="submit" variant="primary" disabled={busy || (!take.personal && !take.shared)} data-role="export-save">
+          <Button type="submit" variant="primary" disabled={busy || take.length === 0} data-role="export-save">
             {busy ? 'Сохраняем…' : 'Сохранить…'}
           </Button>
         </DialogActions>

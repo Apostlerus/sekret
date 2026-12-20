@@ -53,7 +53,7 @@ export function OwnDevices() {
   return (
     <div className={s.column}>
       <Text tone="muted" size="s">
-        Личные записи видны на всех ваших компьютерах и больше нигде: у команды их нет. К общему сундуку новый компьютер подключится сам, с вашей ролью.
+        Личные записи видны на всех ваших компьютерах и больше нигде: у команды их нет. К вашим сундукам новый компьютер подключится сам, с вашими ролями.
       </Text>
       <div data-role="device-list">
         {devices.map((d) => (
@@ -64,9 +64,13 @@ export function OwnDevices() {
                 {d.name || 'без имени'}
                 {d.me ? ' (этот компьютер)' : ''}
               </Text>
-              {(d.moving || !d.inShared) && (
+              {(d.moving || !d.inShared || d.missing.length > 0) && (
                 <Text tone="muted" size="s">
-                  {d.moving ? 'получит новый ключ, когда появится в сети' : 'в общем сундуке его нет'}
+                  {d.moving
+                    ? 'получит новый ключ, когда появится в сети'
+                    : !d.inShared
+                      ? 'первого сундука этого компьютера на нём нет'
+                      : 'ещё не дошли сундуки: ' + d.missing.map((t) => `«${t || 'без названия'}»`).join(', ')}
                 </Text>
               )}
             </div>
@@ -114,8 +118,12 @@ export function OwnDevices() {
                 const d = removing
                 setRemoving(null)
                 void act(async () => {
-                  const { shared } = await api.deviceRevoke(d.key)
-                  toast(shared === 'ask' ? 'От личных записей отключён. Из общего сундука его отзовёт админ или помощник: скажите им' : 'Компьютер отключён')
+                  const { ask } = await api.deviceRevoke(d.key)
+                  toast(
+                    ask.length > 0
+                      ? `От личных записей отключён. Из сундуков его отзовёт админ или помощник, скажите им: ${ask.map((t) => `«${t}»`).join(', ')}`
+                      : 'Компьютер отключён'
+                  )
                 })
               }}
             >
@@ -188,7 +196,7 @@ function JoinDialog({ onClose }: { onClose: () => void }) {
         <Text>На другом своём компьютере откройте «Настройки», раздел «Мои устройства», и нажмите «Добавить компьютер». Код введите сюда.</Text>
         <Input mono name="deviceJoinCode" placeholder="my-…" value={code} onChange={(e) => setCode(e.target.value)} autoFocus />
         <Text tone="muted" size="s">
-          Личные записи двух компьютеров сложатся вместе, повторов не будет. Общий сундук здесь останется прежним.
+          Личные записи двух компьютеров сложатся вместе, повторов не будет. Сундуки обоих компьютеров появятся на обоих.
         </Text>
         {error && (
           <Text tone="danger" size="s" data-role="device-join-error">

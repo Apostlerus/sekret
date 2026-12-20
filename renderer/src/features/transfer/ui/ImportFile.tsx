@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { canWrite } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { api, type ImportFile, type ImportItem, type Scope } from '@/shared/api'
 import { plural, useHoldLock } from '@/shared/lib'
@@ -126,17 +127,18 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
-// Что взять из файла. Уже имеющиеся записи не предлагаем; общие из копии отмечены, только если общий сундук пуст
+// Что взять из файла. Уже имеющиеся записи не предлагаем; записи сундуков из копии отмечены, только если сундук здесь пуст
 function ChooseEntries({ file, onClose }: { file: ImportFile; onClose: () => void }) {
-  const { entries, refresh } = useVault()
+  const { entries, vaults, refresh } = useVault()
+  const places = vaults.filter((v) => canWrite(v.role))
   const toast = useToast()
   const copy = file.source === 'copy'
   const [scope, setScope] = useState<Scope>('personal')
-  const target = (x: ImportItem) => x.own ?? scope
+  const target = (x: ImportItem) => (x.part === null ? null : file.parts[x.part].scope) ?? scope
   const fresh = (x: ImportItem) => !x.dup.includes(target(x))
   const [chosen, setChosen] = useState(() => {
-    const sharedEmpty = !entries.some((e) => e.scope === 'shared' && !e.trashed)
-    return new Set(file.items.filter((x) => x.own !== 'shared' || sharedEmpty).map((x) => x.i))
+    const empty = (to: Scope) => !entries.some((e) => e.scope === to && !e.trashed)
+    return new Set(file.items.filter((x) => target(x) === 'personal' || empty(target(x))).map((x) => x.i))
   })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -145,12 +147,10 @@ function ChooseEntries({ file, onClose }: { file: ImportFile; onClose: () => voi
   const picked = items.filter((x) => chosen.has(x.i))
   const dups = file.items.length - items.length
   const cut = picked.filter((x) => x.cut).length
-  const groups: { own: Scope | null; title: string }[] = copy
-    ? [
-        { own: 'personal', title: 'Личные' },
-        { own: 'shared', title: 'Общие' }
-      ]
-    : [{ own: null, title: 'Все' }]
+  const partTitle = (p: ImportFile['parts'][number]) => (p.scope === 'personal' ? 'Личные' : p.title || 'Общие')
+  const groups = copy ? file.parts.map((p, part) => ({ part: part as number | null, title: partTitle(p) })) : [{ part: null, title: 'Все' }]
+  // Сундука из копии здесь нет (или это CSV): куда класть, выбирает человек
+  const homeless = items.some((x) => x.part === null || file.parts[x.part].scope === null)
 
   const toggle = (list: ImportItem[], on: boolean) => {
     const next = new Set(chosen)
@@ -188,21 +188,21 @@ function ChooseEntries({ file, onClose }: { file: ImportFile; onClose: () => voi
         В файле {records(file.items.length)}.{dups > 0 && ` Уже есть: ${dups}, их не предлагаем.`}
         {file.empty > 0 && ` Пустых строк пропущено: ${file.empty}.`}
       </Text>
-      {!copy && (
+      {homeless && (
         <div className={s.row}>
-          <Text>Куда</Text>
+          <Text>{copy ? 'Сундуки, которых здесь нет, — куда' : 'Куда'}</Text>
           <Select
             name="importScope"
             value={scope}
             onChange={(e) => {
               const next = e.target.value as Scope
               setScope(next)
-              // В общее — только то, что отметят сами: в выгрузке браузера личные пароли лежат вперемешку с рабочими
-              setChosen(new Set(next === 'shared' ? [] : file.items.map((x) => x.i)))
+              // В сундук — только то, что отметят сами: в выгрузке браузера личные пароли лежат вперемешку с рабочими
+              if (!copy) setChosen(new Set(next === 'personal' ? file.items.map((x) => x.i) : []))
             }}
             options={[
               { value: 'personal', label: 'Личное, видно только вам' },
-              { value: 'shared', label: 'Общее, увидит вся команда' }
+              ...places.map((v) => ({ value: v.scope, label: vaults.length > 1 ? `«${v.label}», увидят его участники` : 'Общее, увидит вся команда' }))
             ]}
           />
         </div>
@@ -211,14 +211,14 @@ function ChooseEntries({ file, onClose }: { file: ImportFile; onClose: () => voi
         <>
           <div className={s.row}>
             {groups.map((g) => {
-              const list = items.filter((x) => x.own === g.own)
+              const list = items.filter((x) => x.part === g.part)
               if (list.length === 0) return null
               const n = list.filter((x) => chosen.has(x.i)).length
               return (
                 <Checkbox
-                  key={g.title}
+                  key={g.part ?? 'csv'}
                   label={`${g.title}: ${n} из ${list.length}`}
-                  data-role={'import-all-' + (g.own ?? 'csv')}
+                  data-role={'import-all-' + (g.part === null ? 'csv' : (file.parts[g.part].scope ?? 'part' + g.part))}
                   checked={n === list.length}
                   onChange={(e) => toggle(list, e.target.checked)}
                 />
@@ -235,7 +235,9 @@ function ChooseEntries({ file, onClose }: { file: ImportFile; onClose: () => voi
                   <span className={s.item}>
                     {x.site || 'без сайта'}{' '}
                     <Text size="s" tone="muted">
-                      {[x.login, x.note, x.own === 'shared' && 'общее'].filter(Boolean).join(' · ')}
+                      {[x.login, x.note, x.part !== null && file.parts[x.part].scope !== 'personal' && partTitle(file.parts[x.part]).toLowerCase()]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </Text>
                   </span>
                 }

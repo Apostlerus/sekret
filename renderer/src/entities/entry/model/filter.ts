@@ -1,8 +1,9 @@
 import type { Entry, Scope } from '@/shared/api'
 
-// Вкладка над списком: все записи, только общие, только личные или корзина
-// Своя вкладка — 'tab:<общее или личное>:<id>'
-export type ScopeFilter = 'all' | Scope | 'trash' | 'change' | `tab:${Scope}:${string}`
+// Вкладка над списком: 'all', 'trash', 'change' («Что сменить») или сундук (Scope).
+// Своя вкладка — 'tab:<сундук>:<id>'
+export type ScopeFilter = string
+export const isVaultTab = (tab: ScopeFilter) => !['all', 'trash', 'change'].includes(tab) && !tab.startsWith('tab:')
 
 export const tabKey = (scope: Scope, id: string): ScopeFilter => `tab:${scope}:${id}`
 // Своя вкладка из значения фильтра: { scope, id } или null
@@ -19,7 +20,7 @@ export const matches = (e: Entry, tab: ScopeFilter, query: string) => {
   } else if (tab === 'change') {
     if (!e.change || e.trashed) return false
   } else if (tab === 'trash' ? !e.trashed : e.trashed) return false
-  if ((tab === 'shared' || tab === 'personal') && e.scope !== tab) return false
+  if (isVaultTab(tab) && e.scope !== tab) return false
   const q = query.trim().toLowerCase()
   if (!q) return true
   // Ищем и по своим полям: по названию поля, а у открытых полей — и по значению
@@ -31,8 +32,7 @@ export const countBy = (entries: Entry[]) => {
   const live = entries.filter((e) => !e.trashed)
   return {
     all: live.length,
-    shared: live.filter((e) => e.scope === 'shared').length,
-    personal: live.filter((e) => e.scope === 'personal').length,
+    in: (scope: Scope) => live.filter((e) => e.scope === scope).length,
     trash: entries.length - live.length,
     // «Что сменить»: сколько всего и сколько уже сменили
     change: live.filter((e) => e.change).length,

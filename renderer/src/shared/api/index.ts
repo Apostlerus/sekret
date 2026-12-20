@@ -20,5 +20,6 @@ export type {
   UnlockResult,
   UpdateStatus,
   VaultInfo,
+  VaultSummary,
   VaultTab
 } from './types'

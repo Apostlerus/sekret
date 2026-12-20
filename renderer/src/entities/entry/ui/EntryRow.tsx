@@ -11,6 +11,7 @@ export function EntryRow({
   entry,
   site,
   env,
+  where,
   login,
   password,
   version,
@@ -21,6 +22,8 @@ export function EntryRow({
   site: ReactNode
   // Метка среды: «Прод»
   env?: ReactNode
+  // Из какого сундука, если их несколько
+  where?: ReactNode
   login: ReactNode
   password: ReactNode
   version: ReactNode
@@ -42,7 +45,7 @@ export function EntryRow({
           </Text>
         )}
         <Text tone="muted" size="s" truncate>
-          {personal ? <Tag tone="personal">личное</Tag> : null} {entry.trashed ? `удалено ${when(entry.trashed.at)} · ${entry.trashed.by}` : version}
+          {personal ? <Tag tone="personal">личное</Tag> : where} {entry.trashed ? `удалено ${when(entry.trashed.at)} · ${entry.trashed.by}` : version}
         </Text>
       </div>
       <div className={s.cell}>{login}</div>

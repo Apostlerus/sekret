@@ -1,6 +1,7 @@
 // Что отдаёт ядро (core/main.js) и окно Tauri (src-tauri/src). Имена полей — как в ядре.
 
-export type Scope = 'shared' | 'personal'
+// Где лежит запись: 'personal' — личные, 'shared' — первый сундук, 'v…' — остальные сундуки (core/vaults.js)
+export type Scope = string
 
 // Своё поле записи сверх логина и пароля: токен, ключ API, заметка. secret — показывать точками
 export interface Field {
@@ -99,6 +100,12 @@ export interface AdminState {
 // rejected — почему не пустили); role — роль этого устройства
 export interface VaultInfo {
   waiting: boolean
+  // Название сундука; пусто — не называли
+  title?: string
+  // Ждём входа заново после отзыва: остальное на этом компьютере уже открыто
+  again?: boolean
+  // Все сундуки этого компьютера, первый — первым. Поля выше — о первом
+  vaults?: VaultSummary[]
   name?: string
   rejected?: string | null
   // Ждём не «Пустить», а любого участника в сети: вход по листу восстановления
@@ -122,6 +129,9 @@ export interface VaultInfo {
   mine?: OwnState
 }
 
+// Один сундук. broken — не открылся при запуске
+export type VaultSummary = VaultInfo & { scope: Scope; broken?: boolean }
+
 // Личная база и связь со своими устройствами (core/own.js)
 export interface OwnState {
   waiting: boolean
@@ -133,13 +143,14 @@ export interface OwnState {
   joining: { name: string; rejected: string | null; waiting: boolean } | null
 }
 
-// Своё устройство: inShared — есть ли оно в общем сундуке
+// Своё устройство: inShared — есть ли оно в первом сундуке, missing — названия остальных, которых на нём ещё нет
 export interface OwnDevice {
   key: string
   name: string
   me: boolean
   moving: boolean
   inShared: boolean
+  missing: string[]
 }
 
 // Что нашлось в файле для загрузки (core/transfer.js). Паролей здесь нет: они ждут в ядре
@@ -148,8 +159,8 @@ export interface ImportItem {
   site: string
   login: string
   note: string
-  // Раздел записи в копии Секретницы; у CSV его нет
-  own: Scope | null
+  // Раздел копии (номер в parts); у CSV его нет
+  part: number | null
   // В каких разделах такая запись уже есть
   dup: Scope[]
   // Слишком длинная: обрежется
@@ -161,6 +172,8 @@ export interface ImportFile {
   at: number | null
   // Пустых строк пропущено
   empty: number
+  // Разделы копии: scope — куда пойдут записи, null — такого сундука здесь нет, выбирает человек
+  parts: { title: string; scope: Scope | null }[]
   items: ImportItem[]
 }
 
@@ -181,8 +194,10 @@ export interface JoinRequest {
   key: string
   name: string
   role: Role
-  // Просится своё устройство в личные записи, а не человек в общий сундук
+  // Просится своё устройство в личные записи, а не человек в сундук
   own?: boolean
+  // В какой сундук
+  scope?: Scope
 }
 
 // Одноразовый код приглашения; expires — до какого времени (мс)
@@ -209,6 +224,6 @@ export interface UpdateStatus {
 export type CoreEvent =
   | { event: 'update'; data: VaultInfo | null }
   | { event: 'requests'; data: JoinRequest[] }
-  | { event: 'peers'; data: number }
+  | { event: 'peers'; data: { scope: Scope; peers: number } }
   | { event: 'stopped' }
   | { event: 'ready' }

@@ -8,11 +8,12 @@
 // Запуск: bare core/main.js <папка данных>
 // Под Node тоже запускается (так работают проверки): node core/main.js <папка данных>
 const fs = require('fs')
+const crypto = require('hypercore-crypto')
 const path = require('path')
-const Vault = require('./vault')
-const parseInviteOrThrow = Vault.parseInvite
+const { parseInvite } = require('./vault')
 const { parseWords } = require('./recovery')
 const { Pin } = require('./pin')
+const { Vaults, ROOT } = require('./vaults')
 const { Own, isOwnCode, parseOwnCode } = require('./own')
 const { sealCopy, copyOf, openCopy, readCsv, sameKey, tooBig } = require('./transfer')
 
@@ -101,18 +102,26 @@ function emit(event, data) {
     }, 50)
   )
 }
-const vault = new Vault(dir, (event, data) => {
+// Сундуки (core/vaults.js). vault — первый: с него начинается Секретница на этом компьютере
+const vaults = new Vaults(dir, (event, data, scope) => {
   if (event === 'update') own.changed()
-  emit(event, data)
+  emit(event, event === 'peers' ? { scope, peers: data } : data)
 })
+const vault = vaults.root
 // Личная база и свои устройства (core/own.js). Личная база создаётся сама при первом открытии
-const own = new Own(dir, vault, emit)
-const pick = (scope) => (scope === 'personal' ? own.vault : vault)
-const requestsNow = () => [...own.vault.requestList().map((r) => ({ ...r, own: true })), ...vault.requestList()]
+const own = new Own(dir, vaults, emit)
+// scope: 'personal' — личные записи, 'shared' или ничего — первый сундук, 'v…' — остальные
+const pick = (scope) => (scope === 'personal' ? own.vault : vaults.get(scope))
+const scopesNow = () => [...vaults.all().map((v) => v.scope), 'personal']
+const requestsNow = () => [
+  ...own.vault.requestList().map((r) => ({ ...r, own: true })),
+  ...vaults.all().flatMap(({ scope, vault: v }) => v.requestList().map((r) => ({ ...r, scope })))
+]
 function infoNow() {
   const info = { ...vault.info(), mine: own.info() }
-  // «Что сменить»: отозванные из общего сундука и свои отключённые устройства
-  info.changeAfter = [...new Set([...(info.changeAfter || []), ...own.vault.revokedNames])]
+  info.vaults = vaults.all().map(({ scope, vault: v }) => ({ ...v.info(), scope, broken: vaults.broken.has(scope) }))
+  // «Что сменить»: отозванные из сундуков и свои отключённые устройства
+  info.changeAfter = [...new Set([...info.vaults.flatMap((v) => v.changeAfter || []), ...own.vault.revokedNames])]
   // Новое своё устройство: сначала ждём личную базу, потом общий сундук. Отказать могут на первом шаге
   if (info.waiting && info.own) return { ...info, rejected: info.mine.rejected || info.rejected }
   return info
@@ -125,22 +134,23 @@ const pin = new Pin(dir)
 let unlocked = false
 let opened = false
 
-async function openBoth(invite = null, name = '', words = null) {
+async function openAll(invite = null, name = '', words = null) {
   const blind = pin.blind()
   // Код своего устройства: личная база придёт по нему, общий сундук — через неё
   const code = isOwnCode(invite) ? invite : null
-  await vault.open(code ? null : invite, { blind, name, words, viaOwn: !!code })
+  await vaults.openRoot(code ? null : invite, { blind, name, words, viaOwn: !!code })
+  const whole = await vaults.openMore()
   await own.open({ blind, code, name })
   opened = true
-  // После смены пин-кода Autobase при открытии перешифровал ключи обоих сундуков новым ключом
-  pin.rotated()
+  // После смены пин-кода Autobase при открытии перешифровал ключи сундуков новым ключом. Какой-то не открылся —
+  // его ключ ещё под старым, прежний ключ не забываем
+  if (whole) pin.rotated()
   return infoNow()
 }
 
 // Файл, который сейчас загружают: записи ждут здесь, пока человек выбирает, что взять. Замок и отмена стирают
 let incoming = null
 
-const SCOPES = ['personal', 'shared']
 const live = async (scope) => (await pick(scope).list()).filter((e) => !e.trashed)
 
 // Вкладки и среды из копии: с тем же названием — они, нет — новые. Кому нельзя или места нет — запись останется без вкладки
@@ -162,6 +172,15 @@ async function tabsFrom(scope, wanted) {
 }
 
 // Заявка — от своего устройства в личную базу, а не от человека в общий сундук
+const asksIn = (params) => {
+  const found = vaults.all().find(({ vault: v }) => v.requestList().some((r) => r.key === (params && params.key)))
+  return found ? found.vault : vault
+}
+// Одно и то же из всех сундуков и личной базы, с пометкой scope
+async function gather(read) {
+  const lists = await Promise.all(scopesNow().map(async (scope) => (await read(pick(scope))).map((x) => ({ ...x, scope }))))
+  return lists.flat()
+}
 const mineAsks = (params) => own.vault.requestList().some((r) => r.key === (params && params.key))
 
 function needUnlocked() {
@@ -176,11 +195,11 @@ const api = {
   // Новый сундук или вход по приглашению; params.pin — пин-код этого устройства
   open: async (params) => {
     if (vault.exists()) throw new Error('Сундук на этом устройстве уже есть')
-    if (params && params.invite) isOwnCode(params.invite) ? parseOwnCode(params.invite) : parseInviteOrThrow(params.invite)
+    if (params && params.invite) isOwnCode(params.invite) ? parseOwnCode(params.invite) : parseInvite(params.invite)
     if (params && params.words) parseWords(params.words)
     pin.useDevice(params && params.device)
     pin.create(params && params.pin)
-    const info = await openBoth(params && params.invite, params && params.name, params && params.words)
+    const info = await openAll(params && params.invite, params && params.name, params && params.words)
     unlocked = true
     return info
   },
@@ -190,7 +209,7 @@ const api = {
     if (pin.exists()) throw new Error('Пин-код уже задан')
     pin.useDevice(params && params.device)
     pin.create(params && params.pin)
-    const info = await openBoth()
+    const info = await openAll()
     unlocked = true
     return info
   },
@@ -200,7 +219,7 @@ const api = {
     const res = pin.verify(params && params.pin)
     if (!res.ok) return res
     if (!opened) pin.upgrade(params.pin)
-    const info = opened ? infoNow() : await openBoth()
+    const info = opened ? infoNow() : await openAll()
     unlocked = true
     return { ok: true, info }
   },
@@ -214,11 +233,12 @@ const api = {
   changePin: async (params) => {
     needUnlocked()
     pin.useDevice(params && params.device)
+    if (vaults.broken.size > 0) throw new Error('Один из сундуков не открылся: перезапустите Секретницу, потом меняйте пин-код')
     const res = pin.change(params && params.old, params && params.pin)
     if (!res.ok) return res
-    await Promise.allSettled([vault.close(), own.close()])
+    await Promise.allSettled([vaults.close(), own.close()])
     opened = false
-    await openBoth()
+    await openAll()
     emit('update')
     return { ok: true }
   },
@@ -226,9 +246,10 @@ const api = {
   // приглашению, личные пропадут. Только из заблокированного состояния
   reset: async () => {
     if (unlocked) throw new Error('Сначала заблокируйте Секретницу')
-    await Promise.allSettled([vault.close(), own.close()])
+    await Promise.allSettled([vaults.close(), own.close()])
     fs.rmSync(dir, { recursive: true, force: true })
     own.load()
+    vaults.load()
     pin.key = null
     opened = false
     return true
@@ -264,10 +285,72 @@ const api = {
     needUnlocked()
     return pick(params && params.scope).putBack(params && params.id, params && params.version)
   },
-  // Роли и вход (core/vault.js): приглашение с ролью, заявки на вход, участники
+  // Перенести запись в другой сундук или в личные: { scope, id, to }. Там — новая запись без прежних версий (они могли
+  // быть не для тех глаз), здесь — в корзине. Из сундука её пароль уже видели, поэтому на новом месте — «Что сменить»
+  move: async (params) => {
+    needUnlocked()
+    const { scope, id, to } = params || {}
+    const from = pick(scope)
+    const target = pick(to)
+    if (from === target) throw new Error('Запись уже здесь')
+    await from.needWrite()
+    await target.needWrite()
+    const entry = (await from.list()).find((e) => e.id === id)
+    if (!entry || entry.trashed) throw new Error('Такой записи уже нет')
+    const keyOf = (t) => (t.env ? 'среда ' : 'вкладка ') + t.name.toLowerCase()
+    const names = new Map([...(await from.tabs()), ...(await from.envs())].map((t) => [t.id, keyOf(t)]))
+    const there = new Map([...(await target.tabs()), ...(await target.envs())].map((t) => [keyOf(t), t.id]))
+    const newId = crypto.randomBytes(8).toString('hex')
+    const { at: _at, ...rest } = entry
+    await target.putMany([{ ...rest, newId, tabs: entry.tabs.map((t) => there.get(names.get(t))).filter(Boolean) }])
+    if (from !== own.vault) await target.markChange(newId)
+    await from.mark('entry.trash', id)
+    const stars = await own.vault.stars()
+    if (stars.includes(id)) {
+      await own.vault.star([newId], true)
+      await own.vault.star([id], false)
+    }
+    return newId
+  },
+  // Сундуки: создать { title }, войти в чужой { invite, name } или по листу восстановления { words, name }, назвать { scope, title }, убрать { scope }
+  vaultCreate: async (params) => {
+    needUnlocked()
+    const title = String((params && params.title) || '').trim()
+    if (!title) throw new Error('У сундука нужно название')
+    const scope = await vaults.add({ title, name: await own.name() })
+    own.changed()
+    emit('update')
+    return scope
+  },
+  vaultJoin: async (params) => {
+    needUnlocked()
+    const invite = params && params.invite
+    if (isOwnCode(invite)) throw new Error('Это код своего устройства: его вводят в «Настройках», в разделе «Мои устройства»')
+    const words = (params && params.words) || null
+    if (words) parseWords(words)
+    else parseInvite(invite)
+    const scope = await vaults.add({
+      invite: words ? null : String(invite).trim(),
+      words,
+      name: String((params && params.name) || '').trim() || (await own.name())
+    })
+    emit('update')
+    return scope
+  },
+  vaultName: (params) => {
+    needUnlocked()
+    return vaults.get(params && params.scope).setTitle(params && params.title)
+  },
+  vaultRemove: async (params) => {
+    needUnlocked()
+    await own.removeVault(params && params.scope)
+    emit('update')
+    return true
+  },
+  // Роли и вход (core/vault.js): приглашение с ролью, заявки на вход, участники. params.scope — в каком сундуке
   invite: (params) => {
     needUnlocked()
-    return vault.invite(params && params.role)
+    return vaults.get(params && params.scope).invite(params && params.role)
   },
   requests: () => {
     needUnlocked()
@@ -275,25 +358,25 @@ const api = {
   },
   admit: (params) => {
     needUnlocked()
-    return mineAsks(params) ? own.vault.admit(params.key) : vault.admit(params && params.key)
+    return mineAsks(params) ? own.vault.admit(params.key) : asksIn(params).admit(params.key)
   },
   refuse: (params) => {
     needUnlocked()
-    return mineAsks(params) ? own.vault.refuse(params.key) : vault.refuse(params && params.key)
+    return mineAsks(params) ? own.vault.refuse(params.key) : asksIn(params).refuse(params.key)
   },
-  members: () => {
+  members: (params) => {
     needUnlocked()
-    return vault.members()
+    return vaults.get(params && params.scope).members()
   },
   setRole: (params) => {
     needUnlocked()
-    return vault.setRole(params && params.key, params && params.role)
+    return vaults.get(params && params.scope).setRole(params && params.key, params && params.role)
   },
   // Отозвать устройство: сундук переезжает в новую базу без него. { moved, left } — сколько устройств получили ключ
   // новой базы и кто остался без него (устройства без ящика: не обновлены)
   revoke: (params) => {
     needUnlocked()
-    return vault.revoke(params && params.key, !!(params && params.all))
+    return vaults.get(params && params.scope).revoke(params && params.key, !!(params && params.all))
   },
   // Свои устройства (core/own.js): список, код для нового, отключить, подключить этот компьютер к другому своему
   devices: () => {
@@ -326,43 +409,47 @@ const api = {
   rejoin: async (params) => {
     needUnlocked()
     if (isOwnCode(params && params.invite)) throw new Error('Это код своего устройства: его вводят в «Настройках», в разделе «Мои устройства»')
-    return vault.rejoin(params && params.invite, { blind: pin.blind(), name: params && params.name })
+    const gone = vaults.get(params && params.scope)
+    parseInvite(params && params.invite)
+    if (!gone.info().revoked && !gone.info().orphan) throw new Error('Сундук на этом устройстве есть: входить заново не нужно')
+    // Прежнее место в сундуке своим компьютерам больше не нужно
+    vaults.skip(gone.person())
+    return gone.rejoin(params.invite, { blind: pin.blind(), name: params && params.name })
   },
   // Передача прав админа: срок молчания (месяцев, 0 — не передавать), заявка помощника и её подтверждение через 14 дней
   setHandover: (params) => {
     needUnlocked()
-    return vault.setHandover(params && params.months)
+    return vaults.get(params && params.scope).setHandover(params && params.months)
   },
-  claim: () => {
+  claim: (params) => {
     needUnlocked()
-    return vault.claim()
+    return vaults.get(params && params.scope).claim()
   },
-  confirmClaim: () => {
+  confirmClaim: (params) => {
     needUnlocked()
-    return vault.confirmClaim()
+    return vaults.get(params && params.scope).confirmClaim()
   },
   // Новый лист восстановления: { words } — 24 слова, показать один раз
-  createSheet: () => {
+  createSheet: (params) => {
     needUnlocked()
-    return vault.createSheet()
+    return vaults.get(params && params.scope).createSheet()
   },
-  // Имя устройства: одно и то же в общем сундуке и среди своих
+  // Имя устройства: одно и то же во всех сундуках и среди своих
   setName: async (params) => {
     needUnlocked()
     if (own.vault.base) await own.vault.setName(params && params.name)
-    return vault.setName(params && params.name)
+    for (const { vault: v } of vaults.all()) if (v.base && (await v.accepted())) await v.setName(params && params.name)
+    return true
   },
   // Свои вкладки: общие (вкладки команды) и личные (видны только вам). [{ id, name, order, scope }]
   tabs: async () => {
     needUnlocked()
-    const tag = (scope) => (t) => ({ ...t, scope })
-    return [...(await vault.tabs()).map(tag('shared')), ...(await own.vault.tabs()).map(tag('personal'))]
+    return gather((v) => v.tabs())
   },
   // Среды: прод, стейдж, тест и свои. Устроены как вкладки, метка записи — в том же поле tabs
   envs: async () => {
     needUnlocked()
-    const tag = (scope) => (t) => ({ ...t, scope })
-    return [...(await vault.envs()).map(tag('shared')), ...(await own.vault.envs()).map(tag('personal'))]
+    return gather((v) => v.envs())
   },
   // { scope, id?, name, order?, env? } — создать (без id) или переименовать; общие меняют админ и помощник
   tabPut: (params) => {
@@ -375,9 +462,8 @@ const api = {
   },
   list: async () => {
     needUnlocked()
-    const tag = (scope) => (e) => ({ ...e, scope })
     const stars = new Set(await own.vault.stars())
-    const all = [...(await vault.list()).map(tag('shared')), ...(await own.vault.list()).map(tag('personal'))].map((e) => ({ ...e, star: stars.has(e.id) }))
+    const all = (await gather((v) => v.list())).map((e) => ({ ...e, star: stars.has(e.id) }))
     // В списке запись видна по сайту; у старых записей без сайта — по названию
     const name = (e) => (e.site || e.title || e.login).replace(/^https?:\/\/(www\.)?/i, '').toLowerCase()
     // Избранное — сверху
@@ -391,19 +477,27 @@ const api = {
   // Копия в файл (core/transfer.js): { scopes, password } → { text, count }. Корзина в копию не входит
   exportCopy: async (params) => {
     needUnlocked()
-    const scopes = SCOPES.filter((s) => params && Array.isArray(params.scopes) && params.scopes.includes(s))
-    const data = { at: Date.now() }
+    const scopes = scopesNow().filter((s) => params && Array.isArray(params.scopes) && params.scopes.includes(s))
+    // Первый сундук и личные — под своими именами, как до 0.0.23, остальные — списком more
+    const data = { at: Date.now(), more: [] }
     let count = 0
     for (const scope of scopes) {
       const entries = (await live(scope)).map(({ title, site, login, password, note, fields, tabs }) => ({ title, site, login, password, note, fields, tabs }))
-      data[scope] = { entries, tabs: [...(await pick(scope).tabs()), ...(await pick(scope).envs())].map(({ id, name, env }) => ({ id, name, env: !!env })) }
+      const part = {
+        title: pick(scope).title,
+        entries,
+        tabs: [...(await pick(scope).tabs()), ...(await pick(scope).envs())].map(({ id, name, env }) => ({ id, name, env: !!env }))
+      }
+      if (scope === ROOT || scope === 'personal') data[scope] = part
+      else data.more.push(part)
       count += entries.length
     }
     if (count === 0) throw new Error('Сохранять нечего: записей нет')
     return { text: sealCopy(data, params.password), count }
   },
   // Прочитать файл: { text, password? } → { needPassword } или { source, at, empty, items }. Пароли в окно не уходят;
-  // own — раздел записи в копии (у CSV нет), dup — в каких разделах такая запись уже есть, cut — не поместится целиком
+  // part — раздел копии, из которого запись (номер в parts, у CSV нет); parts — [{ title, scope }], scope — куда она пойдёт
+  // (сундук с тем же названием) или null — выбирает человек; dup — в каких разделах такая запись уже есть, cut — не поместится
   importRead: async (params) => {
     needUnlocked()
     incoming = null
@@ -414,52 +508,59 @@ const api = {
       if (!params.password) return { needPassword: true }
       const data = openCopy(file, params.password)
       if (data === null) throw new Error('Пароль копии не подходит')
-      const entries = SCOPES.flatMap((s) => (data[s] ? data[s].entries.map((e) => ({ ...e, own: s })) : []))
-      next = { source: 'copy', at: data.at, empty: 0, entries, tabs: { personal: data.personal?.tabs ?? [], shared: data.shared?.tabs ?? [] } }
-    } else next = { ...readCsv(text), at: null, tabs: null }
+      const byTitle = (title) => vaults.all().find(({ scope, vault: v }) => scope !== ROOT && title && v.base && v.title.toLowerCase() === title.toLowerCase())
+      const parts = [
+        ...(data.personal ? [{ ...data.personal, title: '', scope: 'personal' }] : []),
+        ...(data.shared ? [{ ...data.shared, scope: ROOT }] : []),
+        ...(data.more || []).map((p) => ({ ...p, scope: byTitle(p.title)?.scope ?? null }))
+      ]
+      next = { source: 'copy', at: data.at, empty: 0, entries: parts.flatMap((p, part) => p.entries.map((e) => ({ ...e, part }))), parts }
+    } else next = { ...readCsv(text), at: null, parts: [] }
     const have = {}
-    for (const s of SCOPES) have[s] = new Set((await live(s)).map(sameKey))
+    for (const s of scopesNow()) have[s] = new Set((await live(s)).map(sameKey))
     const seen = new Set()
     const items = next.entries.map((e, i) => {
       const key = sameKey(e)
       // Повтор внутри самого файла
-      const twice = seen.has((e.own || '') + key)
-      seen.add((e.own || '') + key)
+      const place = (e.part ?? '') + ' ' + key
+      const twice = seen.has(place)
+      seen.add(place)
       return {
         i,
         site: e.site || e.title || '',
         login: e.login,
         note: e.note,
-        own: e.own || null,
-        dup: SCOPES.filter((s) => twice || have[s].has(key)),
+        part: e.part ?? null,
+        dup: scopesNow().filter((s) => twice || have[s]?.has(key)),
         cut: tooBig(e)
       }
     })
     needUnlocked()
     incoming = next
-    return { source: next.source, at: next.at, empty: next.empty, items }
+    return { source: next.source, at: next.at, empty: next.empty, parts: next.parts.map(({ title, scope }) => ({ title, scope })), items }
   },
-  // Взять выбранное: { items: [i], scope } — scope нужен только CSV, записи копии идут в свои разделы
+  // Взять выбранное: { items: [i], scope } — scope для CSV и для разделов копии, которым здесь места нет
   importPut: async (params) => {
     needUnlocked()
     if (!incoming) throw new Error('Файл уже закрыт: выберите его снова')
-    const { entries, tabs } = incoming
+    const { entries, parts } = incoming
     const chosen = [...new Set(params && params.items)].map((i) => entries[i]).filter(Boolean)
     const groups = new Map()
     for (const e of chosen) {
-      const scope = e.own || (params.scope === 'shared' ? 'shared' : 'personal')
-      if (!groups.has(scope)) groups.set(scope, [])
-      groups.get(scope).push(e)
+      const scope = parts[e.part]?.scope || params.scope || 'personal'
+      const group = scope + ' ' + (e.part ?? '')
+      if (!groups.has(group)) groups.set(group, { scope, tabs: parts[e.part]?.tabs, list: [] })
+      groups.get(group).list.push(e)
     }
     // Сначала проверить права во всех разделах, чтобы не загрузить половину
-    for (const scope of groups.keys()) await pick(scope).needWrite()
+    for (const { scope } of groups.values()) await pick(scope).needWrite()
     let count = 0
-    for (const [scope, list] of groups) {
+    for (const { scope, tabs, list } of groups.values()) {
       const used = new Set(list.flatMap((e) => e.tabs || []))
       const ids = tabs
         ? await tabsFrom(
             scope,
-            tabs[scope].filter((t) => used.has(t.id))
+            tabs.filter((t) => used.has(t.id))
           )
         : new Map()
       count += await pick(scope).putMany(list.map((e) => ({ ...e, tabs: (e.tabs || []).map((t) => ids.get(t)).filter(Boolean) })))
@@ -478,7 +579,7 @@ const api = {
 let closing = null
 function shutdown() {
   if (closing) return closing
-  closing = Promise.allSettled([vault.close(), own.close()]).finally(async () => {
+  closing = Promise.allSettled([vaults.close(), own.close()]).finally(async () => {
     await allWritten()
     if (isBare) Bare.exit(0)
     else process.exit(0)

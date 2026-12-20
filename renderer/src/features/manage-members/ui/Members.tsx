@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { assignable, canInvite, isAdmin, ROLE_LABEL } from '@/entities/member'
-import { useVault } from '@/entities/vault'
+import { usePickVault, useVault } from '@/entities/vault'
 import { api, type Member, type Role } from '@/shared/api'
 import { Button, Dialog, DialogActions, Input, LetterBadge, Select, Text, UsersIcon, useToast } from '@/shared/ui'
 import s from './Members.module.css'
@@ -19,28 +19,31 @@ export function MembersButton() {
 }
 
 function MembersDialog({ onClose }: { onClose: () => void }) {
-  const { info, refresh, entries } = useVault()
+  const { refresh, entries } = useVault()
+  const { vault, pick } = usePickVault()
+  const scope = vault?.scope ?? 'shared'
   const toast = useToast()
   const [members, setMembers] = useState<Member[] | null>(null)
   const [name, setName] = useState('')
   const [revoking, setRevoking] = useState<Member | null>(null)
-  const admin = isAdmin(info?.role)
+  const admin = isAdmin(vault?.role)
   // Отзывают админ и помощник; админа — никто, помощника — только админ, себя — нельзя
   const devicesOf = (m: Member) => (members ?? []).filter((x) => x.person === m.person)
   const iAm = members?.find((m) => m.me)?.person
   // Своё другое устройство отключают в «Настройках», вместе с личными записями
   const own = (m: Member) => !m.me && m.person === iAm
-  const mayRevoke = (m: Member) => !own(m) && canInvite(info?.role) && !m.me && !m.moving && m.role !== 'admin' && (admin || !m.role.startsWith('helper'))
-  const seen = entries.filter((e) => e.scope === 'shared').length
+  const mayRevoke = (m: Member) => !own(m) && canInvite(vault?.role) && !m.me && !m.moving && m.role !== 'admin' && (admin || !m.role.startsWith('helper'))
+  const seen = entries.filter((e) => e.scope === scope).length
 
   const load = async () => {
-    const list = await api.members()
+    const list = await api.members(scope)
     setMembers(list)
     setName(list.find((m) => m.me)?.name ?? '')
   }
   useEffect(() => {
+    setMembers(null)
     load().catch((e) => toast(String(e)))
-  }, [])
+  }, [scope])
 
   const act = async (fn: () => Promise<unknown>, done: string) => {
     try {
@@ -56,13 +59,14 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
   const revoke = (m: Member, all: boolean) => {
     setRevoking(null)
     void act(async () => {
-      const r = await api.revoke(m.key, all)
+      const r = await api.revoke(scope, m.key, all)
       if (r.left.length > 0) toast('Без нового ключа остались: ' + r.left.join(', ') + '. Им нужно новое приглашение')
     }, 'Доступ отозван, сундук переехал')
   }
 
   return (
-    <Dialog title="Участники сундука" onClose={onClose} wide>
+    <Dialog title={pick ? `Участники: ${vault?.label}` : 'Участники сундука'} onClose={onClose} wide>
+      {pick}
       <div className={s.list} data-role="member-list">
         {members?.map((m) => (
           <div key={m.key} className={s.row} data-member={m.key}>
@@ -82,8 +86,8 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
               <Select
                 name="memberRole"
                 value={m.role}
-                onChange={(e) => act(() => api.setRole(m.key, e.target.value as Role), 'Роль изменена')}
-                options={assignable(info?.role).map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
+                onChange={(e) => act(() => api.setRole(scope, m.key, e.target.value as Role), 'Роль изменена')}
+                options={assignable(vault?.role).map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
               />
             ) : (
               <Text data-role="role">{ROLE_LABEL[m.role]}</Text>
@@ -106,7 +110,7 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
         <Dialog title={'Отозвать доступ: ' + (revoking.name || 'устройство ' + revoking.key.slice(0, 8))} onClose={() => setRevoking(null)}>
           <Text data-role="revoke-warning">
             Этот человек мог видеть {seen} {plural(seen, 'пароль', 'пароля', 'паролей')}. Стереть их у него нельзя — их надо сменить: список появится во вкладке
-            «Что сменить».
+            «Что сменить».{pick && ' Из остальных сундуков его отзывают отдельно.'}
           </Text>
           <DialogActions>
             <Button variant="ghost" onClick={() => setRevoking(null)}>

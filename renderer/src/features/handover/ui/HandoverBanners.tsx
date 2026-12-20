@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useVault } from '@/entities/vault'
+import { useVault, type Vault } from '@/entities/vault'
 import { api } from '@/shared/api'
 import { Banner, Button, Dialog, DialogActions, Text, useToast } from '@/shared/ui'
 import s from './Handover.module.css'
@@ -7,15 +7,22 @@ import s from './Handover.module.css'
 const day = (at: number) => new Date(at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
 const SEEN = 'sekret.recoveredSeen'
 
-// Полосы о правах админа: можно заявить, заявка ждёт, нужен помощник, права восстановлены по листу
+// Полосы о правах админа: можно заявить, заявка ждёт, нужен помощник, права восстановлены по листу. У каждого сундука свои
 export function HandoverBanners() {
-  const { info, refresh } = useVault()
+  const { vaults } = useVault()
+  return vaults.map((v) => <VaultHandover key={v.scope} vault={v} where={vaults.length > 1 ? v.label : ''} />)
+}
+
+function VaultHandover({ vault, where }: { vault: Vault; where: string }) {
+  const { refresh } = useVault()
+  const titled = (title: string) => (where ? `${where}: ${title[0].toLowerCase()}${title.slice(1)}` : title)
+  const seenKey = vault.scope === 'shared' ? SEEN : `${SEEN}:${vault.scope}`
   const toast = useToast()
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [seen, setSeen] = useState(localStorage.getItem(SEEN))
-  const admin = info?.admin
-  if (!admin || info?.revoked || info?.orphan) return null
+  const [seen, setSeen] = useState(localStorage.getItem(seenKey))
+  const admin = vault.admin
+  if (!admin) return null
   const { claim, recovered } = admin
 
   const act = async (fn: () => Promise<unknown>, done: string) => {
@@ -35,7 +42,7 @@ export function HandoverBanners() {
     <div className={s.root} data-role="handover">
       {admin.canClaim && (
         <Banner
-          title="Админ давно не появлялся"
+          title={titled('Админ давно не появлялся')}
           action={
             <Button onClick={() => setAsking(true)} data-role="claim">
               Принять права админа
@@ -46,23 +53,23 @@ export function HandoverBanners() {
         </Banner>
       )}
       {claim?.ahead && !claim.mine && (
-        <Banner tone="danger" title="Часы помощника спешат">
+        <Banner tone="danger" title={titled('Часы помощника спешат')}>
           <Text size="s">Заявка на права админа помечена временем, которое ещё не наступило. Спросите у того, кто её подал, и у админа.</Text>
         </Banner>
       )}
       {claim && !claim.mine && (
-        <Banner title={`${claim.name || 'Помощник'}: заявка на права админа`}>
+        <Banner title={(where ? where + ': ' : '') + `${claim.name || 'Помощник'}: заявка на права админа`}>
           <Text size="s">Админ давно не появлялся. Передача — не раньше {day(claim.readyAt)}. Если админ откроет Секретницу, заявка снимется сама.</Text>
         </Banner>
       )}
       {claim?.mine && (
         <Banner
-          title="Вы заявили права админа"
+          title={titled('Вы заявили права админа')}
           action={
             <Button
               variant="primary"
               disabled={busy || !claim.ready || !claim.witness}
-              onClick={() => act(api.confirmClaim, 'Теперь вы админ. Сундук переехал в новую базу')}
+              onClick={() => act(() => api.confirmClaim(vault.scope), 'Теперь вы админ. Сундук переехал в новую базу')}
               data-role="claim-confirm"
             >
               Стать админом
@@ -79,7 +86,7 @@ export function HandoverBanners() {
         </Banner>
       )}
       {admin.needHelper && (
-        <Banner tone="danger" title="Назначьте помощника">
+        <Banner tone="danger" title={titled('Назначьте помощника')}>
           <Text size="s">
             Прежний админ пропал, и права перешли к вам. Чтобы сундук не остался без хозяина снова, назначьте помощника в «Участниках» или пригласите человека.
           </Text>
@@ -87,12 +94,12 @@ export function HandoverBanners() {
       )}
       {recovered && seen !== recovered.key && (
         <Banner
-          title={recovered.oldMe ? 'Это устройство больше не админ' : 'Права админа восстановлены по листу'}
+          title={titled(recovered.oldMe ? 'Это устройство больше не админ' : 'Права админа восстановлены по листу')}
           action={
             <Button
               variant="ghost"
               onClick={() => {
-                localStorage.setItem(SEEN, recovered.key)
+                localStorage.setItem(seenKey, recovered.key)
                 setSeen(recovered.key)
               }}
               data-role="recovered-seen"
@@ -123,7 +130,7 @@ export function HandoverBanners() {
               variant="primary"
               onClick={() => {
                 setAsking(false)
-                void act(api.claim, 'Заявка подана')
+                void act(() => api.claim(vault.scope), 'Заявка подана')
               }}
               data-role="claim-send"
             >

@@ -6,7 +6,7 @@ import { RecoverySheet } from '@/features/recovery-sheet'
 import { ExportCopy, ImportFileButton } from '@/features/transfer'
 import { SkinPicker } from '@/features/switch-skin'
 import { isAdmin } from '@/entities/member'
-import { useVault } from '@/entities/vault'
+import { usePickVault } from '@/entities/vault'
 import { api } from '@/shared/api'
 import { CLEAR_AFTER_OPTIONS, clearAfterSeconds, LOCK_AFTER_OPTIONS, lockAfterMinutes, setClearAfterSeconds, setLockAfterMinutes } from '@/shared/lib'
 import { Button, Dialog, Heading, IconButton, Select, SettingsIcon, Text } from '@/shared/ui'
@@ -88,17 +88,22 @@ function SettingsDialog({ unlocked, onClose }: { unlocked: boolean; onClose: () 
   )
 }
 
-// Только у админа общего сундука: лист восстановления и срок передачи прав
+// Только у админа сундука: лист восстановления и срок передачи прав
 function AdminSections() {
-  const { info } = useVault()
-  if (!isAdmin(info?.role)) return null
+  const { vault, pick } = usePickVault((v) => isAdmin(v.role))
+  if (!vault) return null
   return (
     <>
+      {pick && (
+        <Section title="Права админа" hint="У каждого сундука свои лист и срок">
+          {pick}
+        </Section>
+      )}
       <Section title="Лист восстановления" hint="На случай, если компьютер сломается">
-        <RecoverySheet />
+        <RecoverySheet key={vault.scope} vault={vault} />
       </Section>
       <Section title="Передача прав админа" hint="На случай, если вы пропадёте">
-        <HandoverTerm />
+        <HandoverTerm vault={vault} />
       </Section>
     </>
   )

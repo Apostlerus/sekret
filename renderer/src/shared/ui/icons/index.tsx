@@ -48,6 +48,12 @@ export const QrIcon = () => (
   </Icon>
 )
 
+export const MoveIcon = () => (
+  <Icon>
+    <path d="M4 12h13M12 6.5l5.5 5.5-5.5 5.5M21 5v14" />
+  </Icon>
+)
+
 export const DiceIcon = () => (
   <Icon>
     <rect x="4" y="4" width="16" height="16" rx="3" />

@@ -27,6 +27,7 @@ export {
   InviteIcon,
   KeyIcon,
   LockIcon,
+  MoveIcon,
   PaletteIcon,
   PlusIcon,
   QrIcon,

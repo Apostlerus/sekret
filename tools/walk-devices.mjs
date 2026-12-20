@@ -98,7 +98,7 @@ const openSettings = async (p) => {
   await p.eval(click('[data-role=settings]'))
   await p.until('раздел устройств', has('[data-role=device-list],[data-role=device-joining]'), 5000)
 }
-const closeAll = (p) => p.eval(`[...document.querySelectorAll('dialog[open]')].reverse().forEach((d) => d.close()), true`)
+const closeAll = (p) => p.eval(`[...document.querySelectorAll('dialog[open]')].reverse().forEach((d) => d.dispatchEvent(new Event('cancel'))), true`)
 const getCode = async (p) => {
   await openSettings(p)
   await p.until('кнопка готова', `!document.querySelector('[data-role=device-add]').disabled`, 10000)
@@ -172,6 +172,16 @@ say('main: «' + (await connect(main)) + '»')
 await b.until('открылся', has(LIST), 60000)
 await b.until('обе записи', `${text(LIST)}.includes('lichnoe.example') && ${text(LIST)}.includes('obshee.example')`, 30000)
 say(`b: обе записи через ${Date.now() - t} мс после кода, статус «${await b.eval(text('[data-role=status]'))}»`)
+// Второй сундук, созданный на одном своём компьютере, приходит на другой сам
+const prod = await call(main, 'vaultCreate', { title: 'Прод' })
+await add(main, 'prod.example', prod)
+const prodAt = Date.now()
+await b.until(
+  '«Прод» у b',
+  `[...document.querySelectorAll('[role=tablist] [role=tab]')].some((t) => t.innerText.toLowerCase().startsWith('прод')) && ${text(LIST)}.includes('prod.example')`,
+  90000
+)
+say(`b: сундук «Прод» с записью пришёл сам через ${Date.now() - prodAt} мс`)
 await openSettings(b)
 await b.until('два устройства', `document.querySelectorAll('[data-device]').length === 2`, 20000)
 say('b, список: «' + flat(await b.eval(text('[data-role=device-list]'))) + '»')
@@ -183,7 +193,12 @@ say('main: «' + flat(await main.eval(text('[data-role=personal-off]'))).slice(0
 await closeAll(b)
 await b.until('b на месте', `${text(LIST)}.includes('lichnoe.example')`, 20000)
 await b.until('Что сменить', has('[role=tablist] [data-tab=change]'), 10000)
-if ((await call(main, 'list')).length) throw new Error('у main остались записи')
+// Сундуки отзываются по очереди: первый уже стёрт, «Прод» следом
+const goneAt = Date.now()
+await main.until('у main не осталось записей', `window.__TAURI__.core.invoke('core_call', { method: 'list' }).then((l) => l.length === 0)`, 60000)
+const off = (await call(main, 'info')).vaults.filter((v) => v.revoked).length
+if (off !== 2) throw new Error('отозвано сундуков: ' + off)
+say(`main: стёрты оба сундука, последний ещё через ${Date.now() - goneAt} мс`)
 await main.eval(click('[data-role=personal-renew]'))
 await main.until('плашка ушла', '!' + has('[data-role=personal-off]'), 10000)
 say('main: «Начать заново» работает')

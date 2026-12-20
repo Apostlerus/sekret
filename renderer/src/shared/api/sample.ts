@@ -145,6 +145,38 @@ if (demo)
     recovered: demo === 'recovered' || demo === 'old' ? recoveredOf(demo === 'old') : null
   })
 
+// Несколько сундуков: kit.html?app&one — один; &off — «Семья» отозвана
+const solo = location.search.includes('one')
+info.vaults = [
+  { ...info, scope: 'shared', title: solo ? '' : 'Команда' },
+  ...(solo
+    ? []
+    : [
+        { ...info, scope: 'vprod', title: 'Прод', role: 'viewer' as Role, peers: 1, length: 12 },
+        { ...info, scope: 'vfam', title: 'Семья', peers: 0, length: 5, revoked: location.search.includes('off') }
+      ])
+]
+if (!solo)
+  for (const [id, scope, site] of [
+    ['v1', 'vprod', 'db.prod.example:5432'],
+    ['v2', 'vprod', 'console.cloud.example'],
+    ['v3', 'vfam', 'gosuslugi.ru']
+  ])
+    entries.push({
+      id,
+      scope,
+      title: '',
+      site,
+      login: 'root',
+      password: 'ochen-tayno-' + id,
+      note: '',
+      fields: [],
+      tabs: [],
+      trashed: null,
+      version: 1,
+      by: '3799c76d'
+    })
+
 const tabs: VaultTab[] = [
   { id: 'srv', name: 'Сервера', order: 1, scope: 'shared' },
   { id: 'buh', name: 'Бухгалтерия', order: 2, scope: 'shared' }
@@ -152,7 +184,7 @@ const tabs: VaultTab[] = [
 entries[0].tabs = ['buh']
 entries[0].star = true
 entries[0].fields = [{ name: 'Код 2FA', value: 'otpauth://totp/?secret=JBSWY3DPEHPK3PXP', secret: true }]
-const envs: Env[] = (['shared', 'personal'] as Scope[]).flatMap((scope) => [
+const envs: Env[] = (['shared', 'vprod', 'vfam', 'personal'] as Scope[]).flatMap((scope) => [
   { id: 'envprod', name: 'Прод', order: 1, scope },
   { id: 'envstage', name: 'Стейдж', order: 2, scope },
   { id: 'envtest', name: 'Тест', order: 3, scope }
@@ -169,12 +201,12 @@ const members: Member[] = [
   { key: 'k4', role: 'viewer', name: 'Подрядчик', me: false }
 ]
 const requests: JoinRequest[] = [
-  { key: 'k5', name: 'Мария, ноутбук', role: 'member' },
+  { key: 'k5', name: 'Мария, ноутбук', role: 'member', scope: 'shared' },
   ...(location.search.includes('owndevice') ? [{ key: 'd3', name: 'Владимир, дача', role: 'admin' as Role, own: true }] : [])
 ]
 const devices: OwnDevice[] = [
-  { key: 'd1', name: 'Владимир, ПК', me: true, moving: false, inShared: true },
-  { key: 'd2', name: 'Владимир, ноутбук', me: false, moving: false, inShared: true }
+  { key: 'd1', name: 'Владимир, ПК', me: true, moving: false, inShared: true, missing: [] },
+  { key: 'd2', name: 'Владимир, ноутбук', me: false, moving: false, inShared: true, missing: ['Семья'] }
 ]
 
 export function sampleBackend(
@@ -220,9 +252,33 @@ export function sampleBackend(
         case 'open':
         case 'setPin':
         case 'info':
-          return info as T
+          return { ...info, vaults: info.vaults!.map((v) => ({ ...v, admin: info.admin })) } as T
         case 'list':
           return [...entries].sort((a, b) => Number(!!b.star) - Number(!!a.star) || entryName(a).localeCompare(entryName(b))) as T
+        case 'move': {
+          const { id, to } = args?.params as { id: string; to: Scope }
+          const e = entries.find((x) => x.id === id)!
+          entries.push({ ...e, id: 'm' + Date.now(), scope: to, version: 1, change: e.scope === 'personal' ? null : 'todo' })
+          e.trashed = { at: Date.now(), by: 'c95c9058' }
+          return id as T
+        }
+        case 'vaultCreate': {
+          const scope = 'v' + Date.now()
+          info.vaults!.push({ ...info, vaults: undefined, scope, title: (args?.params as { title: string }).title })
+          return scope as T
+        }
+        case 'vaultJoin': {
+          info.vaults!.push({ ...info, vaults: undefined, scope: 'v' + Date.now(), title: '', waiting: true, name: 'Владимир, ПК' })
+          return 'v' as T
+        }
+        case 'vaultName': {
+          const { scope, title } = args?.params as { scope: Scope; title: string }
+          info.vaults!.find((v) => v.scope === scope)!.title = title
+          return true as T
+        }
+        case 'vaultRemove':
+          info.vaults = info.vaults!.filter((v) => v.scope !== (args?.params as { scope: Scope }).scope)
+          return true as T
         case 'star': {
           const { id, on } = args?.params as { id: string; on: boolean }
           const e = entries.find((x) => x.id === id)
@@ -248,11 +304,23 @@ export function sampleBackend(
             site,
             login: i % 4 === 3 ? '' : 'vladimir@example.com',
             note: i === 0 ? 'Рабочий' : '',
-            own: copy ? (i % 3 === 0 ? 'shared' : 'personal') : null,
+            part: copy ? i % 3 : null,
             dup: i === 1 ? ['personal', 'shared'] : [],
             cut: i === 4
           }))
-          return { source: copy ? 'copy' : 'Chrome', at: copy ? Date.now() - 3 * DAYS : null, empty: 2, items } as T
+          return {
+            source: copy ? 'copy' : 'Chrome',
+            at: copy ? Date.now() - 3 * DAYS : null,
+            empty: 2,
+            parts: copy
+              ? [
+                  { title: '', scope: 'personal' },
+                  { title: 'Команда', scope: 'shared' },
+                  { title: 'Дача', scope: null }
+                ]
+              : [],
+            items
+          } as T
         }
         case 'importPut':
           return { count: (args?.params as { items: number[] }).items.length } as T
@@ -268,7 +336,7 @@ export function sampleBackend(
           const i = requests.findIndex((r) => r.key === key)
           if (i >= 0) {
             const [r] = requests.splice(i, 1)
-            if (method === 'admit' && r.own) devices.push({ key: r.key, name: r.name, me: false, moving: false, inShared: false })
+            if (method === 'admit' && r.own) devices.push({ key: r.key, name: r.name, me: false, moving: false, inShared: false, missing: [] })
             else if (method === 'admit') members.push({ key: r.key, role: r.role, name: r.name, me: false })
           }
           return true as T
@@ -282,7 +350,7 @@ export function sampleBackend(
         case 'deviceRevoke': {
           const i = devices.findIndex((d) => d.key === (args?.params as { key: string }).key)
           if (i >= 0) devices.splice(i, 1)
-          return { shared: 'done' } as T
+          return { done: ['Команда'], ask: [] } as T
         }
         case 'deviceJoin':
           info.mine = { ...mine, joining: { name: 'Владимир, ПК', rejected: null, waiting: true } }
@@ -342,7 +410,7 @@ export function sampleBackend(
           if (!m) throw new Error('Такого устройства в сундуке нет')
           const person = m.person ?? m.key
           for (const x of [...members]) if (x === m || (all && (x.person ?? x.key) === person)) members.splice(members.indexOf(x), 1)
-          entries.forEach((e) => e.scope === 'shared' && (e.change = 'todo'))
+          entries.forEach((e) => e.scope === (args?.params as { scope: Scope }).scope && (e.change = 'todo'))
           info.changeAfter = [m.name]
           return { moved: members.length - 1, left: [] } as T
         }

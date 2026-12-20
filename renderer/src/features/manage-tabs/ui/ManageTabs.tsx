@@ -1,20 +1,20 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { canInvite, canWrite } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { api, type Scope, type VaultTab } from '@/shared/api'
 import { Button, Dialog, Heading, IconButton, Input, PlusIcon, Text, TrashIcon, useToast } from '@/shared/ui'
 import s from './ManageTabs.module.css'
 
-// «+» в ряду вкладок: свои вкладки. Общие видны всей команде, создают и меняют их админ и помощник;
+// «+» в ряду вкладок: сундуки (top — их рисует срез manage-vaults) и свои вкладки. Общие видны всей команде, создают и меняют их админ и помощник;
 // личные видны только вам. Записи раскладывают по вкладкам в форме записи
-export function ManageTabsButton() {
+export function ManageTabsButton({ top }: { top?: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <IconButton label="Свои вкладки" size="s" data-role="manage-tabs" onClick={() => setOpen(true)}>
+      <IconButton label="Сундуки и вкладки" size="s" data-role="manage-tabs" onClick={() => setOpen(true)}>
         <PlusIcon />
       </IconButton>
-      {open && <ManageTabs onClose={() => setOpen(false)} />}
+      {open && <ManageTabs top={top} onClose={() => setOpen(false)} />}
     </>
   )
 }
@@ -30,50 +30,59 @@ export function ManageEnvsButton({ onClick }: { onClick: () => void }) {
 }
 
 export function ManageEnvs({ onClose }: { onClose: () => void }) {
-  const { info, envs } = useVault()
-  const shared = canWrite(info?.role) || canInvite(info?.role)
+  const { envs, vaults } = useVault()
+  const several = vaults.length > 1
+  const places = usePlaces()
   return (
     <Dialog title="Среды" onClose={onClose} wide>
       <Text tone="muted" size="s">
-        Среда отмечает запись и сужает список внутри любой вкладки. Пароли она не скрывает: общие записи любой среды видит вся команда.
+        Среда отмечает запись и сужает список внутри любой вкладки. Пароли она не скрывает: записи любой среды видят все участники сундука. Чтобы разделить
+        доступ, заведите отдельный сундук.
       </Text>
-      {shared && (
+      {places.map((v) => (
         <TabSection
+          key={v.scope}
           env
-          scope="shared"
-          title="Для общих записей"
-          tabs={envs.filter((t) => t.scope === 'shared')}
-          editable={canInvite(info?.role)}
-          readOnlyNote="Общие среды меняют админ и помощник."
+          scope={v.scope}
+          title={several ? `В сундуке «${v.label}»` : 'Для общих записей'}
+          tabs={envs.filter((t) => t.scope === v.scope)}
+          editable={canInvite(v.role)}
+          readOnlyNote="Среды сундука меняют админ и помощник."
         />
-      )}
+      ))}
       <TabSection env scope="personal" title="Для личных записей" tabs={envs.filter((t) => t.scope === 'personal')} editable />
     </Dialog>
   )
 }
 
-function ManageTabs({ onClose }: { onClose: () => void }) {
-  const { info, tabs } = useVault()
-  // Общий сундук: вкладки меняют админ и помощник; если общего сундука нет (отозван) — только личные
-  const shared = canWrite(info?.role) || canInvite(info?.role)
+function ManageTabs({ top, onClose }: { top?: ReactNode; onClose: () => void }) {
+  const { tabs, vaults } = useVault()
+  const several = vaults.length > 1
+  // Вкладки сундука меняют админ и помощник. Из какого отозвали или где «только просмотр» — того раздела нет
+  const places = usePlaces()
   return (
-    <Dialog title="Свои вкладки" onClose={onClose} wide>
+    <Dialog title="Сундуки и вкладки" onClose={onClose} wide>
+      {top}
+      <Heading level={3}>Свои вкладки</Heading>
       <Text tone="muted" size="s">
         Запись можно положить в несколько вкладок сразу: в форме записи — щелчок по названию вкладки. Убранная вкладка записи не удаляет.
       </Text>
-      {shared && (
+      {places.map((v) => (
         <TabSection
-          scope="shared"
-          title="Общие — видит вся команда"
-          tabs={tabs.filter((t) => t.scope === 'shared')}
-          editable={canInvite(info?.role)}
-          readOnlyNote="Общие вкладки создают и меняют админ и помощник."
+          key={v.scope}
+          scope={v.scope}
+          title={several ? `«${v.label}» — видят его участники` : 'Общие — видит вся команда'}
+          tabs={tabs.filter((t) => t.scope === v.scope)}
+          editable={canInvite(v.role)}
+          readOnlyNote="Вкладки сундука создают и меняют админ и помощник."
         />
-      )}
+      ))}
       <TabSection scope="personal" title="Личные — видите только вы" tabs={tabs.filter((t) => t.scope === 'personal')} editable />
     </Dialog>
   )
 }
+
+const usePlaces = () => useVault().vaults.filter((v) => canWrite(v.role))
 
 function TabSection({
   env = false,

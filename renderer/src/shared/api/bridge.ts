@@ -72,19 +72,26 @@ export const api = {
   // История: версии от новой к старой; вернуть прежнюю — она станет новой версией
   history: (entry: Pick<Entry, 'id' | 'scope'>) => call<EntryVersion[]>('history', { id: entry.id, scope: entry.scope }),
   putBack: (entry: Pick<Entry, 'id' | 'scope'>, version: number) => call<string>('putBack', { id: entry.id, scope: entry.scope, version }),
-  // Роли и вход
-  invite: (role: Role) => call<InviteCode>('invite', { role }),
+  // В другой сундук или в личные: здесь — в корзину, там — новая запись без прежних версий
+  move: (entry: Pick<Entry, 'id' | 'scope'>, to: Scope) => call<string>('move', { id: entry.id, scope: entry.scope, to }),
+  // Сундуки: создать, войти в чужой, назвать (админ), убрать со своих компьютеров
+  vaultCreate: (title: string) => call<Scope>('vaultCreate', { title }),
+  vaultJoin: (by: { invite: string } | { words: string }, name: string) => call<Scope>('vaultJoin', { ...by, name }),
+  vaultName: (scope: Scope, title: string) => call<boolean>('vaultName', { scope, title }),
+  vaultRemove: (scope: Scope) => call<boolean>('vaultRemove', { scope }),
+  // Роли и вход; scope — в каком сундуке
+  invite: (scope: Scope, role: Role) => call<InviteCode>('invite', { scope, role }),
   requests: () => call<JoinRequest[]>('requests'),
   admit: (key: string) => call<boolean>('admit', { key }),
   refuse: (key: string) => call<boolean>('refuse', { key }),
-  members: () => call<Member[]>('members'),
-  setRole: (key: string, role: Role) => call<boolean>('setRole', { key, role }),
+  members: (scope: Scope) => call<Member[]>('members', { scope }),
+  setRole: (scope: Scope, key: string, role: Role) => call<boolean>('setRole', { scope, key, role }),
   setName: (name: string) => call<boolean>('setName', { name }),
   // Права админа: срок молчания (0 — не передавать), заявка помощника, подтверждение через 14 дней, лист восстановления
-  setHandover: (months: number) => call<boolean>('setHandover', { months }),
-  claim: () => call<boolean>('claim'),
-  confirmClaim: () => call<{ moved: number; left: string[] }>('confirmClaim'),
-  createSheet: () => call<{ words: string[] }>('createSheet'),
+  setHandover: (scope: Scope, months: number) => call<boolean>('setHandover', { scope, months }),
+  claim: (scope: Scope) => call<boolean>('claim', { scope }),
+  confirmClaim: (scope: Scope) => call<{ moved: number; left: string[] }>('confirmClaim', { scope }),
+  createSheet: (scope: Scope) => call<{ words: string[] }>('createSheet', { scope }),
   tabs: () => call<VaultTab[]>('tabs'),
   // Создать (без id) или переименовать вкладку
   envs: () => call<Env[]>('envs'),
@@ -93,15 +100,15 @@ export const api = {
   tabDel: (tab: { scope: Scope; id: string }) => call<boolean>('tabDel', tab),
   // Отозвать устройство: сундук переезжает без него. moved — сколько устройств получили новый ключ, left — кто без него
   // all — все устройства этого человека
-  revoke: (key: string, all = false) => call<{ moved: number; left: string[] }>('revoke', { key, all }),
+  revoke: (scope: Scope, key: string, all = false) => call<{ moved: number; left: string[] }>('revoke', { scope, key, all }),
   // Войти заново по новому приглашению после отзыва
-  rejoin: (invite: string, name: string) => call<VaultInfo>('rejoin', { invite, name }),
+  rejoin: (scope: Scope, invite: string, name: string) => call<VaultInfo>('rejoin', { scope, invite, name }),
 
-  // Свои устройства (core/own.js). deviceRevoke: shared — 'done' отозвано и в общем сундуке, 'none' его там не было,
-  // 'ask' это сделает админ или помощник
+  // Свои устройства (core/own.js). deviceRevoke: done — из каких сундуков отозвано, ask — из каких отзовёт
+  // админ или помощник (названия)
   devices: () => call<OwnDevice[]>('devices'),
   deviceInvite: () => call<{ code: string; expires: number }>('deviceInvite'),
-  deviceRevoke: (key: string) => call<{ shared: 'done' | 'none' | 'ask' }>('deviceRevoke', { key }),
+  deviceRevoke: (key: string) => call<{ done: string[]; ask: string[] }>('deviceRevoke', { key }),
   deviceJoin: (code: string) => call<boolean>('deviceJoin', { code }),
   deviceJoinCancel: () => call<boolean>('deviceJoinCancel'),
   personalRenew: () => call<boolean>('personalRenew'),

@@ -1,6 +1,20 @@
-import { useState } from 'react'
-import { countBy, customTab, EntryRow, isTotp, envCounts, EnvFilter, envKey, envOf, envTone, matches, tabKey, type ScopeFilter } from '@/entities/entry'
-import { canInvite, canWrite, isAdmin } from '@/entities/member'
+import { useEffect, useState } from 'react'
+import {
+  countBy,
+  customTab,
+  isVaultTab,
+  EntryRow,
+  isTotp,
+  envCounts,
+  EnvFilter,
+  envKey,
+  envOf,
+  envTone,
+  matches,
+  tabKey,
+  type ScopeFilter
+} from '@/entities/entry'
+import { canWrite, isAdmin } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { AddEntry } from '@/features/add-entry'
 import { CopyLogin, CopyPassword, CopyTotp, FieldList } from '@/features/copy-secret'
@@ -9,9 +23,11 @@ import { HistoryButton } from '@/features/entry-history'
 import { StarButton } from '@/features/star-entry'
 import { SiteLink } from '@/features/open-site'
 import { ManageEnvs, ManageEnvsButton, ManageTabsButton } from '@/features/manage-tabs'
+import { ManageVaults } from '@/features/manage-vaults'
+import { MoveButton } from '@/features/move-entry'
 import { PurgeButton, RestoreButton, TrashButton } from '@/features/trash-entry'
-import type { Entry, EntryVersion, Env } from '@/shared/api'
-import { Card, Tabs, Tag, Text } from '@/shared/ui'
+import type { Entry, EntryVersion, Env, Scope } from '@/shared/api'
+import { Card, LockIcon, Tabs, Tag, Text } from '@/shared/ui'
 import s from './EntryBoard.module.css'
 
 // Версия в истории целиком: пароль под точками, копируется щелчком, как в списке
@@ -29,23 +45,30 @@ const showVersion = (v: EntryVersion) => (
 
 const EnvTag = ({ env }: { env: Env | null }) => env && <Tag tone={envTone(env)}>{env.name}</Tag>
 
-// Записи сундука: вкладки «Все · Общее · Личное · Корзина», форма новой записи, список
+// Записи: вкладки «Все · сундуки · Личное · свои вкладки · Корзина», форма новой записи, список
 export function EntryBoard({ query }: { query: string }) {
-  const { entries, loaded, info, tabs: own, envs } = useVault()
-  // «Только просмотр» меняет лишь свои личные записи; общие — смотреть и копировать
-  const writeShared = canWrite(info?.role)
-  const mayWrite = (scope: 'shared' | 'personal') => scope === 'personal' || writeShared
-  const mayPurge = (scope: 'shared' | 'personal') => scope === 'personal' || isAdmin(info?.role)
+  const { entries: every, loaded, info, tabs: own, envs, vaults, roleIn, setCurrent } = useVault()
+  // Где «только просмотр» — смотреть и копировать; свои личные записи меняет каждый
+  const mayWrite = (scope: Scope) => canWrite(roleIn(scope))
+  const mayPurge = (scope: Scope) => isAdmin(roleIn(scope))
+  // «Что сменить» видит тот, кто может сменить; в личных — сам человек
+  const entries = every.map((e) => (e.change && !canWrite(roleIn(e.scope)) ? { ...e, change: null } : e))
   const [picked, setPicked] = useState<ScopeFilter>('all')
   // Вкладку убрали (у нас или у другого) — возвращаемся на «Все»
-  const gone = customTab(picked) && !own.some((t) => tabKey(t.scope, t.id) === picked)
+  const gone = customTab(picked)
+    ? !own.some((t) => tabKey(t.scope, t.id) === picked)
+    : isVaultTab(picked) && picked !== 'personal' && !vaults.some((v) => v.scope === picked)
   const tab: ScopeFilter = gone ? 'all' : picked
   const setTab = setPicked
+  // Шапка и окна «Участники», «Пригласить» — о сундуке открытой вкладки
+  const here = customTab(tab)?.scope ?? (isVaultTab(tab) ? tab : null)
+  useEffect(() => setCurrent(here === 'personal' ? null : here), [here, setCurrent])
+  const vaultLabel = (scope: Scope) => vaults.find((v) => v.scope === scope)?.label ?? ''
+  const several = vaults.length > 1
   const tabName = new Map(own.map((t) => [t.scope + ':' + t.id, t.name]))
   const live = entries.filter((e) => !e.trashed)
   const count = countBy(entries)
-  // «Что сменить» видят админ и помощник, пока в списке есть записи
-  const showChange = canInvite(info?.role) && count.change > 0
+  const showChange = count.change > 0
   // Среда сужает любую вкладку и остаётся выбранной, когда вкладку меняют. Среду убрали — фильтр снимается
   const [pickedEnv, setPickedEnv] = useState<string | null>(null)
   const env = envs.some((v) => envKey(v) === pickedEnv) ? pickedEnv : null
@@ -67,32 +90,37 @@ export function EntryBoard({ query }: { query: string }) {
         onChange={setTab}
         tabs={[
           { value: 'all', label: 'Все', count: count.all },
-          { value: 'shared', label: 'Общее', count: count.shared },
-          { value: 'personal', label: 'Личное', count: count.personal },
+          ...vaults.map((v) => ({
+            value: v.scope,
+            label: v.label,
+            count: count.in(v.scope),
+            ...(v.role === 'viewer' ? { icon: <LockIcon />, title: 'У вас здесь только просмотр' } : {})
+          })),
+          { value: 'personal', label: 'Личное', count: count.in('personal') },
           ...own.map((t) => ({
             value: tabKey(t.scope, t.id),
-            label: t.scope === 'personal' ? t.name + ' · личн.' : t.name,
+            label: t.scope === 'personal' ? t.name + ' · личн.' : several ? `${t.name} · ${vaultLabel(t.scope)}` : t.name,
             count: live.filter((e) => e.scope === t.scope && (e.tabs || []).includes(t.id)).length
           })),
           { value: 'trash', label: 'Корзина', count: count.trash },
           ...(showChange ? [{ value: 'change' as const, label: 'Что сменить', count: count.change - count.changed }] : [])
         ]}
-        extra={<ManageTabsButton />}
+        extra={<ManageTabsButton top={<ManageVaults />} />}
       />
       <EnvFilter items={envCounts(inTab, envs, env)} value={env} onChange={setPickedEnv} />
       {tab === 'change' ? (
         <Text size="s" data-role="change-summary">
-          Пароли, которые {info?.changeAfter?.length ? `видел(а) ${info.changeAfter.join(', ')}` : 'видел отозванный'}: стереть их у него нельзя — их надо
-          сменить. Если в записи есть код 2FA, перевыпустите на сайте и его: ключ отозванный тоже видел. Запись отмечается сама, когда в ней меняют пароль.
-          Сменено {count.changed} из {count.change}.
+          Эти пароли знают те, у кого доступа больше нет{info?.changeAfter?.length ? `: ${info.changeAfter.join(', ')}` : ''}. Сюда же попадают записи,
+          перенесённые из другого сундука. Стереть пароль у человека нельзя — его надо сменить, а если в записи есть код 2FA, перевыпустить на сайте и его.
+          Запись отмечается сама, когда в ней меняют пароль. Сменено {count.changed} из {count.change}.
         </Text>
       ) : tab === 'trash' ? (
         <Text tone="muted" size="s">
-          Удалённые записи. Вернуть может любой в команде, кроме «только просмотр». Навсегда: личные — вы сами, общие — админ.
+          Удалённые записи. Вернуть может любой участник сундука, кроме «только просмотр». Навсегда: личные — вы сами, остальные — админ сундука.
         </Text>
       ) : (
         <Card>
-          <AddEntry tab={tab} sharedAllowed={writeShared} env={env} envExtra={<ManageEnvsButton onClick={() => setEnvsOpen(true)} />} />
+          <AddEntry tab={tab} env={env} envExtra={<ManageEnvsButton onClick={() => setEnvsOpen(true)} />} />
         </Card>
       )}
       {envsOpen && <ManageEnvs onClose={() => setEnvsOpen(false)} />}
@@ -103,6 +131,7 @@ export function EntryBoard({ query }: { query: string }) {
             entry={e}
             site={<SiteLink entry={e} />}
             env={<EnvTag env={envOf(e, envs)} />}
+            where={several && here !== e.scope && <Tag>{vaultLabel(e.scope)}</Tag>}
             login={<CopyLogin login={e.login} />}
             password={
               <>
@@ -146,6 +175,7 @@ export function EntryBoard({ query }: { query: string }) {
                 <>
                   <StarButton entry={e} />
                   <EditEntry entry={e} />
+                  <MoveButton entry={e} />
                   <TrashButton entry={e} />
                 </>
               )
@@ -159,7 +189,7 @@ export function EntryBoard({ query }: { query: string }) {
               : tab === 'trash'
                 ? 'Корзина пуста'
                 : tab === 'personal'
-                  ? 'Личных записей пока нет. Их видите только вы, на этом устройстве'
+                  ? 'Личных записей пока нет. Их видите только вы, на своих компьютерах'
                   : 'Записей пока нет'}
           </Text>
         )}

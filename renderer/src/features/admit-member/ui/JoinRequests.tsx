@@ -7,7 +7,8 @@ import s from './JoinRequests.module.css'
 
 // «Мария, ноутбук просит войти — пустить?» Чужих видят админ и помощник, своё новое устройство — каждый (решает ядро)
 export function JoinRequests() {
-  const { refresh } = useVault()
+  const { refresh, vaults } = useVault()
+  const where = (r: JoinRequest) => (vaults.length > 1 ? `«${vaults.find((v) => v.scope === r.scope)?.label ?? 'Общее'}»` : 'сундук')
   const toast = useToast()
   const [requests, setRequests] = useState<JoinRequest[]>([])
 
@@ -50,7 +51,7 @@ export function JoinRequests() {
           title={
             r.own
               ? `${r.name || 'Новое устройство'} просит подключиться как ваш компьютер`
-              : `${r.name || 'Новое устройство'} просит войти в сундук как «${ROLE_LABEL[r.role]}»`
+              : `${r.name || 'Новое устройство'} просит войти в ${where(r)} как «${ROLE_LABEL[r.role]}»`
           }
           action={
             <span className={s.actions}>

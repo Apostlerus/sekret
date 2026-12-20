@@ -12,6 +12,8 @@
 const PAUSES = [3, 3, 4, 5, 6, 8, 10, 15, 30, 60].map((s) => s * 1000)
 const CHECK = 1000
 const ANNOUNCE_AGAIN = 5000
+const CLOSE_WAIT = 1500
+const CLOSE_LIMIT = 3000
 // Столько узлов DHT достаточно, чтобы объявление легло куда надо
 const ENOUGH_NODES = 20
 
@@ -19,8 +21,9 @@ const ENOUGH_NODES = 20
 const silent = (swarm) => swarm.connections.size === 0 && (swarm.dht.nodes.length === 0 || !swarm.dht.online)
 
 // Остановка и закрытие ждут ответов на запросы, в том числе начатые уже по ходу дела: от немого сокета это
-// десятки секунд. Поэтому, пока идёт act, обрываем всё, что висит
-async function hurry(swarm, act) {
+// десятки секунд. Поэтому, пока идёт act, обрываем всё, что висит. after — сколько мс сначала подождать по-хорошему
+async function hurry(swarm, act, after = 0) {
+  const start = Date.now()
   const { io } = swarm.dht
   await io.bind()
   let done = false
@@ -28,7 +31,7 @@ async function hurry(swarm, act) {
     done = true
   })
   while (!done) {
-    if (!io._destroying) await io.suspend()
+    if (!io._destroying && Date.now() - start >= after) await io.suspend()
     await Promise.race([acting.catch(() => {}), new Promise((resolve) => setTimeout(resolve, 50))])
   }
   return acting
@@ -90,8 +93,21 @@ function watchNetwork(swarm, { onreopen = () => {}, pauses = PAUSES } = {}) {
   return {
     async close(act) {
       clearInterval(timer)
-      await working
-      return silent(swarm) ? hurry(swarm, act) : act()
+      // Сеть могла замолчать и только что, поэтому торопим и здесь
+      const closing = Promise.resolve(working).then(() => hurry(swarm, act, silent(swarm) ? 0 : CLOSE_WAIT))
+      closing.catch(() => {})
+      let late
+      const limit = new Promise((resolve) => {
+        late = setTimeout(resolve, CLOSE_LIMIT, true)
+      })
+      const gave = await Promise.race([closing.then(() => false), limit])
+      clearTimeout(late)
+      if (!gave) return
+      // Прощание с соседями затянулось. Данным оно не нужно: рвём соединения, новых не берём, остальное сеть
+      // доделает сама, а базу можно закрывать. Иначе окно ждало бы, а при выходе Rust снял бы ядро на полпути
+      swarm.removeAllListeners('connection')
+      swarm.on('connection', (conn) => conn.destroy())
+      for (const conn of swarm.connections) conn.destroy()
     }
   }
 }

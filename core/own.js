@@ -4,7 +4,10 @@
 // Код своего устройства («my-» и приглашение в личную базу) вводят в двух местах:
 //   1. При первом запуске. Личная база приходит с другого компьютера, за ней — общий сундук (см. sync).
 //   2. В настройках компьютера, где Секретница уже есть (join). Личная база другого компьютера открывается рядом, в папке
-//      next; когда пустят, сюда переносятся здешние личные записи, и next становится нынешней. Общий сундук не меняется.
+//      next; когда пустят, сюда переносятся здешние личные записи, и next становится нынешней.
+// Сундуки у человека одни на всех его компьютерах (syncVaults): личная база помнит, какие они, и своё устройство, у
+// которого сундук есть, даёт код тому, у которого нет. Пускают такое устройство без вопросов, см. core/vault.js.
+// Первый сундук нового компьютера приходит прежним путём (own.want, own.link): его знают и версии до 0.0.23.
 // Старая папка стирается только после того, как own.json указывает на новую: обрыв в любом месте записей не теряет.
 const fs = require('fs')
 const path = require('path')
@@ -12,6 +15,7 @@ const crypto = require('hypercore-crypto')
 const b4a = require('b4a')
 const Vault = require('./vault')
 const { sameKey } = require('./transfer')
+const { ROOT } = require('./vaults')
 
 const PREFIX = 'my-'
 const HOUR = 60 * 60 * 1000
@@ -31,11 +35,12 @@ function parseOwnCode(code) {
 }
 
 class Own {
-  // shared — общий сундук; onchange(event) — 'update' и 'requests' для окна
-  constructor(dir, shared, onchange) {
+  // vaults — сундуки (core/vaults.js); onchange(event) — 'update' и 'requests' для окна
+  constructor(dir, vaults, onchange) {
     this.dir = dir
     this.file = path.join(dir, 'own.json')
-    this.shared = shared
+    this.vaults = vaults
+    this.shared = vaults.root
     this.onchange = onchange
     this.vault = null
     // Личная база другого компьютера, куда просимся
@@ -157,7 +162,14 @@ class Own {
       if (link !== null) await shared.link(link.value.code)
       return
     }
-    if (!shared.base || !(await shared.accepted())) return
+    if (shared.base && (await shared.accepted())) await this.syncRoot(members, me)
+    // Первый сундук ещё в пути: какой он, узнаем, когда придёт
+    else if (shared.state && shared.state.pending) return
+    await this.syncVaults()
+  }
+
+  async syncRoot(members, me) {
+    const { vault, shared } = this
     const key = shared.localKey()
     if (me.shared !== key) await vault.note({ type: 'own.shared', key })
     // Своему новому устройству — код общего сундука
@@ -170,20 +182,97 @@ class Own {
     }
   }
 
+  // Все сундуки человека — на всех его компьютерах
+  async syncVaults() {
+    const { vault, vaults } = this
+    const members = await vault.members()
+    const me = members.find((m) => m.me)
+    const known = new Map((await vault.ownVaults()).map((v) => [v.id, v]))
+    const here = new Map()
+    const bases = new Set()
+    for (const { scope, vault: v } of vaults.all()) {
+      const id = v.person()
+      if (!v.base || !(await v.accepted())) {
+        // Отозвали: сундук здесь стёрт, но просить его у себя же не надо
+        if (id) here.set(id, null)
+        continue
+      }
+      const { gone, epoch } = known.get(id) || {}
+      // Убрали на другом своём компьютере. Или это второй вход в сундук, который здесь уже есть
+      const base = b4a.toString(v.base.key, 'hex')
+      if (scope !== ROOT && (gone || bases.has(base))) {
+        if (!gone) vaults.skip(id)
+        await vaults.drop(scope)
+        this.onchange('update')
+        continue
+      }
+      bases.add(base)
+      here.set(id, v)
+      if (gone) continue
+      if (epoch === undefined || epoch < v.epoch()) await vault.note({ type: 'own.vault', id, key: base, epoch: v.epoch(), name: v.title })
+      if (me.seats[id] !== v.localKey()) await vault.note({ type: 'own.seat', id, key: v.localKey() })
+    }
+    // Чего здесь нет
+    for (const { id, key, gone, name } of known.values()) {
+      if (gone || here.has(id) || vaults.skips(id) || vaults.all().some(({ vault: v }) => v.knows(key))) continue
+      let waiting = vaults.wanted(id)
+      if (!waiting) {
+        waiting = vaults.get(await vaults.add({ want: id, title: name, name: me.name }))
+        this.onchange('update')
+      }
+      if (!me.wishes.includes(id)) await vault.note({ type: 'own.wish', id })
+      const code = await vault.base.view.get(`code/${me.key}/${id}`)
+      if (code !== null) await waiting.link(code.value.code)
+    }
+    // Чего нет у других моих компьютеров
+    for (const m of members) {
+      if (m.me || m.moving) continue
+      for (const id of m.wishes) {
+        const v = here.get(id)
+        if (!v) continue
+        const code = await vault.base.view.get(`code/${m.key}/${id}`)
+        if (code !== null && code.value.expires > Date.now() + HOUR) continue
+        const { code: next, expires } = await v.inviteOwn()
+        await vault.note({ type: 'own.code', to: m.key, id, code: next, expires })
+      }
+    }
+  }
+
+  // Убрать сундук: со всех своих компьютеров. Из которого отозвали — только отсюда
+  async removeVault(scope) {
+    if (scope === ROOT) throw new Error('Первый сундук убрать нельзя: в нём живёт эта Секретница')
+    const v = this.vaults.get(scope)
+    const id = v.person()
+    if (v.base && (await v.accepted())) {
+      const members = await v.members()
+      const me = members.find((m) => m.me)
+      if (v.role === 'admin' && members.some((m) => m.person !== me.person))
+        throw new Error('Вы админ этого сундука, а в нём ещё есть люди: без вас ими некому управлять. Сначала отзовите их в «Участниках»')
+      if (this.vault.base) await this.vault.note({ type: 'own.gone', id })
+    } else if (this.vaults.where.list.some((x) => x.scope === scope && x.want)) throw new Error('Сундук ещё едет с другого вашего компьютера')
+    this.vaults.skip(id)
+    await this.vaults.drop(scope)
+    return true
+  }
+
   needBase() {
     if (!this.vault.base) throw new Error('Личных записей на этом устройстве нет')
   }
 
-  // Свои устройства. inShared: есть ли устройство в общем сундуке
+  // Свои устройства. inShared: есть ли устройство в первом сундуке; missing — названия остальных, которых на нём ещё нет
   async list() {
     if (!this.vault.base) return []
     const there = this.shared.base ? new Set((await this.shared.members()).map((m) => m.key)) : new Set()
     const mine = this.shared.base ? this.shared.localKey() : null
-    return (await this.vault.members()).map(({ key, name, me, moving, shared }) => ({
+    const more = []
+    for (const { scope, vault: v } of this.vaults.all())
+      if (scope !== ROOT && v.base && (await v.accepted())) more.push({ id: v.person(), title: v.title, there: new Set((await v.members()).map((m) => m.key)) })
+    return (await this.vault.members()).map(({ key, name, me, moving, shared, seats }) => ({
       key,
       name,
       me,
       moving: !!moving,
+      missing: me ? [] : more.filter((v) => !v.there.has(seats[v.id])).map((v) => v.title),
       inShared: me ? mine !== null && there.has(mine) : there.has(shared)
     }))
   }
@@ -201,7 +290,7 @@ class Own {
   async invite() {
     this.needBase()
     if (this.next) throw new Error('Этот компьютер сам ждёт подключения к другому вашему')
-    if (!this.shared.base || !(await this.shared.accepted())) throw new Error('Сначала дождитесь, пока этот компьютер пустят в общий сундук')
+    if (!this.shared.base || !(await this.shared.accepted())) throw new Error('Сначала дождитесь, пока этот компьютер пустят в первый сундук')
     await this.vault.goOnline()
     const name = await this.name()
     const me = (await this.vault.members()).find((m) => m.me)
@@ -210,22 +299,40 @@ class Own {
     return { code: PREFIX + code, expires }
   }
 
-  // Отключить своё устройство: личная база переезжает без него, общий сундук — если роль позволяет отзывать.
-  // { shared: 'done' | 'none' | 'ask' } — отозвано, его там не было, или это сделает админ либо помощник
+  // Отключить своё устройство: личная база переезжает без него, сундуки — если роль позволяет отзывать.
+  // { done, ask } — из каких сундуков отозвано и из каких его отзовёт админ либо помощник (названия)
   async revoke(key) {
     this.needBase()
     const m = (await this.vault.members()).find((x) => x.key === key)
     if (!m || m.me) throw new Error('Такого устройства среди ваших нет')
-    // Код общего сундука он мог получить, но ещё не использовать
-    if (this.shared.base && (await this.shared.accepted())) await this.shared.note({ type: 'own.cancel' })
+    const open = []
+    for (const { scope, vault: v } of this.vaults.all()) {
+      if (!v.base || !(await v.accepted())) continue
+      // Код сундука он мог получить, но ещё не использовать
+      await v.note({ type: 'own.cancel' })
+      open.push({ v, title: v.title || 'Общее', seat: scope === ROOT ? m.shared || m.seats[v.person()] : m.seats[v.person()] })
+    }
     await this.vault.revoke(key)
-    const there = this.shared.base ? (await this.shared.members()).find((x) => x.key === m.shared) : null
-    if (!there) return { shared: 'none' }
-    const { role } = this.shared
-    const mine = (await this.shared.members()).find((x) => x.me)
-    if (!['admin', 'helper'].includes(role) || (there.role === 'admin' && there.person !== mine.person)) return { shared: 'ask' }
-    await this.shared.revoke(there.key)
-    return { shared: 'done' }
+    const done = []
+    const ask = []
+    for (const { v, title, seat } of open) {
+      const members = await v.members()
+      const there = members.find((x) => x.key === seat)
+      if (!there) continue
+      const mine = members.find((x) => x.me)
+      try {
+        if (!['admin', 'helper'].includes(v.role) || (there.role === 'admin' && there.person !== mine.person)) ask.push(title)
+        else {
+          await v.revoke(there.key)
+          done.push(title)
+        }
+      } catch (err) {
+        // Один сундук не помешает отозвать из остальных
+        console.error('отзыв из сундука', err.message)
+        ask.push(title)
+      }
+    }
+    return { done, ask }
   }
 
   // Этот компьютер — к личным записям другого моего

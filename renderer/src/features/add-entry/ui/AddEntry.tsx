@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { customTab, envKey, FieldsEditor, filledFields, PasswordField, TabChips, type ScopeFilter } from '@/entities/entry'
+import { canWrite } from '@/entities/member'
+import { customTab, isVaultTab, envKey, FieldsEditor, filledFields, PasswordField, TabChips, type ScopeFilter } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
 import { api, type Field, type Scope } from '@/shared/api'
 import { Button, Input, PlusIcon, Select, useToast } from '@/shared/ui'
@@ -7,30 +8,25 @@ import s from './AddEntry.module.css'
 
 const empty = { site: '', login: '', password: '', note: '' }
 
-// Новая запись. Общая или личная: по умолчанию туда, где открыта вкладка; со вкладки «Все» — в общее
-// sharedAllowed — можно ли писать в общий сундук («только просмотр» добавляет лишь личные записи)
+// Новая запись. По умолчанию туда, где открыта вкладка; со вкладки «Все» — в первый сундук, куда можно писать.
+// Где «только просмотр», того сундука в списке нет
 // env — среда, выбранная фильтром: новая запись получает её; envExtra — кнопка «Среды» в конце ряда
-export function AddEntry({
-  tab,
-  sharedAllowed = true,
-  env = null,
-  envExtra
-}: {
-  tab: ScopeFilter
-  sharedAllowed?: boolean
-  env?: string | null
-  envExtra?: ReactNode
-}) {
-  const { refresh, tabs, envs } = useVault()
+export function AddEntry({ tab, env = null, envExtra }: { tab: ScopeFilter; env?: string | null; envExtra?: ReactNode }) {
+  const { refresh, tabs, envs, vaults } = useVault()
+  const places = [...vaults.filter((v) => canWrite(v.role)).map((v) => ({ value: v.scope, label: v.label })), { value: 'personal', label: 'Личное' }]
   // Со своей вкладки запись ложится в неё (и в её сундук — общий или личный)
   const custom = customTab(tab)
   const toast = useToast()
   const [form, setForm] = useState(empty)
   // Свои поля сверх логина и пароля: токен, ключ API
   const [fields, setFields] = useState<Field[]>([])
-  const initial = (): Scope =>
-    custom ? (custom.scope === 'shared' && !sharedAllowed ? 'personal' : custom.scope) : tab === 'personal' || !sharedAllowed ? 'personal' : 'shared'
-  const [scope, setScope] = useState<Scope>(initial)
+  const initial = (): Scope => {
+    const here = custom ? custom.scope : isVaultTab(tab) ? tab : places[0].value
+    return places.some((p) => p.value === here) ? here : 'personal'
+  }
+  const [chosen, setScope] = useState<Scope>(initial)
+  // Из сундука отозвали, пока форма открыта
+  const scope = places.some((p) => p.value === chosen) ? chosen : 'personal'
   const initialTabs = () => (custom && custom.scope === initial() ? [custom.id] : [])
   const [inTabs, setInTabs] = useState<string[]>(initialTabs)
   // Среду помним по названию: у общих и личных записей среды свои
@@ -43,7 +39,7 @@ export function AddEntry({
   useEffect(() => {
     setScope(initial())
     setInTabs(initialTabs())
-  }, [tab, sharedAllowed])
+  }, [tab, places.map((p) => p.value).join()])
 
   useEffect(() => setInEnv(env), [env])
 
@@ -88,14 +84,7 @@ export function AddEntry({
             setScope(e.target.value as Scope)
             setInTabs([])
           }}
-          options={
-            sharedAllowed
-              ? [
-                  { value: 'shared', label: 'Общее' },
-                  { value: 'personal', label: 'Личное' }
-                ]
-              : [{ value: 'personal', label: 'Личное' }]
-          }
+          options={places}
         />
         <Button type="submit" variant="primary" icon={<PlusIcon />}>
           Добавить

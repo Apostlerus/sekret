@@ -38,7 +38,7 @@ export function App() {
   }, [start])
 
   // По приглашению сундук открывается не сразу: сначала ждём «Пустить»
-  const open = useCallback((info: VaultInfo) => setScreen(info.waiting ? { kind: 'waiting', info } : { kind: 'vault', info }), [])
+  const open = useCallback((info: VaultInfo) => setScreen(info.waiting && !info.again ? { kind: 'waiting', info } : { kind: 'vault', info }), [])
   const lock = useCallback(async () => {
     try {
       await api.lock()

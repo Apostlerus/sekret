@@ -1,4 +1,4 @@
-import { useVault } from '@/entities/vault'
+import { useVault, type Vault } from '@/entities/vault'
 import { api } from '@/shared/api'
 import { Select, Text, useToast } from '@/shared/ui'
 import s from './Handover.module.css'
@@ -11,14 +11,14 @@ const OPTIONS = [
 ]
 
 // Срок молчания админа, после которого помощник может заявить его права
-export function HandoverTerm() {
-  const { info, refresh } = useVault()
+export function HandoverTerm({ vault }: { vault: Vault }) {
+  const { refresh } = useVault()
   const toast = useToast()
-  const admin = info?.admin
+  const admin = vault.admin
   if (!admin) return null
   const save = async (months: number) => {
     try {
-      await api.setHandover(months)
+      await api.setHandover(vault.scope, months)
       await refresh()
       toast('Срок сохранён')
     } catch (e) {

@@ -23,6 +23,12 @@
   cursor: pointer;
 }
 
+.tab svg {
+  width: 14px;
+  height: 14px;
+  align-self: center;
+}
+
 .tab:hover {
   color: var(--color-text);
 }
