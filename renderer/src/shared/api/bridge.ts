@@ -67,6 +67,8 @@ export const api = {
   trash: (entry: Pick<Entry, 'id' | 'scope'>) => call<boolean>('trash', { id: entry.id, scope: entry.scope }),
   restore: (entry: Pick<Entry, 'id' | 'scope'>) => call<boolean>('restore', { id: entry.id, scope: entry.scope }),
   purge: (entry: Pick<Entry, 'id' | 'scope'>) => call<boolean>('purge', { id: entry.id, scope: entry.scope }),
+  // В избранное и из него: видно только вам, на всех ваших компьютерах
+  star: (id: string, on: boolean) => call<boolean>('star', { id, on }),
   // История: версии от новой к старой; вернуть прежнюю — она станет новой версией
   history: (entry: Pick<Entry, 'id' | 'scope'>) => call<EntryVersion[]>('history', { id: entry.id, scope: entry.scope }),
   putBack: (entry: Pick<Entry, 'id' | 'scope'>, version: number) => call<string>('putBack', { id: entry.id, scope: entry.scope, version }),

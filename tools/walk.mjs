@@ -4,6 +4,7 @@
 // b видит её и через «Изменить» меняет пароль и добавляет открытое поле, main видит версию 2; личная запись main до b не доходит;
 // корзина (возврат общей, «навсегда» для личной), main делает b «только просмотр» — у b пропадают правки общих, ядро их не принимает; замок кнопкой и по простою, пин-код и его смена в настройках; глаз у пароля и выбор скина в настройках работают. Окно — React (renderer/), элементы ищем по data-role и name.
 // Запуск: sekret.exe --name wa, sekret.exe --name wb, затем node tools/walk.mjs 9301
+import { readFileSync } from 'node:fs'
 const ports = process.argv.slice(2).map(Number)
 if (ports.length === 0) ports.push(9301)
 
@@ -211,6 +212,41 @@ await main.eval(`(document.querySelector('dialog[open]').close(), true)`)
 await b.until('b видит возврат', `window.__TAURI__.core.invoke('core_call', { method: 'list' }).then((l) => l.some((e) => e.version === 3))`, 20000)
 if ((await readShared(b)) !== '3 ' + before) throw new Error('вернулся не тот пароль')
 say(`история: «${history}»; вернули версию 1, у b она стала версией 3`)
+
+// Код 2FA: снимок QR-кода (ключ-образец JBSWY3DPEHPK3PXP) вставляем в форму, в обоих окнах один и тот же код
+const qr = readFileSync(new URL('./qr-2fa.png', import.meta.url)).toString('base64')
+await main.eval(click('[data-entry] [data-role=change]'))
+await main.until('диалог правки', has('dialog[open] [data-role=add-totp]'))
+await main.eval(click('dialog[open] [data-role=add-totp]'))
+await main.until('поле кода', has('dialog[open] [name=totp]'))
+await main.eval(`(() => {
+  const data = new DataTransfer()
+  data.items.add(new File([Uint8Array.from(atob('${qr}'), (c) => c.charCodeAt(0))], 'qr.png', { type: 'image/png' }))
+  document.querySelector('dialog[open] [name=totp]').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  return true
+})()`)
+await main.until('код из QR', `(${text('dialog[open] [data-role=totp-now]')} || '').includes('Код сейчас')`, 10000)
+await main.eval(click('dialog[open] [data-role=save]'))
+await main.until('диалог закрылся', `!document.querySelector('dialog[open]')`)
+await b.until('код у b', has('[data-entry] [data-role=totp-copy]'), 20000)
+let codes = []
+for (let i = 0; i < 20 && (codes.length === 0 || codes[0] !== codes[1]); i++) {
+  await sleep(200)
+  codes = await Promise.all([main, b].map((p) => p.eval(text('[data-entry] [data-role=totp-copy]'))))
+}
+if (codes[0] !== codes[1] || !/^\d{3} \d{3}$/.test(codes[0])) throw new Error('коды 2FA разные: ' + codes)
+say(`код 2FA из QR-кода: в main «${codes[0]}», у b «${codes[1]}»`)
+
+// Избранное: звёздочка в main, у b её нет
+const stars = (p) => p.eval("window.__TAURI__.core.invoke('core_call', { method: 'list' }).then((l) => l.filter((e) => e.star).length)")
+await main.eval(click('[data-entry] [data-role=star]'))
+await main.until('звёздочка', has('[data-role=star][aria-pressed=true]'), 5000)
+await sleep(2000)
+const starred = [await stars(main), await stars(b)]
+if (starred.join() !== '1,0') throw new Error('избранное: ' + starred)
+await main.eval(click('[data-entry] [data-role=star]'))
+await main.until('звёздочка снята', `!${has('[data-role=star][aria-pressed=true]')}`, 5000)
+say('избранное: в main одна запись, у b ни одной')
 
 // Личное: запись со вкладки «Личное» в main не должна дойти до b
 await main.eval(click('[role=tablist] [data-tab=personal]'))

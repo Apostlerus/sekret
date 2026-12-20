@@ -33,6 +33,21 @@ export const EyeOffIcon = () => (
   </Icon>
 )
 
+export const StarIcon = ({ filled = false }: { filled?: boolean }) => (
+  <Icon fill={filled ? 'currentColor' : 'none'}>
+    <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8Z" />
+  </Icon>
+)
+
+export const QrIcon = () => (
+  <Icon>
+    <rect x="4" y="4" width="6" height="6" rx="1" />
+    <rect x="14" y="4" width="6" height="6" rx="1" />
+    <rect x="4" y="14" width="6" height="6" rx="1" />
+    <path d="M14 14h2v2M20 14v2M14 20h2M19 20h1" />
+  </Icon>
+)
+
 export const DiceIcon = () => (
   <Icon>
     <rect x="4" y="4" width="16" height="16" rx="3" />

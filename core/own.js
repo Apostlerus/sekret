@@ -275,7 +275,7 @@ class Own {
   async takeOver(next) {
     const old = this.vault
     if (old.base) {
-      const have = new Set((await next.list()).map(sameAll))
+      const have = new Map((await next.list()).map((e) => [sameAll(e), e.id]))
       const entries = (await old.list()).filter((e) => !e.trashed && !have.has(sameAll(e)))
       const keyOf = (t) => (t.env ? 'среда ' : 'вкладка ') + t.name.toLowerCase()
       const ids = new Map([...(await next.tabs()), ...(await next.envs())].map((t) => [keyOf(t), t.id]))
@@ -289,9 +289,16 @@ class Own {
       const moved = []
       for (const e of entries) {
         const past = (await old.history(e.id)).slice(1).reverse()
-        moved.push({ ...e, past, tabs: e.tabs.map((id) => renamed.get(id)).filter(Boolean) })
+        moved.push({ ...e, newId: crypto.randomBytes(8).toString('hex'), past, tabs: e.tabs.map((id) => renamed.get(id)).filter(Boolean) })
       }
       await next.putMany(moved)
+      // Избранное: у личных записей здесь новые id, у общих — прежние
+      const newIds = new Map(moved.map((e) => [e.id, e.newId]))
+      for (const e of await old.list()) if (!newIds.has(e.id) && have.has(sameAll(e))) newIds.set(e.id, have.get(sameAll(e)))
+      await next.star(
+        (await old.stars()).map((id) => newIds.get(id) || id),
+        true
+      )
     }
     this.save({ dir: path.basename(next.dir), next: null })
     this.vault = next

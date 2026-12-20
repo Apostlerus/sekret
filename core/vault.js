@@ -58,6 +58,7 @@
 //   { type: 'entry.put', id, title, site, login, password, note, fields }   title — у записей до 0.1.0, новые его не задают
 //   { type: 'tab.put', id, name, order }          своя вкладка сундука (админ и помощник): создать или переименовать
 //                     env: true — не вкладка, а среда: прод, стейдж, тест. Метка у записи та же, в tabs
+//   { type: 'star', ids, on }                      в избранное и из него (только личная база)
 //   { type: 'tab.del', id }                        убрать вкладку; записи остаются, метка у них просто не показывается
 //                     at — часы автора; back — номер версии, которую вернули (есть, если это возврат)
 //   { type: 'epoch.history', items }               прежние версии записей из прошлой эпохи (только создатель эпохи)
@@ -84,6 +85,7 @@
 // тогда у записи остаются прежние
 //   history/<id>/<версия>   прежняя версия записи целиком: кладётся, когда запись правят; корзина версий не прибавляет в историю.
 //                     at, who — когда и кто её записал (имя на тот момент: ключ устройства при переезде меняется)
+//   star/<id>         {}                               избранная запись (общая или личная). Только в личной базе: у каждого своё
 //   tochange/<id>     { done }                         запись, которую отозванный мог видеть: пароль надо сменить
 // trashed — { at, by }, пока запись в корзине; правка записи в корзине её не возвращает, возвращает только restore
 // fields — свои поля записи сверх логина и пароля: [{ name, value, secret }], например токен API.
@@ -615,6 +617,16 @@ async function apply(nodes, view, host) {
       const builtIn = ENVS.find((e) => e.id === op.id)
       if (builtIn) await view.put('tab/' + op.id, tabValue({ ...builtIn, hidden: true }, true))
       else await view.del('tab/' + op.id)
+      continue
+    }
+
+    if (op.type === 'star') {
+      if (!can.write(role) || !Array.isArray(op.ids)) continue
+      for (const id of op.ids.slice(0, 200)) {
+        if (typeof id !== 'string' || id === '' || id.length > 64) continue
+        if (op.on === true) await view.put('star/' + id, {})
+        else await view.del('star/' + id)
+      }
       continue
     }
 
@@ -1237,6 +1249,7 @@ class Vault {
     for await (const { value } of old.view.createReadStream({ gt: 'entry/', lt: 'entry0' })) entries.push(value)
     const past = []
     for await (const { value } of old.view.createReadStream({ gt: 'history/', lt: 'history0' })) past.push(value)
+    const stars = await this.stars()
     const tabs = await this.storedTabs()
     const mine = await old.view.get('member/' + me)
     const myRole = handover ? 'admin' : this.role
@@ -1261,6 +1274,7 @@ class Vault {
     })
     for (let i = 0; i < entries.length; i += 100) await next.append({ type: 'epoch.carry', entries: entries.slice(i, i + 100) })
     for (let i = 0; i < past.length; i += 100) await next.append({ type: 'epoch.history', items: past.slice(i, i + 100) })
+    for (let i = 0; i < stars.length; i += 200) await next.append({ type: 'star', ids: stars.slice(i, i + 200), on: true })
     await next.update()
     const sealed = JSON.stringify({ key: hex(next.key), encryptionKey })
     for (const m of members) {
@@ -1623,13 +1637,13 @@ class Vault {
   }
 
   // Много записей сразу (загрузка из файла): пачками, чтобы не раздувать один блок журнала
-  // past — прежние версии записи от старой к новой (перенос со своего другого компьютера)
+  // newId — под каким id положить, если он нужен заранее; past — прежние версии записи от старой к новой (перенос со своего другого компьютера)
   async putMany(entries) {
     await this.needWrite()
     const now = this.now()
     let batch = []
     for (const e of entries) {
-      const id = hex(crypto.randomBytes(8))
+      const id = e.newId || hex(crypto.randomBytes(8))
       // Запись со всей историей — в одной пачке: обрыв не оставит её с половиной версий
       for (const v of [...(e.past || []), e])
         batch.push({
@@ -1666,6 +1680,21 @@ class Vault {
     if (type === 'entry.purge' && !can.admin(this.role)) throw new Error('Навсегда удаляет только админ')
     if (typeof id !== 'string' || !id) throw new Error('Нет записи')
     await this.base.append(type === 'entry.trash' ? { type, id, at: Date.now() } : { type, id })
+    await this.base.update()
+    return true
+  }
+
+  // Избранное: id записей, общих и личных
+  async stars() {
+    if (!this.base) return []
+    const out = []
+    for await (const { key } of this.base.view.createReadStream({ gt: 'star/', lt: 'star0' })) out.push(key.slice('star/'.length))
+    return out
+  }
+
+  async star(ids, on) {
+    await this.needWrite()
+    for (let i = 0; i < ids.length; i += 200) await this.base.append({ type: 'star', ids: ids.slice(i, i + 200), on: !!on })
     await this.base.update()
     return true
   }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isTotp, spaced, useTotp } from '@/entities/entry'
 import type { Field } from '@/shared/api'
 import { useCopy, useCopySecret } from '@/shared/lib'
 import { EyeIcon, EyeOffIcon, IconButton, Text } from '@/shared/ui'
@@ -34,6 +35,28 @@ export function CopySecret({ value, label, role = 'secret' }: { value: string; l
   )
 }
 
+// Код 2FA: нынешние цифры и сколько секунд им осталось, щелчок копирует
+export function CopyTotp({ link, label = 'Код 2FA' }: { link: string; label?: string }) {
+  const copy = useCopySecret()
+  const now = useTotp(link)
+  if (!now)
+    return (
+      <Text tone="danger" size="s">
+        ключ 2FA не распознан
+      </Text>
+    )
+  return (
+    <span className={s.password} data-role="totp">
+      <button type="button" className={s.copy} title={'Скопировать: ' + label} onClick={() => copy(now.code, label)} data-role="totp-copy">
+        <Text mono>{spaced(now.code)}</Text>
+      </button>
+      <Text size="s" tone={now.left <= 5 ? 'danger' : 'muted'} className={s.left}>
+        {now.left} с
+      </Text>
+    </span>
+  )
+}
+
 // Логин: щелчок копирует
 export function CopyLogin({ login }: { login: string }) {
   const copy = useCopy()
@@ -60,7 +83,15 @@ export function FieldList({ fields }: { fields: Field[] }) {
               {f.name || 'без названия'}
             </Text>
           </dt>
-          <dd>{f.secret ? <CopySecret value={f.value} label={f.name || 'Поле'} /> : <CopyText value={f.value} label={f.name || 'Поле'} />}</dd>
+          <dd>
+            {isTotp(f) ? (
+              <CopyTotp link={f.value} label={f.name || undefined} />
+            ) : f.secret ? (
+              <CopySecret value={f.value} label={f.name || 'Поле'} />
+            ) : (
+              <CopyText value={f.value} label={f.name || 'Поле'} />
+            )}
+          </dd>
         </div>
       ))}
     </dl>

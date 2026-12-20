@@ -376,10 +376,17 @@ const api = {
   list: async () => {
     needUnlocked()
     const tag = (scope) => (e) => ({ ...e, scope })
-    const all = [...(await vault.list()).map(tag('shared')), ...(await own.vault.list()).map(tag('personal'))]
+    const stars = new Set(await own.vault.stars())
+    const all = [...(await vault.list()).map(tag('shared')), ...(await own.vault.list()).map(tag('personal'))].map((e) => ({ ...e, star: stars.has(e.id) }))
     // В списке запись видна по сайту; у старых записей без сайта — по названию
     const name = (e) => (e.site || e.title || e.login).replace(/^https?:\/\/(www\.)?/i, '').toLowerCase()
-    return all.sort((a, b) => name(a).localeCompare(name(b)))
+    // Избранное — сверху
+    return all.sort((a, b) => b.star - a.star || name(a).localeCompare(name(b)))
+  },
+  // В избранное и из него: { id, on }. Хранится в личной базе, поэтому команда его не видит и доступно оно при любой роли
+  star: (params) => {
+    needUnlocked()
+    return own.vault.star([String(params && params.id)], !!(params && params.on))
   },
   // Копия в файл (core/transfer.js): { scopes, password } → { text, count }. Корзина в копию не входит
   exportCopy: async (params) => {

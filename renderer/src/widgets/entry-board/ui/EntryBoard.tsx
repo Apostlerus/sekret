@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { countBy, customTab, EntryRow, envCounts, EnvFilter, envKey, envOf, envTone, matches, tabKey, type ScopeFilter } from '@/entities/entry'
+import { countBy, customTab, EntryRow, isTotp, envCounts, EnvFilter, envKey, envOf, envTone, matches, tabKey, type ScopeFilter } from '@/entities/entry'
 import { canInvite, canWrite, isAdmin } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { AddEntry } from '@/features/add-entry'
-import { CopyLogin, CopyPassword, FieldList } from '@/features/copy-secret'
+import { CopyLogin, CopyPassword, CopyTotp, FieldList } from '@/features/copy-secret'
 import { EditEntry } from '@/features/edit-entry'
 import { HistoryButton } from '@/features/entry-history'
+import { StarButton } from '@/features/star-entry'
 import { SiteLink } from '@/features/open-site'
 import { ManageEnvs, ManageEnvsButton, ManageTabsButton } from '@/features/manage-tabs'
 import { PurgeButton, RestoreButton, TrashButton } from '@/features/trash-entry'
@@ -82,7 +83,8 @@ export function EntryBoard({ query }: { query: string }) {
       {tab === 'change' ? (
         <Text size="s" data-role="change-summary">
           Пароли, которые {info?.changeAfter?.length ? `видел(а) ${info.changeAfter.join(', ')}` : 'видел отозванный'}: стереть их у него нельзя — их надо
-          сменить. Запись отмечается сама, когда в ней меняют пароль. Сменено {count.changed} из {count.change}.
+          сменить. Если в записи есть код 2FA, перевыпустите на сайте и его: ключ отозванный тоже видел. Запись отмечается сама, когда в ней меняют пароль.
+          Сменено {count.changed} из {count.change}.
         </Text>
       ) : tab === 'trash' ? (
         <Text tone="muted" size="s">
@@ -102,10 +104,17 @@ export function EntryBoard({ query }: { query: string }) {
             site={<SiteLink entry={e} />}
             env={<EnvTag env={envOf(e, envs)} />}
             login={<CopyLogin login={e.login} />}
-            password={<CopyPassword password={e.password} />}
+            password={
+              <>
+                <CopyPassword password={e.password} />
+                {e.fields.filter(isTotp).map((f, i) => (
+                  <CopyTotp key={i} link={f.value} label={f.name || undefined} />
+                ))}
+              </>
+            }
             version={<HistoryButton entry={e} mayWrite={mayWrite(e.scope) && !e.trashed} show={showVersion} />}
             fields={
-              (tab === 'change' || e.fields.length > 0 || (e.tabs || []).some((id) => tabName.has(e.scope + ':' + id))) && (
+              (tab === 'change' || e.fields.some((f) => !isTotp(f)) || (e.tabs || []).some((id) => tabName.has(e.scope + ':' + id))) && (
                 <>
                   {tab === 'change' && (
                     <Text size="s" tone={e.change === 'done' ? 'muted' : 'danger'} data-change={e.change}>
@@ -121,18 +130,21 @@ export function EntryBoard({ query }: { query: string }) {
                         ))}
                     </span>
                   )}
-                  {e.fields.length > 0 && <FieldList fields={e.fields} />}
+                  <FieldList fields={e.fields.filter((f) => !isTotp(f))} />
                 </>
               )
             }
             actions={
-              !mayWrite(e.scope) ? null : e.trashed ? (
+              !mayWrite(e.scope) ? (
+                !e.trashed && <StarButton entry={e} />
+              ) : e.trashed ? (
                 <>
                   <RestoreButton entry={e} />
                   {mayPurge(e.scope) && <PurgeButton entry={e} />}
                 </>
               ) : (
                 <>
+                  <StarButton entry={e} />
                   <EditEntry entry={e} />
                   <TrashButton entry={e} />
                 </>

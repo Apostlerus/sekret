@@ -150,6 +150,8 @@ const tabs: VaultTab[] = [
   { id: 'buh', name: 'Бухгалтерия', order: 2, scope: 'shared' }
 ]
 entries[0].tabs = ['buh']
+entries[0].star = true
+entries[0].fields = [{ name: 'Код 2FA', value: 'otpauth://totp/?secret=JBSWY3DPEHPK3PXP', secret: true }]
 const envs: Env[] = (['shared', 'personal'] as Scope[]).flatMap((scope) => [
   { id: 'envprod', name: 'Прод', order: 1, scope },
   { id: 'envstage', name: 'Стейдж', order: 2, scope },
@@ -220,7 +222,13 @@ export function sampleBackend(
         case 'info':
           return info as T
         case 'list':
-          return [...entries].sort((a, b) => entryName(a).localeCompare(entryName(b))) as T
+          return [...entries].sort((a, b) => Number(!!b.star) - Number(!!a.star) || entryName(a).localeCompare(entryName(b))) as T
+        case 'star': {
+          const { id, on } = args?.params as { id: string; on: boolean }
+          const e = entries.find((x) => x.id === id)
+          if (e) e.star = on
+          return true as T
+        }
         case 'exportCopy':
           return { text: '{"sekret":"copy"}', count: entries.length } as T
         // Образец: любой файл на { — копия (пароль любой), остальное — выгрузка Chrome

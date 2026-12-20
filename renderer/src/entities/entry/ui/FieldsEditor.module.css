@@ -17,3 +17,27 @@
 .off {
   opacity: 0.45;
 }
+
+.totp {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.totpRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.rowTotp {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
+  align-items: start;
+}

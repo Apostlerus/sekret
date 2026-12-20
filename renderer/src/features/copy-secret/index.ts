@@ -1,1 +1,1 @@
-export { CopyLogin, CopyPassword, CopySecret, CopyText, FieldList } from './ui/Secrets'
+export { CopyLogin, CopyPassword, CopySecret, CopyText, CopyTotp, FieldList } from './ui/Secrets'

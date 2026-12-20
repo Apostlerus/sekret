@@ -161,7 +161,7 @@ function readCsv(text) {
     if (url && site !== url && !isSite(url)) add('Адрес', url, false)
     add('Другие адреса', others.join(' '), false)
     add('Заметка', get('note'), true)
-    add('Код 2FA', get('totp'), true)
+    add('Код 2FA', otpauth(get('totp').trim()), true)
     add('Папка', get('folder'), false)
     head.forEach((h, i) => {
       if (known.has(i) || SKIP.has(h) || !(row[i] || '').trim()) return
@@ -185,6 +185,13 @@ function readCsv(text) {
     })
   }
   return { source: sourceOf(head), entries, empty }
+}
+
+// Ключ 2FA из выгрузки: ссылка otpauth:// как есть, голый ключ — в виде такой ссылки. По ней окно узнаёт поле с кодом
+// (renderer/src/entities/entry/model/totp.ts). Остальное (steam://) остаётся обычным скрытым полем
+function otpauth(text) {
+  const key = text.replace(/[\s-]/g, '').replace(/=+$/, '').toUpperCase()
+  return /^[A-Z2-7]{8,}$/.test(key) ? 'otpauth://totp/?secret=' + key : text
 }
 
 // Одна и та же запись: сайт без https://, логин, пароль и значения своих полей

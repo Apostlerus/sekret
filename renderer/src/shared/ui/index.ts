@@ -29,9 +29,11 @@ export {
   LockIcon,
   PaletteIcon,
   PlusIcon,
+  QrIcon,
   RestoreIcon,
   SearchIcon,
   SettingsIcon,
+  StarIcon,
   TrashIcon,
   UsersIcon
 } from './icons'
