@@ -340,8 +340,8 @@ const idleFrom = Date.now()
 await b.until('замок по простою', has('[data-role=lock-page]'), 20000)
 say(`простой: замок через ${((Date.now() - idleFrom) / 1000).toFixed(1)} с`)
 await b.eval(`(localStorage.setItem('sekret.lockAfter', '1'), true)`)
+// Без «Открыть»: длина известна, пин-код проверяется после последнего знака
 await b.eval(fill('[data-role=unlock-form] [name=pin]', PIN_B))
-await b.eval(`(document.querySelector('[data-role=unlock-form]').requestSubmit(), true)`)
 await b.until('b открыт после простоя', has(LIST), 10000)
 
 // Смена пин-кода в «Настройках»: неверный нынешний — ошибка; верный — сменён, после замка открывает только новый

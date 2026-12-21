@@ -191,7 +191,7 @@ const api = {
   // Что показать в окне: exists — сундук на устройстве есть; pin — пин-код задан; unlocked — введён;
   // wait — сколько мс ждать после неверных попыток; device — сундук привязан к ключу устройства.
   // params.device в open, setPin, unlock, changePin — ключ устройства из хранилища системы: его добавляет Rust, не окно
-  status: () => ({ exists: vault.exists(), pin: pin.exists(), unlocked, wait: pin.wait(), device: pin.bound() }),
+  status: () => ({ exists: vault.exists(), pin: pin.exists(), unlocked, wait: pin.wait(), device: pin.bound(), size: pin.size() }),
   // Новый сундук или вход по приглашению; params.pin — пин-код этого устройства
   open: async (params) => {
     if (vault.exists()) throw new Error('Сундук на этом устройстве уже есть')

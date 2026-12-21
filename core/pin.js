@@ -17,6 +17,8 @@
 // Неверные попытки считаются в lock.json; пауза после каждой неверной растёт ступенями (STEPS): опечатки не мешают,
 // а перебор упирается в сутки. Верный пин-код обнуляет счёт. Это защита от того, кто сидит
 // за компьютером; от того, кто скопировал папку, защищает ключ устройства, а без него — только длина пин-кода.
+// Длина пин-кода (size) лежит в lock.json открыто: по ней окно проверяет пин-код сразу после последнего знака, без «Открыть».
+// Без ключа устройства длину не пишем: там она помогла бы подбирать по копии папки.
 const fs = require('fs')
 const path = require('path')
 const sodium = require('sodium-native')
@@ -87,6 +89,9 @@ function unseal(boxed, key) {
   return sodium.crypto_secretbox_open_easy(out, box, nonce, key) ? out : null
 }
 
+// Сколько знаков в пин-коде; считаем так же, как окно
+const sizeOf = (pin) => [...String(pin).normalize('NFC')].length
+
 function checkPin(pin) {
   if (typeof pin !== 'string' || [...pin].length < MIN_LENGTH) throw new Error(`Пин-код — не меньше ${MIN_LENGTH} знаков`)
 }
@@ -135,6 +140,12 @@ class Pin {
     return this.read() !== null
   }
 
+  // Сколько знаков в пин-коде; 0 — не знаем (старый lock.json до первого верного пин-кода или нет ключа устройства)
+  size() {
+    const lock = this.read()
+    return (lock && lock.device && lock.size) || 0
+  }
+
   // Сколько миллисекунд ждать до следующей попытки
   wait() {
     const lock = this.read()
@@ -153,7 +164,10 @@ class Pin {
     sodium.randombytes_buf(salt)
     const key = mix(derive(pin, salt, OPS, MEM), this.device)
     const lock = { v: 1, salt: hex(salt), ops: OPS, mem: MEM, check: hex(seal(CHECK, key)), failures: 0, waitUntil: 0 }
-    if (this.device) lock.device = fingerprint(this.device)
+    if (this.device) {
+      lock.device = fingerprint(this.device)
+      lock.size = sizeOf(pin)
+    }
     if (oldKey) lock.rotateFrom = hex(seal(oldKey, key))
     this.write(lock)
     this.key = key
@@ -188,7 +202,8 @@ class Pin {
     const key = mix(derive(String(pin || ''), unhex(lock.salt), lock.ops, lock.mem), lock.device ? this.device : null)
     const plain = unseal(unhex(lock.check), key)
     if (plain && b4a.equals(plain, CHECK)) {
-      if (lock.failures) this.write({ ...lock, failures: 0, waitUntil: 0 })
+      const size = lock.device ? sizeOf(pin) : undefined
+      if (lock.failures || lock.size !== size) this.write({ ...lock, size, failures: 0, waitUntil: 0 })
       this.key = key
       return { ok: true }
     }

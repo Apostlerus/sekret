@@ -237,7 +237,7 @@ export function sampleBackend(
       switch (method) {
         // Образец: сундук есть, пин-код задан и введён; пин-код образца — 000000
         case 'status':
-          return { exists: true, pin: true, unlocked: true, wait: 0, device: !location.search.includes('nodevice') } as T
+          return { exists: true, pin: true, unlocked: true, wait: 0, device: !location.search.includes('nodevice'), size: samplePin.length } as T
         case 'unlock':
           return ((args?.params as { pin: string }).pin === samplePin ? { ok: true, info } : { ok: false, left: 9 }) as T
         case 'changePin': {

@@ -1,16 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { pauseText, PinFields, pinProblem, wrongPinText } from '@/entities/pin'
 import { api, type VaultInfo } from '@/shared/api'
 import { Button, Dialog, DialogActions, LockIcon, PasswordInput, Text, useToast } from '@/shared/ui'
 import s from './Unlock.module.css'
 
-// Ввод пин-кода. После десяти неверных подряд — пауза, растёт ступенями: кнопка ждёт, пока она пройдёт
+// Ввод пин-кода. Длина известна — проверяем сразу после последнего знака, «Открыть» жать не надо. После десяти неверных подряд — пауза, растёт ступенями: кнопка ждёт, пока она пройдёт
 export function UnlockForm({ onUnlock, initialWait = 0 }: { onUnlock: (info: VaultInfo) => void; initialWait?: number }) {
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [until, setUntil] = useState(initialWait ? Date.now() + initialWait : 0)
   const [, tick] = useState(0)
+  const size = useRef(0)
+  const typed = useRef('')
+  // Попытка идёт: привычный Enter вслед за последним знаком не должен стать второй попыткой
+  const running = useRef(false)
   const wait = Math.max(0, until - Date.now())
 
   useEffect(() => {
@@ -19,30 +23,58 @@ export function UnlockForm({ onUnlock, initialWait = 0 }: { onUnlock: (info: Vau
     return () => clearInterval(t)
   }, [wait])
 
+  const submit = async (value: string) => {
+    if (running.current || !value || until > Date.now()) return
+    running.current = true
+    setBusy(true)
+    setError('')
+    try {
+      const res = await api.unlock(value)
+      if (res.ok) return onUnlock(res.info)
+      setPin('')
+      typed.current = ''
+      if (res.wait) setUntil(Date.now() + res.wait)
+      setError(wrongPinText(res))
+    } catch (err) {
+      setError(String(err))
+    } finally {
+      running.current = false
+      setBusy(false)
+    }
+  }
+
+  const change = (value: string) => {
+    // Стирают лишнее — не проверяем: только когда знаков прибавилось
+    const full = value.length > pin.length && [...value.normalize('NFC')].length === size.current
+    setPin(value)
+    typed.current = value
+    if (full) void submit(value)
+  }
+
+  useEffect(() => {
+    api.status().then(
+      (st) => {
+        size.current = st.size
+        // Набрали раньше, чем узнали длину
+        if (st.size && [...typed.current.normalize('NFC')].length === st.size) void submit(typed.current)
+      },
+      () => {}
+    )
+    // Один раз при появлении замка
+  }, [])
+
   return (
     <form
       className={s.root}
       data-role="unlock-form"
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault()
-        setBusy(true)
-        setError('')
-        try {
-          const res = await api.unlock(pin)
-          if (res.ok) return onUnlock(res.info)
-          setPin('')
-          if (res.wait) setUntil(Date.now() + res.wait)
-          setError(wrongPinText(res))
-        } catch (err) {
-          setError(String(err))
-        } finally {
-          setBusy(false)
-        }
+        void submit(pin)
       }}
     >
-      <PasswordInput autoFocus name="pin" placeholder="Пин-код" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />
+      <PasswordInput autoFocus name="pin" placeholder="Пин-код" autoComplete="off" value={pin} onChange={(e) => change(e.target.value)} />
       <Button type="submit" variant="primary" icon={<LockIcon />} disabled={busy || !!wait || pin.length === 0} data-role="unlock">
-        {wait ? `Подождите ${pauseText(wait)}` : 'Открыть'}
+        {wait ? `Подождите ${pauseText(wait)}` : busy ? 'Проверяем…' : 'Открыть'}
       </Button>
       {error && (
         <Text tone="danger" size="s" className={s.wide} data-role="pin-error">
