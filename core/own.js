@@ -153,7 +153,9 @@ class Own {
   async sync() {
     if (this.next) return this.settleJoin()
     const { vault, shared } = this
-    if (!vault.base || !vault.network || !(await vault.accepted())) return
+    if (!vault.base || !(await vault.accepted())) return
+    await this.signVaults()
+    if (!vault.network) return
     const members = await vault.members()
     const me = members.find((m) => m.me)
     if (shared.wantsLink()) {
@@ -166,6 +168,12 @@ class Own {
     // Первый сундук ещё в пути: какой он, узнаем, когда придёт
     else if (shared.state && shared.state.pending) return
     await this.syncVaults()
+  }
+
+  // Мой знак — в каждый сундук: по нему видно, что в разных сундуках это один человек
+  async signVaults() {
+    const ident = await this.vault.ident()
+    for (const { vault: v } of this.vaults.all()) if (v.base && (await v.accepted())) await v.sign(ident)
   }
 
   async syncRoot(members, me) {

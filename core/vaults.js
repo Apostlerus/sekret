@@ -139,6 +139,63 @@ class Vaults {
     this.sweep()
   }
 
+  // Этот же человек в остальных сундуках: { found, unsure }
+  //   found: [{ scope, title, key, name, sure, may }] — sure: сошёлся его знак, а не только имя;
+  //          may: 'yes'; 'role' — его отзывает админ; 'moving' — не переехал после прошлого отзыва
+  //   unsure: названия сундуков, про которые сказать нельзя: в них есть люди без знака (версии до 0.0.26)
+  async elsewhere(scope, key) {
+    const here = await this.get(scope).members()
+    const target = here.find((m) => m.key === key)
+    if (!target) throw new Error('Такого устройства в сундуке нет')
+    const devices = here.filter((m) => m.person === target.person)
+    const marks = new Set(devices.map((m) => m.mark).filter(Boolean))
+    const names = new Set(devices.map((m) => m.name.toLowerCase()).filter(Boolean))
+    const found = []
+    const unsure = []
+    for (const { scope: other, vault: v } of this.all()) {
+      if (other === (scope || ROOT)) continue
+      const title = v.title || 'Общее'
+      if (this.broken.has(other)) unsure.push(title)
+      if (this.broken.has(other) || !v.base || !(await v.accepted())) continue
+      const members = await v.members()
+      const mine = members.find((m) => m.me).person
+      const people = new Map()
+      for (const m of members) if (m.person !== mine) people.set(m.person, [...(people.get(m.person) || []), m])
+      let strangers = false
+      let met = false
+      for (const theirs of people.values()) {
+        const sure = theirs.some((m) => marks.has(m.mark))
+        if (!sure && !theirs.some((m) => names.has(m.name.toLowerCase()))) {
+          if (marks.size === 0 || !theirs.some((m) => m.mark)) strangers = true
+          continue
+        }
+        met = met || sure
+        // Отзывают по устройству, которое уже в нынешней базе
+        const m = theirs.find((x) => !x.moving) || theirs[0]
+        found.push({ scope: other, title, key: m.key, name: m.name, sure, may: !v.mayRevoke(m.role) ? 'role' : m.moving ? 'moving' : 'yes' })
+      }
+      if (strangers && !met) unsure.push(title)
+    }
+    return { found, unsure }
+  }
+
+  // Отозвать и из других сундуков, все устройства человека. Один сундук не помешает остальным.
+  // { done, failed, left } — названия сундуков и устройства, оставшиеся без нового ключа
+  async revokeMore(list) {
+    const out = { done: [], failed: [], left: [] }
+    for (const { scope, key } of list) {
+      const v = this.get(scope)
+      try {
+        out.left.push(...(await v.revoke(key, true)).left)
+        out.done.push(v.title || 'Общее')
+      } catch (err) {
+        console.error('отзыв из сундука', scope, err.message)
+        out.failed.push(v.title || 'Общее')
+      }
+    }
+    return out
+  }
+
   // Какой сундук ждёт это место со своего компьютера, и обратно
   wanted(id) {
     const found = this.where.list.find((v) => v.want === id)

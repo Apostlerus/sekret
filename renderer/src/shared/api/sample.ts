@@ -412,7 +412,15 @@ export function sampleBackend(
           for (const x of [...members]) if (x === m || (all && (x.person ?? x.key) === person)) members.splice(members.indexOf(x), 1)
           entries.forEach((e) => e.scope === (args?.params as { scope: Scope }).scope && (e.change = 'todo'))
           info.changeAfter = [m.name]
-          return { moved: members.length - 1, left: [] } as T
+          return { moved: members.length - 1, left: [], done: [], failed: [] } as T
+        }
+        case 'elsewhere': {
+          const name = members.find((x) => x.key === (args?.params as { key: string }).key)?.name ?? ''
+          const at = (scope: string, title: string) => ({ scope, title, key: 'e' + scope, name, sure: true, may: 'yes' as const })
+          return {
+            found: [at('vprod', 'Прод'), { ...at('vfam', 'Семья'), sure: false }, { ...at('vbank', 'Банк'), may: 'role' }],
+            unsure: ['Подрядчики']
+          } as T
         }
         case 'setName': {
           const me = members.find((x) => x.me)

@@ -13,6 +13,7 @@ export type {
   JoinRequest,
   OwnDevice,
   OwnState,
+  Elsewhere,
   Member,
   NewEntry,
   Role,

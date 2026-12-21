@@ -595,6 +595,36 @@ await b.eval(`(document.querySelectorAll('dialog[open]').forEach((d) => d.dispat
 if (bCopied <= bBefore || bAll !== bCopied + 2) throw new Error(`загрузка: личных было ${bBefore}, после копии ${bCopied}, после CSV ${bAll}`)
 say(`копия и загрузка: личных у b было ${bBefore}, из копии main стало ${bCopied}, из CSV ${bAll}`)
 
+// Отзыв сразу из двух сундуков: b есть в «Проде» и в «Складе». Отзывая из «Прода», main видит «Склад» уже отмеченным
+const store = await core(main, 'vaultCreate', { title: 'Склад' })
+await core(b, 'vaultJoin', { invite: (await core(main, 'invite', { scope: store, role: 'member' })).code })
+await main.until('заявка в «Склад»', `window.__TAURI__.core.invoke('core_call', { method: 'requests' }).then((l) => l.length > 0)`, 90000)
+await core(main, 'admit', { key: (await core(main, 'requests'))[0].key })
+await main.until(
+  'знак b в «Складе»',
+  `window.__TAURI__.core.invoke('core_call', { method: 'members', params: { scope: '${store}' } }).then((l) => l.length === 2 && l.every((m) => m.mark))`,
+  60000
+)
+if (await main.eval(has('[data-role=lock-page]'))) {
+  await main.eval(fill('[data-role=unlock-form] [name=pin]', PIN_A))
+  await main.until('main открыт', has(LIST), 10000)
+}
+await main.eval(click('[data-role=members]'))
+await main.until('выбор сундука', has('dialog[open] [name=vault]'), 5000)
+await main.eval(fill('dialog[open] [name=vault]', prod))
+await main.until('b в «Проде»', has('[data-member] [data-role=revoke]'), 5000)
+await main.eval(click('[data-member] [data-role=revoke]'))
+await main.until('«Склад» отмечен', `document.querySelector('[data-role=elsewhere] [name="${store}"]')?.checked`, 10000)
+const both = flat(await main.eval(text('[data-role=revoke-confirm]')))
+await main.eval(click('[data-role=revoke-confirm]'))
+await b.until(
+  'b отозван из обоих',
+  `window.__TAURI__.core.invoke('core_call', { method: 'info' }).then((i) => ['Прод', 'Склад'].every((t) => i.vaults.some((v) => v.title === t && v.revoked)))`,
+  60000
+)
+await main.eval(`(document.querySelectorAll('dialog[open]').forEach((d) => d.dispatchEvent(new Event('cancel', { cancelable: true }))), true)`)
+say(`отзыв из двух сундуков: кнопка «${both}», у b стёрты «Прод» и «Склад»`)
+
 // Лист восстановления: main делает лист, b стирает свой сундук («Забыли пин-код») и по словам становится админом.
 // Печать листа проверяем через CDP: PDF должен содержать только лист
 const unlockIf = async (page, pin) => {

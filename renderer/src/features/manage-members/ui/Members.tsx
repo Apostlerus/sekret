@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { assignable, canInvite, isAdmin, ROLE_LABEL } from '@/entities/member'
 import { usePickVault, useVault } from '@/entities/vault'
-import { api, type Member, type Role } from '@/shared/api'
-import { Button, Dialog, DialogActions, Input, LetterBadge, Select, Text, UsersIcon, useToast } from '@/shared/ui'
+import { api, type Member, type Role, type Scope } from '@/shared/api'
+import { Button, Dialog, Input, LetterBadge, Select, Text, UsersIcon, useToast } from '@/shared/ui'
 import s from './Members.module.css'
+import { RevokeDialog } from './RevokeDialog'
 
 // «Участники»: кто в сундуке и с какой ролью. Админ меняет роли; своё имя меняет каждый
 export function MembersButton() {
@@ -19,7 +20,7 @@ export function MembersButton() {
 }
 
 function MembersDialog({ onClose }: { onClose: () => void }) {
-  const { refresh, entries } = useVault()
+  const { refresh } = useVault()
   const { vault, pick } = usePickVault()
   const scope = vault?.scope ?? 'shared'
   const toast = useToast()
@@ -33,7 +34,6 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
   // Своё другое устройство отключают в «Настройках», вместе с личными записями
   const own = (m: Member) => !m.me && m.person === iAm
   const mayRevoke = (m: Member) => !own(m) && canInvite(vault?.role) && !m.me && !m.moving && m.role !== 'admin' && (admin || !m.role.startsWith('helper'))
-  const seen = entries.filter((e) => e.scope === scope).length
 
   const load = async () => {
     const list = await api.members(scope)
@@ -56,12 +56,16 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const revoke = (m: Member, all: boolean) => {
+  const revoke = (m: Member, all: boolean, also: { scope: Scope; key: string }[]) => {
     setRevoking(null)
-    void act(async () => {
-      const r = await api.revoke(scope, m.key, all)
-      if (r.left.length > 0) toast('Без нового ключа остались: ' + r.left.join(', ') + '. Им нужно новое приглашение')
-    }, 'Доступ отозван, сундук переехал')
+    void act(
+      async () => {
+        const r = await api.revoke(scope, m.key, all, also)
+        if (r.left.length > 0) toast('Без нового ключа остались: ' + r.left.join(', ') + '. Им нужно новое приглашение')
+        if (r.failed.length > 0) toast('Не вышло отозвать из: ' + r.failed.join(', ') + '. Попробуйте там ещё раз')
+      },
+      also.length > 0 ? 'Доступ отозван, сундуки переехали' : 'Доступ отозван, сундук переехал'
+    )
   }
 
   return (
@@ -107,25 +111,14 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
         админ, и помощник. После отзыва сундук переезжает в новую базу с новым ключом, остальные переезжают сами.
       </Text>
       {revoking && (
-        <Dialog title={'Отозвать доступ: ' + (revoking.name || 'устройство ' + revoking.key.slice(0, 8))} onClose={() => setRevoking(null)}>
-          <Text data-role="revoke-warning">
-            Этот человек мог видеть {seen} {plural(seen, 'пароль', 'пароля', 'паролей')}. Стереть их у него нельзя — их надо сменить: список появится во вкладке
-            «Что сменить».{pick && ' Из остальных сундуков его отзывают отдельно.'}
-          </Text>
-          <DialogActions>
-            <Button variant="ghost" onClick={() => setRevoking(null)}>
-              Отмена
-            </Button>
-            {devicesOf(revoking).length > 1 && (
-              <Button onClick={() => revoke(revoking, false)} data-role="revoke-one">
-                Только это устройство
-              </Button>
-            )}
-            <Button variant="danger" data-role="revoke-confirm" onClick={() => revoke(revoking, true)}>
-              {devicesOf(revoking).length > 1 ? `Все устройства: ${devicesOf(revoking).length}` : 'Отозвать'}
-            </Button>
-          </DialogActions>
-        </Dialog>
+        <RevokeDialog
+          scope={scope}
+          member={revoking}
+          devices={devicesOf(revoking).length}
+          many={!!pick}
+          onClose={() => setRevoking(null)}
+          onRevoke={(all, also) => revoke(revoking, all, also)}
+        />
       )}
       <form
         className={s.name}
@@ -141,10 +134,4 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
       </form>
     </Dialog>
   )
-}
-
-const plural = (n: number, one: string, few: string, many: string) => {
-  const d = n % 10
-  const h = n % 100
-  return d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many
 }

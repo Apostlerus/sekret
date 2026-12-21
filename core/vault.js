@@ -34,6 +34,10 @@
 // (own.want → own.link), и там его пускает без вопросов любое своё устройство: другие этого кода не видят.
 // Версии до 0.0.19 этих записей не знают: сначала обновить всех, потом подключать вторые устройства.
 //
+// Один человек в разных сундуках. person в каждом свой, поэтому человек ставит на него свой знак: подпись ключом,
+// который лежит в его личной базе (own.ident) и один на всех его устройствах. Сошёлся ключ знака — это он же, чужой знак
+// себе не поставить. По знаку отзывают сразу из нескольких сундуков (core/vaults.js, elsewhere). Версии до 0.0.26 знака не ставят.
+//
 // Записи в базе:
 //   { type: 'init', name, title }                  создатель базы — админ; title — название сундука
 //   { type: 'vault.name', name }                   админ меняет название сундука
@@ -57,6 +61,8 @@
 //   { type: 'own.wish', id }                       этому устройству нужен код сундука id
 //   { type: 'own.code', to, id, code, expires }    код сундука id для устройства to
 //   { type: 'own.seat', id, key }                  это устройство уже в сундуке id, его журнал там — key
+//   { type: 'own.ident', seed }                    личная база: из чего мой ключ для знака; первый остаётся
+//   { type: 'member.mark', pk, sig }               мой знак: sig — подпись моего person в этом сундуке
 //   { type: 'device.box', pk }                     открытый ключ ящика устройства: им запечатывают ключ новой эпохи
 //   { type: 'epoch.moved', key, epoch, seals }     сундук переехал; seals — { устройство: печать } (только админ, помощник)
 //   { type: 'epoch.join', key }                    в старой базе: мой журнал в новой — key
@@ -77,11 +83,12 @@
 // Вид базы:
 //   device/<журнал>   {}                               принятое устройство (писатель Autobase)
 //   member/<журнал>   { role, name, by }               роль: admin, helper, member, viewer; у устройств до ролей записи нет
-//                     person — чьё устройство; shared, want, seats, wishes — только в личной базе (см. own.*)
+//                     mark — знак человека, открытый ключ; person — чьё устройство; shared, want, seats, wishes — только в личной базе (см. own.*)
 //   invite/<id>       { publicKey, role, expires, by, used }, у приглашения своего устройства role own и person
 //   link/<журнал>     { code, expires }                личная база: код общего сундука для этого устройства
 //   code/<журнал>/<id> { code, expires }               личная база: код сундука id для этого устройства
 //   vault/<id>        { key, epoch, name } или { gone }  личная база: сундуки человека
+//   meta/ident        { seed }                         личная база: ключ для знака
 //   meta/name         { name }                         название сундука; нет — не называли
 //   box/<журнал>      { pk }                           ящик устройства
 //   revoked/<журнал>  { name, by, at }                 отозванное устройство
@@ -273,10 +280,14 @@ async function peopleCount(view) {
   return people.size
 }
 
+// Что подписывают знаком: person у каждого сундука свой, поэтому подпись из одного в другом не годится
+const markOf = (person) => b4a.from('sekret/person/' + person)
+
 // Отметки «чьё устройство», которые переходят в новую эпоху
 function ownOf(m) {
   const out = {}
   if (isKey(m.person)) out.person = m.person
+  if (isKey(m.mark)) out.mark = m.mark
   if (isKey(m.shared)) out.shared = m.shared
   if (m.want === true) out.want = true
   if (m.seats && typeof m.seats === 'object') out.seats = Object.fromEntries(Object.entries(m.seats).filter(([id, key]) => isKey(id) && isKey(key)))
@@ -447,6 +458,19 @@ async function apply(nodes, view, host) {
     if (op.type === 'member.name') {
       const me = await view.get('member/' + writer)
       await view.put('member/' + writer, { ...(me ? me.value : { role, by: writer }), name: cleanName(op.name) })
+      continue
+    }
+
+    if (op.type === 'member.mark') {
+      if (!isKey(op.pk) || typeof op.sig !== 'string' || !/^[0-9a-f]{128}$/.test(op.sig)) continue
+      if (!crypto.verify(markOf(await personOf(view, writer)), unhex(op.sig), unhex(op.pk))) continue
+      const me = await view.get('member/' + writer)
+      await view.put('member/' + writer, { ...(me ? me.value : { role, name: '', by: writer }), mark: op.pk })
+      continue
+    }
+
+    if (op.type === 'own.ident') {
+      if (isKey(op.seed) && (await view.get('meta/ident')) === null) await view.put('meta/ident', { seed: op.seed })
       continue
     }
 
@@ -1333,6 +1357,7 @@ class Vault {
     const stars = await this.stars()
     const title = await old.view.get('meta/name')
     const vaults = await this.ownVaults()
+    const ident = await old.view.get('meta/ident')
     const tabs = await this.storedTabs()
     const mine = await old.view.get('member/' + me)
     const myRole = handover ? 'admin' : this.role
@@ -1359,6 +1384,7 @@ class Vault {
     for (let i = 0; i < entries.length; i += 100) await next.append({ type: 'epoch.carry', entries: entries.slice(i, i + 100) })
     for (let i = 0; i < past.length; i += 100) await next.append({ type: 'epoch.history', items: past.slice(i, i + 100) })
     for (let i = 0; i < stars.length; i += 200) await next.append({ type: 'star', ids: stars.slice(i, i + 200), on: true })
+    if (ident !== null) await next.append({ type: 'own.ident', seed: ident.value.seed })
     for (const v of vaults) await next.append(v.gone ? { type: 'own.gone', id: v.id } : { type: 'own.vault', ...v })
     await next.update()
     const sealed = JSON.stringify({ key: hex(next.key), encryptionKey })
@@ -1626,6 +1652,26 @@ class Vault {
     return hex(this.base.local.key)
   }
 
+  // Личная база: ключ, которым я ставлю знак в сундуках
+  async ident() {
+    if ((await this.base.view.get('meta/ident')) === null) await this.note({ type: 'own.ident', seed: hex(crypto.randomBytes(32)) })
+    return crypto.keyPair(unhex((await this.base.view.get('meta/ident')).value.seed))
+  }
+
+  // Поставить свой знак в этом сундуке, если его ещё нет
+  async sign(ident) {
+    const me = hex(this.base.local.key)
+    const member = await this.base.view.get('member/' + me)
+    const pk = hex(ident.publicKey)
+    if (member !== null && member.value.mark === pk) return
+    await this.note({ type: 'member.mark', pk, sig: hex(crypto.sign(markOf(await personOf(this.base.view, me)), ident.secretKey)) })
+  }
+
+  // Могу ли я отозвать человека с этой ролью (не себя): то же правило, что в apply
+  mayRevoke(role) {
+    return can.invite(this.role) && role !== 'admin' && (can.admin(this.role) || !role.startsWith('helper'))
+  }
+
   // Запись о своих устройствах (own.*)
   async note(op) {
     await this.base.append(op)
@@ -1674,8 +1720,8 @@ class Vault {
     for await (const { key } of this.base.view.createReadStream({ gt: 'device/', lt: 'device0' })) {
       const id = key.slice('device/'.length)
       const member = await this.base.view.get('member/' + id)
-      const { name = '', person = id, shared = null, want = false, seats = {}, wishes = [] } = member ? member.value : {}
-      out.push({ key: id, role: await roleOf(this.base.view, id), name, me: id === me, person, shared, want, seats, wishes })
+      const { name = '', person = id, shared = null, want = false, seats = {}, wishes = [], mark = null } = member ? member.value : {}
+      out.push({ key: id, role: await roleOf(this.base.view, id), name, me: id === me, person, mark, shared, want, seats, wishes })
     }
     // Ещё не переехали в эту эпоху: роль и имя перенесены, устройство примут, когда оно появится в сети
     for await (const { key, value } of this.base.view.createReadStream({ gt: 'carry/', lt: 'carry0' }))
@@ -1686,6 +1732,7 @@ class Vault {
         me: false,
         moving: true,
         person: value.person || key.slice('carry/'.length),
+        mark: value.mark || null,
         shared: value.shared || null,
         want: !!value.want,
         seats: value.seats || {},

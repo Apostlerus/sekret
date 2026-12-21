@@ -11,6 +11,7 @@ import type {
   ImportFile,
   InviteCode,
   JoinRequest,
+  Elsewhere,
   Member,
   NewEntry,
   OwnDevice,
@@ -99,8 +100,11 @@ export const api = {
   tabPut: (tab: { scope: Scope; id?: string; name: string; env?: boolean }) => call<string>('tabPut', tab),
   tabDel: (tab: { scope: Scope; id: string }) => call<boolean>('tabDel', tab),
   // Отозвать устройство: сундук переезжает без него. moved — сколько устройств получили новый ключ, left — кто без него
-  // all — все устройства этого человека
-  revoke: (scope: Scope, key: string, all = false) => call<{ moved: number; left: string[] }>('revoke', { scope, key, all }),
+  // all — все устройства этого человека; also — из каких ещё сундуков, done и failed — их названия
+  revoke: (scope: Scope, key: string, all = false, also: { scope: Scope; key: string }[] = []) =>
+    call<{ moved: number; left: string[]; done: string[]; failed: string[] }>('revoke', { scope, key, all, also }),
+  // Этот же человек в остальных сундуках
+  elsewhere: (scope: Scope, key: string) => call<Elsewhere>('elsewhere', { scope, key }),
   // Войти заново по новому приглашению после отзыва
   rejoin: (scope: Scope, invite: string, name: string) => call<VaultInfo>('rejoin', { scope, invite, name }),
 

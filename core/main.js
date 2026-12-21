@@ -374,9 +374,19 @@ const api = {
   },
   // Отозвать устройство: сундук переезжает в новую базу без него. { moved, left } — сколько устройств получили ключ
   // новой базы и кто остался без него (устройства без ящика: не обновлены)
-  revoke: (params) => {
+  // also: [{ scope, key }] — из каких ещё сундуков, все его устройства; done и failed — названия этих сундуков
+  revoke: async (params) => {
     needUnlocked()
-    return vaults.get(params && params.scope).revoke(params && params.key, !!(params && params.all))
+    const { scope, key, all, also = [] } = params || {}
+    for (const x of also) vaults.get(x.scope)
+    const first = await vaults.get(scope).revoke(key, !!all)
+    const more = await vaults.revokeMore(also)
+    return { ...first, ...more, left: [...new Set([...first.left, ...more.left])] }
+  },
+  // Этот же человек в остальных сундуках
+  elsewhere: (params) => {
+    needUnlocked()
+    return vaults.elsewhere(params && params.scope, params && params.key)
   },
   // Свои устройства (core/own.js): список, код для нового, отключить, подключить этот компьютер к другому своему
   devices: () => {
