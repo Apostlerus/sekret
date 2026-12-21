@@ -33,7 +33,7 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
   const iAm = members?.find((m) => m.me)?.person
   // Своё другое устройство отключают в «Настройках», вместе с личными записями
   const own = (m: Member) => !m.me && m.person === iAm
-  const mayRevoke = (m: Member) => !own(m) && canInvite(vault?.role) && !m.me && !m.moving && m.role !== 'admin' && (admin || !m.role.startsWith('helper'))
+  const mayRevoke = (m: Member) => !own(m) && canInvite(vault?.role) && !m.me && m.role !== 'admin' && (admin || !m.role.startsWith('helper'))
 
   const load = async () => {
     const list = await api.members(scope)

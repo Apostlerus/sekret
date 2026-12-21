@@ -20,6 +20,10 @@
 //      epoch.join с ключом своего журнала в новой. Админ или помощник, у кого открыты обе базы, пишет в новую
 //      epoch.admit — устройство снова писатель, с прежней ролью. Старую базу устройство держит открытой, пока его
 //      не приняли; переехавший админ и помощник — пока в новой есть непереехавшие (carry/*), а после отзыва ещё месяц — чтобы отозванный, включённый позже, узнал об отзыве.
+//   Устройство, не бывшее в сети, может пропустить несколько переездов: carry/<журнал> и печать для него идут из эпохи
+//      в эпоху под тем журналом, с которым его приняли в последний раз, ящик — в carry. Оно проходит базы по очереди, а epoch.join
+//      пишет в ту, где его приняли, с пометкой to — в какую базу просится. Поэтому админ и помощник держат все прежние базы,
+//      нужные непереехавшим (state.olds). Непереехавшего тоже можно отозвать: отметка — в нынешней базе и в той, где его приняли.
 //   5. Отозванное устройство, если оно в сети, увидев revoked/<себя>, стирает общий сундук с диска (личный остаётся).
 // Записи, которые отозванный мог видеть, отмечены tochange/<id>; смена пароля в записи отмечает её сменённой.
 //
@@ -65,7 +69,7 @@
 //   { type: 'member.mark', pk, sig }               мой знак: sig — подпись моего person в этом сундуке
 //   { type: 'device.box', pk }                     открытый ключ ящика устройства: им запечатывают ключ новой эпохи
 //   { type: 'epoch.moved', key, epoch, seals }     сундук переехал; seals — { устройство: печать } (только админ, помощник)
-//   { type: 'epoch.join', key }                    в старой базе: мой журнал в новой — key
+//   { type: 'epoch.join', key, to }                в старой базе: мой журнал в новой — key; to — какая новая база (нет — следующая)
 //   { type: 'epoch.init', epoch, prev, role, name, members, tabs, revoked }   первая запись новой эпохи
 //   { type: 'epoch.carry', entries }               записи, перенесённые из прежней эпохи (только создатель эпохи)
 //   { type: 'epoch.admit', old, key }              в новой базе: устройство old переехало с журналом key
@@ -83,7 +87,7 @@
 // Вид базы:
 //   device/<журнал>   {}                               принятое устройство (писатель Autobase)
 //   member/<журнал>   { role, name, by }               роль: admin, helper, member, viewer; у устройств до ролей записи нет
-//                     mark — знак человека, открытый ключ; person — чьё устройство; shared, want, seats, wishes — только в личной базе (см. own.*)
+//                     was — журнал, под которым он ехал в эту эпоху; mark — знак человека, открытый ключ; person — чьё устройство; shared, want, seats, wishes — только в личной базе (см. own.*)
 //   invite/<id>       { publicKey, role, expires, by, used }, у приглашения своего устройства role own и person
 //   link/<журнал>     { code, expires }                личная база: код общего сундука для этого устройства
 //   code/<журнал>/<id> { code, expires }               личная база: код сундука id для этого устройства
@@ -92,8 +96,8 @@
 //   meta/name         { name }                         название сундука; нет — не называли
 //   box/<журнал>      { pk }                           ящик устройства
 //   revoked/<журнал>  { name, by, at }                 отозванное устройство
-//   join/<журнал>     { key }                          в старой базе: журнал устройства в новой
-//   carry/<журнал>    { role, name }                   в новой базе: устройство прежней эпохи, ещё не переехавшее
+//   join/<журнал>     { key, to }                          в старой базе: журнал устройства в новой
+//   carry/<журнал>    { role, name, box }                 в новой базе: устройство прежней эпохи, ещё не переехавшее
 //   meta/moved        { key, epoch, seals, by }        в старой базе: куда переехал сундук
 //   meta/init         { by, epoch, prev, revoked }     у новой эпохи — с какой базы она продолжается и кого отозвали
 //   meta/roles        {}                               роли включены: вход только по приглашению с подтверждением
@@ -342,7 +346,13 @@ async function apply(nodes, view, host) {
       }
       for (const m of Array.isArray(op.members) ? op.members.slice(0, 1000) : []) {
         if (!m || !isKey(m.old) || m.old === writer || !ROLES.includes(m.role)) continue
-        await view.put('carry/' + m.old, { role: m.role, name: cleanName(m.name), alive: isTime(m.alive) ? m.alive : null, ...ownOf(m) })
+        await view.put('carry/' + m.old, {
+          role: m.role,
+          name: cleanName(m.name),
+          alive: isTime(m.alive) ? m.alive : null,
+          ...(isKey(m.box) ? { box: m.box } : {}),
+          ...ownOf(m)
+        })
       }
       if (cleanTitle(op.title)) await view.put('meta/name', { name: cleanTitle(op.title) })
       if (isTime(op.alive)) await view.put('alive/' + writer, { at: op.alive })
@@ -398,19 +408,21 @@ async function apply(nodes, view, host) {
     }
 
     if (op.type === 'epoch.join') {
-      if (isKey(op.key)) await view.put('join/' + writer, { key: op.key })
+      if (isKey(op.key)) await view.put('join/' + writer, { key: op.key, ...(isKey(op.to) ? { to: op.to } : {}) })
       continue
     }
 
     if (op.type === 'member.revoke') {
       if (!can.invite(role) || !isKey(op.key) || op.key === writer) continue
-      const target = await roleOf(view, op.key)
+      const carried = await view.get('carry/' + op.key)
+      const target = carried !== null ? carried.value.role : await roleOf(view, op.key)
       if (target === null) continue
       // Своё второе устройство отзывают с той же ролью; чужого админа — никто, чужого помощника — только админ
       const mine = (await personOf(view, op.key)) === (await personOf(view, writer))
       if (!mine && (target === 'admin' || (target.startsWith('helper') && !can.admin(role)))) continue
-      const member = await view.get('member/' + op.key)
+      const member = carried || (await view.get('member/' + op.key))
       await view.put('revoked/' + op.key, { name: member ? member.value.name : '', by: writer, at: Number(op.at) || 0 })
+      await view.del('carry/' + op.key)
       await view.del('member/' + op.key)
       await view.del('device/' + op.key)
       await view.del('box/' + op.key)
@@ -445,7 +457,9 @@ async function apply(nodes, view, host) {
       await host.addWriter(unhex(op.key), { indexer: !another && (carriedRole === 'admin' || carriedRole === 'helper' || carriedRole === 'helper2') })
       if (alive) await view.put('alive/' + op.key, { at: alive })
       await view.put('device/' + op.key, {})
-      await view.put('member/' + op.key, { role: carriedRole, name, by: writer, ...own })
+      await view.put('member/' + op.key, { role: carriedRole, name, by: writer, was: op.old, ...own })
+      // Ящик у устройства тот же: без него следующий отзыв, случившийся сразу, оставил бы принятого без ключа
+      if (carried.value.box) await view.put('box/' + op.key, { pk: carried.value.box })
       await view.del('carry/' + op.old)
       continue
     }
@@ -807,6 +821,9 @@ class Vault {
     this.base = null
     // Прежняя эпоха, пока переезд не закончен (см. «Отзыв и эпохи» вверху)
     this.prev = null
+    // Базы до prev, которые ещё нужны непереехавшим: [{ base, key, ns, until }], описания — в state.olds
+    this.olds = []
+    this.migrating = false
     this.carrying = false
     this.revokedNames = []
     this.state = null
@@ -1122,6 +1139,7 @@ class Vault {
     if (this.role === 'admin' && (await base.view.get('meta/roles')) === null) await base.append({ type: 'roles.on' })
 
     if (this.state.prev) this.attachPrev(await this.openEpochBase({ key: this.state.prev.key, ns: this.state.prev.ns || null }))
+    for (const old of this.state.olds || []) this.attachOld(old, await this.openEpochBase({ key: old.key, ns: old.ns || null }))
     await this.settle()
   }
 
@@ -1137,10 +1155,20 @@ class Vault {
     this.swarm.join(base.discoveryKey)
   }
 
+  attachOld(about, base) {
+    this.olds.push({ ...about, base })
+    base.on('update', () => {
+      if (!this.olds.some((o) => o.base === base)) return
+      this.settle().catch((err) => console.error('settle', err.message))
+    })
+    if (this.network) this.swarm.join(base.discoveryKey)
+  }
+
   attachPrev(base) {
     this.prev = base
     base.on('update', () => {
-      if (base !== this.prev) return
+      // Из прежней она может стать одной из старших (olds)
+      if (base !== this.prev && !this.olds.some((o) => o.base === base)) return
       this.settle().catch((err) => console.error('settle', err.message))
     })
     if (this.network) this.swarm.join(base.discoveryKey)
@@ -1179,12 +1207,21 @@ class Vault {
 
   // Меня отозвали: стираю общий сундук с диска. Личный (своя папка) и пин-код остаются
   async checkRevoked() {
-    const me = hex(this.base.local.key)
-    const revoked = await this.base.view.get('revoked/' + me)
+    let revoked = await this.base.view.get('revoked/' + hex(this.base.local.key))
+    // Сюда я ещё не переехал: отзыв записан на журнал, с которым меня приняли в прежней базе
+    if (revoked === null && this.prev && !(await this.seated())) {
+      const seat = hex(this.prev.local.key)
+      revoked = (await this.base.view.get('revoked/' + seat)) || (await this.prev.view.get('revoked/' + seat))
+    }
     if (revoked === null) return false
     await this.wipe({ revoked: { at: revoked.value.at || Date.now() } })
     this.onchange('update', this.info())
     return true
+  }
+
+  // Принят ли я в нынешней базе
+  async seated() {
+    return (await this.base.view.get('device/' + hex(this.base.local.key))) !== null
   }
 
   // Ящик устройства: пара ключей, которой запечатывают ключ новой эпохи. Открытый ключ — в базе, секрет — в state.json
@@ -1218,7 +1255,10 @@ class Vault {
     if (moved === null) return
     const me = hex(this.base.local.key)
     if (moved.value.by === me) return
-    const seal = moved.value.seals[me]
+    // Не успел переехать сюда, или приняли, пока сундук уезжал дальше, — печать на журнал, с которым меня приняли раньше
+    const mine = await this.base.view.get('member/' + me)
+    const before = this.prev && !(await this.seated()) ? hex(this.prev.local.key) : mine && mine.value.was
+    const seal = moved.value.seals[me] || (before && moved.value.seals[before])
     const keys = this.boxKeys()
     const text = seal && keys ? boxOpen(seal, keys.pk, keys.sk) : null
     if (text === null) {
@@ -1228,15 +1268,24 @@ class Vault {
     }
     const { key, encryptionKey } = JSON.parse(text)
     await this.moveTo({ key, encryptionKey, ns: key.slice(0, 16), joined: false })
-    await this.prev.append({ type: 'epoch.join', key: hex(this.base.local.key) })
   }
 
-  // Перейти в эпоху: новая база становится нынешней, прежняя остаётся открытой до конца переезда
+  // Перейти в эпоху: новая база становится нынешней, прежняя остаётся открытой до конца переезда.
+  // Если в прежнюю меня так и не приняли, она больше не нужна: остаётся та, где приняли
   async moveTo({ key = null, encryptionKey, ns, joined, hold = false }) {
     const old = this.base
     const keys = this.boxKeys()
     const next = await this.openEpochBase({ key, encryptionKey, ns })
-    if (this.prev) await this.closePrev()
+    const passing = this.prev !== null && !(await this.seated())
+    const olds = this.state.olds || []
+    if (this.prev && !passing) {
+      if (can.invite(this.role)) {
+        const about = { key: this.state.prev.key, ns: this.state.prev.ns, until: this.state.prev.until || 0 }
+        olds.push(about)
+        this.olds.push({ ...about, base: this.prev })
+        this.prev = null
+      } else await this.closePrev()
+    }
     // Секрет ящика — под ключ новой эпохи; открытый ключ тот же
     const box = keys ? { pk: hex(keys.pk), sk: hex(secretSeal(keys.sk, next.encryptionKey)), for: hex(next.key) } : null
     const was = [...(this.state.was || []), hex(old.key)].slice(-50)
@@ -1248,15 +1297,20 @@ class Vault {
       was,
       person: this.state.person,
       title: this.state.title,
-      prev: { key: hex(old.key), ns: this.state.ns || null }
+      prev: passing ? this.state.prev : { key: hex(old.key), ns: this.state.ns || null },
+      olds
     }
     this.writeState()
     if (hold) {
       this.state.prev.until = this.now() + REVOKED_HOLD
       this.writeState()
     }
-    this.attachPrev(old)
+    if (!passing) this.attachPrev(old)
     this.attach(next)
+    if (passing) {
+      if (this.swarm) await this.swarm.leave(old.discoveryKey).catch(() => {})
+      await old.close()
+    }
     await this.refreshRole()
     return next
   }
@@ -1264,18 +1318,18 @@ class Vault {
   // Переезд не закончен, пока меня не приняли в новой; админ и помощник держат прежнюю базу, пока там есть непереехавшие,
   // и принимают их по epoch.join
   async settlePrev() {
-    if (!this.prev) return
+    if (!this.prev) return this.settleOlds()
     await this.prev.update()
     const me = hex(this.base.local.key)
-    const accepted = (await this.base.view.get('device/' + me)) !== null
-    if (accepted && can.invite(this.role)) {
-      for await (const { key, value } of this.prev.view.createReadStream({ gt: 'join/', lt: 'join0' })) {
-        const old = key.slice('join/'.length)
-        if ((await this.base.view.get('carry/' + old)) === null) continue
-        if ((await this.base.view.get('device/' + value.key)) !== null) continue
-        await this.base.append({ type: 'epoch.admit', old, key: value.key })
-      }
+    const accepted = await this.seated()
+    // Приняли только что: роль ещё прежняя, а по ней решаем, держать ли прежнюю базу
+    if (accepted) this.role = await roleOf(this.base.view, me)
+    if (!accepted && !this.migrating) {
+      // Попроситься в нынешнюю базу: здесь, а не сразу после moveTo, чтобы обрыв между ними не оставил снаружи
+      const asked = await this.prev.view.get('join/' + hex(this.prev.local.key))
+      if (asked === null || asked.value.key !== me) await this.prev.append({ type: 'epoch.join', key: me, to: hex(this.base.key) })
     }
+    if (accepted && !this.migrating && can.invite(this.role)) await this.admitFrom(this.prev)
     let carrying = false
     for await (const _ of this.base.view.createReadStream({ gt: 'carry/', lt: 'carry0', limit: 1 })) carrying = true
     this.carrying = !accepted || (can.invite(this.role) && carrying)
@@ -1283,6 +1337,55 @@ class Vault {
       await this.closePrev()
       delete this.state.prev
       this.writeState()
+    }
+    await this.settleOlds()
+  }
+
+  // Принять тех, кто просится в нынешнюю базу из прежней
+  async admitFrom(prev) {
+    const now = hex(this.base.key)
+    const moved = await prev.view.get('meta/moved')
+    for await (const { key, value } of prev.view.createReadStream({ gt: 'join/', lt: 'join0' })) {
+      let old = key.slice('join/'.length)
+      // Просился в базу, из которой сундук уже уехал: дойдёт до нынешней — попросится снова
+      if ((value.to || (moved && moved.value.key)) !== now) continue
+      // Приняли там, когда сундук уже уезжал: сюда он едет под журналом, что был до того
+      if ((await this.base.view.get('carry/' + old)) === null) {
+        const member = await prev.view.get('member/' + old)
+        old = member && member.value.was
+      }
+      if (!old || (await this.base.view.get('carry/' + old)) === null) continue
+      if ((await this.base.view.get('device/' + value.key)) !== null) continue
+      await this.base.append({ type: 'epoch.admit', old, key: value.key })
+    }
+  }
+
+  // Базы старше прежней: нужны, пока через них идёт кто-то из непереехавших или пока отозванные не узнали об отзыве
+  async settleOlds() {
+    // Пока не приняли, вид новой базы может быть ещё не загружен: по нему не решить, кто не переехал
+    if (this.olds.length === 0 || this.migrating || !(await this.seated())) return
+    const keep = []
+    const invites = can.invite(this.role)
+    for (const old of [...this.olds]) {
+      const { base, until } = old
+      await base.update()
+      if (invites) await this.admitFrom(base)
+      let needed = until > this.now()
+      if (invites && !needed)
+        for await (const { key } of this.base.view.createReadStream({ gt: 'carry/', lt: 'carry0' })) {
+          const id = key.slice('carry/'.length)
+          if ((await base.view.get('device/' + id)) !== null || (await base.view.get('carry/' + id)) !== null) needed = true
+        }
+      if (needed) keep.push(old)
+    }
+    if (keep.length === this.olds.length) return
+    const gone = this.olds.filter((o) => !keep.includes(o))
+    this.olds = keep
+    this.state.olds = keep.map(({ key, ns, until }) => ({ key, ns, until }))
+    this.writeState()
+    for (const { base } of gone) {
+      if (this.swarm) await this.swarm.leave(base.discoveryKey).catch(() => {})
+      await base.close()
     }
   }
 
@@ -1302,7 +1405,8 @@ class Vault {
     if (!can.invite(this.role)) throw new Error('Отзывают админ и помощник')
     const me = hex(this.base.local.key)
     if (key === me) throw new Error('Себя отозвать нельзя')
-    const target = await roleOf(this.base.view, key)
+    const carried = await this.base.view.get('carry/' + key)
+    const target = carried !== null ? carried.value.role : await roleOf(this.base.view, key)
     if (target === null) throw new Error('Такого устройства в сундуке нет')
     const person = await personOf(this.base.view, key)
     const mine = person === (await personOf(this.base.view, me))
@@ -1311,25 +1415,54 @@ class Vault {
     const keys = []
     const names = []
     for (const m of await this.members()) {
-      if (m.me || m.moving || (m.key !== key && !(all && m.person === person))) continue
+      if (m.me || (m.key !== key && !(all && m.person === person))) continue
       keys.push(m.key)
       names.push(m.name || m.key.slice(0, 8))
     }
     for (const k of keys) await this.base.append({ type: 'member.revoke', key: k, at: Date.now() })
     await this.base.update()
     for (const k of keys) if ((await this.base.view.get('revoked/' + k)) === null) throw new Error('Отзыв не применился')
+    // Непереехавший, включившись, первой увидит ту базу, где его приняли: отметка нужна и там
+    for (const base of [this.prev, ...this.olds.map((o) => o.base)])
+      for (const k of keys) if (base && (await base.view.get('device/' + k)) !== null) await base.append({ type: 'member.revoke', key: k, at: Date.now() })
     return this.migrate({ revoked: names })
   }
 
   // Переезд сундука в новую эпоху: после отзыва и при передаче прав админа (handover: я становлюсь админом,
   // прежний админ — участником, его лист восстановления больше не действует)
-  async migrate({ revoked = [], handover = false }) {
+  async migrate(options) {
+    this.migrating = true
+    try {
+      // Начатый проход мог принимать непереехавшего: пусть закончит, пока я не решил, кто где
+      await (this.settling || Promise.resolve()).catch(() => {})
+      return await this.migrateNow(options)
+    } finally {
+      this.migrating = false
+    }
+  }
+
+  // Ящик непереехавшего: в carry, а у перенесённых версиями до 0.0.26 — в прежних базах
+  async boxOf(id) {
+    const own = await this.base.view.get('box/' + id)
+    if (own !== null) return own.value.pk
+    const carried = await this.base.view.get('carry/' + id)
+    if (carried !== null && carried.value.box) return carried.value.box
+    for (const base of [this.prev, ...this.olds.map((o) => o.base)]) {
+      const box = base ? await base.view.get('box/' + id) : null
+      if (box !== null) return box.value.pk
+    }
+    return null
+  }
+
+  async migrateNow({ revoked = [], handover = false }) {
     const me = hex(this.base.local.key)
     // Кто остаётся и с какими ролями; записи — как есть, кроме удалённых навсегда (их в виде уже нет)
     const old = this.base
     const myPerson = await personOf(old.view, me)
     const members = []
     const seals = {}
+    // Права приняты: мои остальные устройства — тоже админские, прежний админ — участник
+    const roleNow = (role, person) => (!handover ? role : person === myPerson ? 'admin' : role === 'admin' ? 'member' : role)
     for await (const { key: k } of old.view.createReadStream({ gt: 'device/', lt: 'device0' })) {
       const id = k.slice('device/'.length)
       if (id === me) continue
@@ -1339,13 +1472,19 @@ class Vault {
       const person = await personOf(old.view, id)
       members.push({
         old: id,
-        // Права приняты: мои остальные устройства — тоже админские, прежний админ — участник
-        role: !handover ? role : person === myPerson ? 'admin' : role === 'admin' ? 'member' : role,
+        role: roleNow(role, person),
         name: m ? m.value.name : '',
         alive: alive ? alive.value.at : null,
         ...ownOf(m ? m.value : {}),
-        person
+        person,
+        box: await this.boxOf(id)
       })
+    }
+    // Кто не успел переехать ещё сюда: едет дальше под прежним журналом
+    for await (const { key: k, value } of old.view.createReadStream({ gt: 'carry/', lt: 'carry0' })) {
+      const id = k.slice('carry/'.length)
+      const person = value.person || id
+      members.push({ old: id, role: roleNow(value.role, person), name: value.name, alive: value.alive, ...ownOf(value), person, box: await this.boxOf(id) })
     }
     const init = await old.view.get('meta/init')
     const settings = await old.view.get('meta/settings')
@@ -1388,10 +1527,7 @@ class Vault {
     for (const v of vaults) await next.append(v.gone ? { type: 'own.gone', id: v.id } : { type: 'own.vault', ...v })
     await next.update()
     const sealed = JSON.stringify({ key: hex(next.key), encryptionKey })
-    for (const m of members) {
-      const box = await old.view.get('box/' + m.old)
-      if (box !== null) seals[m.old] = boxSeal(b4a.from(box.value.pk, 'hex'), sealed)
-    }
+    for (const m of members) if (m.box) seals[m.old] = boxSeal(b4a.from(m.box, 'hex'), sealed)
     await old.append({ type: 'epoch.moved', key: hex(next.key), epoch, seals })
     await old.update()
     await this.settle()
@@ -1966,6 +2102,8 @@ class Vault {
       })
     if (this.wakeup) this.wakeup.destroy()
     if (this.prev) await this.prev.close().catch(() => {})
+    for (const { base } of this.olds) await base.close().catch(() => {})
+    this.olds = []
     if (this.base) await this.base.close()
     if (this.store) await this.store.close()
     // После close тот же объект можно открыть снова (после «Забыли пин-код» — уже новый сундук)

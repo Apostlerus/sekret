@@ -192,9 +192,9 @@ export interface Member {
 }
 
 // Тот же человек в остальных сундуках. sure — узнан по знаку, а не только по имени; may — могу ли я его там отозвать:
-// role — отзывает админ, moving — ещё не переехал после прошлого отзыва. unsure — сундуки, где людей без знака не узнать
+// role — отзывает админ. unsure — сундуки, где людей без знака не узнать
 export interface Elsewhere {
-  found: { scope: Scope; title: string; key: string; name: string; sure: boolean; may: 'yes' | 'role' | 'moving' }[]
+  found: { scope: Scope; title: string; key: string; name: string; sure: boolean; may: 'yes' | 'role' }[]
   unsure: string[]
 }
 

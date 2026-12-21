@@ -74,7 +74,7 @@ export function OwnDevices() {
                 </Text>
               )}
             </div>
-            {d.me || d.moving ? (
+            {d.me ? (
               <span />
             ) : (
               <Button variant="danger" onClick={() => setRemoving(d)} data-role="device-remove">

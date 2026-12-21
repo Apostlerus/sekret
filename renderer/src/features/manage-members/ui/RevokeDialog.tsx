@@ -77,11 +77,6 @@ export function RevokeDialog({ scope, member, devices, many, onClose, onRevoke }
           Есть он и там, где отозвать его может только админ сундука: {titles('role')}.
         </Text>
       )}
-      {titles('moving') && (
-        <Text tone="muted" size="s" data-role="elsewhere-moving">
-          Не был в сети после прошлого отзыва, отозвать можно, когда появится: {titles('moving')}.
-        </Text>
-      )}
       {there && there.unsure.length > 0 && (
         <Text tone="muted" size="s" data-role="elsewhere-unsure">
           Проверьте сами: {there.unsure.map((t) => `«${t}»`).join(', ')}. Узнать его там нельзя, пока не у всех стоит новая Секретница.

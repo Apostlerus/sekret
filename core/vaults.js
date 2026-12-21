@@ -141,7 +141,7 @@ class Vaults {
 
   // Этот же человек в остальных сундуках: { found, unsure }
   //   found: [{ scope, title, key, name, sure, may }] — sure: сошёлся его знак, а не только имя;
-  //          may: 'yes'; 'role' — его отзывает админ; 'moving' — не переехал после прошлого отзыва
+  //          may: 'yes'; 'role' — его отзывает админ
   //   unsure: названия сундуков, про которые сказать нельзя: в них есть люди без знака (версии до 0.0.26)
   async elsewhere(scope, key) {
     const here = await this.get(scope).members()
@@ -170,9 +170,8 @@ class Vaults {
           continue
         }
         met = met || sure
-        // Отзывают по устройству, которое уже в нынешней базе
-        const m = theirs.find((x) => !x.moving) || theirs[0]
-        found.push({ scope: other, title, key: m.key, name: m.name, sure, may: !v.mayRevoke(m.role) ? 'role' : m.moving ? 'moving' : 'yes' })
+        const m = theirs[0]
+        found.push({ scope: other, title, key: m.key, name: m.name, sure, may: !v.mayRevoke(m.role) ? 'role' : 'yes' })
       }
       if (strangers && !met) unsure.push(title)
     }
