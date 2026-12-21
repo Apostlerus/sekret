@@ -8,6 +8,7 @@ import { api, type VaultInfo } from '@/shared/api'
 import { Text } from '@/shared/ui'
 import { EntryBoard } from '@/widgets/entry-board'
 import { VaultHeader } from '@/widgets/vault-header'
+import { useFitWindow } from '../model/useFitWindow'
 import s from './VaultPage.module.css'
 
 // Открытый сундук: шапка, записи, внизу время запуска и версия
@@ -33,6 +34,7 @@ export function VaultPage({ info, version, onLock }: { info: VaultInfo; version?
 // Время от запуска окна до первого списка: замеряем, когда записи прочитаны
 function Footer({ version }: { version?: string }) {
   const { loaded } = useVault()
+  useFitWindow(loaded)
   const [uptime, setUptime] = useState<number | null>(null)
   useEffect(() => {
     if (loaded && uptime === null) api.uptimeMs().then(setUptime, () => {})

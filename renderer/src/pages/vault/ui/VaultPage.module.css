@@ -1,6 +1,8 @@
 .root {
   flex: 1;
   display: grid;
+  /* Содержимое не распирает окно вширь */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
 }
 

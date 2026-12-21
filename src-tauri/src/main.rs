@@ -28,6 +28,7 @@ use std::os::windows::process::CommandExt;
 
 mod clip;
 mod device;
+mod fit;
 mod save;
 mod update;
 
@@ -289,13 +290,14 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, clip::copy_secret, save::save_copy, update::update_status, update::update_now, update::update_check])
+        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, clip::copy_secret, fit::fit_window, save::save_copy, update::update_status, update::update_now, update::update_check])
         .setup(move |app| {
             let data = app.path().app_data_dir()?.join(&name);
             std::fs::create_dir_all(&data)?;
             let core = start_core(app.handle(), data);
             app.manage(core);
             app.manage(clip::Clip::default());
+            app.manage(fit::Fit::default());
             app.manage(device::DeviceKey::default());
             #[cfg(windows)]
             forget_forms(app.handle());
