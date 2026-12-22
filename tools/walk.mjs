@@ -126,6 +126,31 @@ await b.until('b вошёл', has(LIST), 60000)
 await b.until('b принят', `${text('[data-role=status]')}.includes('участник')`)
 say(`b пустили, сундук открылся через ${Date.now() - admitted} мс, статус «${await b.eval(text('[data-role=status]'))}»`)
 
+// Форма новой записи — в окошке: «Добавить», а комментарий, свои поля и метки — под «Ещё»
+const openAdd = async (p, more = false) => {
+  await p.eval(click('[data-role=add-show]'))
+  await p.until('форма записи', has(ADD), 5000)
+  if (!more) return
+  await p.eval(click('[data-role=add-more]'))
+  await p.until('форма целиком', has(`${ADD} [name=note]`), 5000)
+}
+// Карточка записи: правка, история, избранное, перенос, корзина
+const row = (site) => `[...document.querySelectorAll('[data-entry]')].find((r) => r.innerText.includes('${site}'))`
+const openCard = async (p, site) => {
+  await p.eval(`(${row(site)}.querySelector('[data-role=entry-open]').click(), true)`)
+  await p.until('карточка ' + site, has('[data-role=entry-card]'), 5000)
+}
+// Закрыть все окошки сверху вниз
+const closeAll = async (p) => {
+  for (let i = 0; i < 6 && (await p.eval(has('dialog[open]'))); i++) {
+    await p.eval(`([...document.querySelectorAll('dialog[open]')].at(-1).dispatchEvent(new Event('cancel', { cancelable: true })), true)`)
+    await sleep(150)
+  }
+  if (await p.eval(has('dialog[open]'))) throw new Error('окошко не закрылось')
+}
+const mark = (v) => fill('[name=mark]', v)
+
+await openAdd(main, true)
 // Глаз в форме: пароль точками, по щелчку виден, по второму снова точками
 const pwType = () => main.eval(`document.querySelector('${ADD} [name=password]').type`)
 const eye1 = await pwType()
@@ -150,8 +175,9 @@ await main.eval(`(document.querySelector('${ADD}').requestSubmit(), true)`)
 await main.until('запись в main', `${text(LIST)}.includes('Почта бухгалтерии')`)
 await b.until('запись дошла до b', `${text(LIST)}.includes('mail.example.com')`)
 say(`b увидел запись через ${Date.now() - added} мс: «${flat(await b.eval(text('[data-entry]')))}»`)
-await b.until('своё поле у b', `${text('[data-entry] [data-role=field-list]')}.includes('Токен')`)
-if (await b.eval(`${text('[data-entry] [data-role=field-list]')}.includes('tok-123')`)) throw new Error('токен виден без глаза')
+await openCard(b, 'mail.example.com')
+await b.until('своё поле у b', `${text('[data-role=entry-card] [data-role=field-list]')}.includes('Токен')`)
+if (await b.eval(`${text('[data-role=entry-card] [data-role=field-list]')}.includes('tok-123')`)) throw new Error('токен виден без глаза')
 say('у b своё поле «Токен», значение под точками')
 // Сайт — ссылка, комментарий под ним. Браузер не открываем: Rust должен отказать всему, кроме http и https
 const siteText = await b.eval(text('[data-entry] [data-role=site]'))
@@ -165,7 +191,7 @@ say('у b сайт ссылкой «' + siteText + '», комментарий �
 
 // «Изменить» в b: новый пароль и второе своё поле
 const edited = Date.now()
-await b.eval(click('[data-entry] [data-role=change]'))
+await b.eval(click('dialog[open] [data-role=change]'))
 await b.until('диалог правки', has('dialog[open] input[name=password]'))
 await b.eval(fill('dialog[open] input[name=password]', 'novyi-parol'))
 await b.eval(click('dialog[open] [data-role=add-field]'))
@@ -174,8 +200,9 @@ await b.eval(fill('dialog[open] [data-field="1"] [name=fieldName]', 'Тариф'
 await b.eval(click('dialog[open] [data-field="1"] [data-role=secret]'))
 await b.eval(fill('dialog[open] [data-field="1"] [name=fieldValue]', 'basic'))
 await b.eval(click('dialog[open] [data-role=save]'))
-await b.until('диалог закрылся', `!document.querySelector('dialog[open]')`)
-await main.until('правка b дошла до main', `${text(LIST)}.includes('версия 2')`)
+await b.until('правка сохранена', `!${has('dialog[open] [data-role=save]')} && ${text('[data-role=history]')}.includes('версия 2')`)
+await closeAll(b)
+await main.until('правка b дошла до main', `window.__TAURI__.core.invoke('core_call', { method: 'list' }).then((l) => l[0].version === 2)`)
 say(`main увидел версию 2 через ${Date.now() - edited} мс: «${flat(await main.eval(text('[data-entry]')))}»`)
 
 const list = await main.eval("window.__TAURI__.core.invoke('core_call', { method: 'list' })")
@@ -202,20 +229,23 @@ const readShared = (p) =>
 const before = await main.eval(
   "window.__TAURI__.core.invoke('core_call', { method: 'list' }).then((l) => window.__TAURI__.core.invoke('core_call', { method: 'history', params: l.find((x) => x.scope === 'shared') })).then((h) => h[1].password)"
 )
+await openCard(main, 'mail.example.com')
+await main.until('версия 2 в карточке', `${text('[data-role=history]')}.includes('версия 2')`, 5000)
 await main.eval(`([...document.querySelectorAll('[data-role=history]')].find((x) => x.textContent.includes('версия 2')).click(), true)`)
 await main.until('история', has(`${HIST} [data-version="1"]`), 5000)
 const history = flat(await main.eval(text(HIST)))
 if (!history.includes('Мария') || !history.includes('пароль')) throw new Error('в истории нет автора или что поменялось: ' + history)
 await main.eval(click(`${HIST} [data-version="1"] [data-role=history-back]`))
 await main.until('версия 3', has(`${HIST} [data-version="3"]`), 10000)
-await main.eval(`(document.querySelector('dialog[open]').dispatchEvent(new Event('cancel')), true)`)
+await closeAll(main)
 await b.until('b видит возврат', `window.__TAURI__.core.invoke('core_call', { method: 'list' }).then((l) => l.some((e) => e.version === 3))`, 20000)
 if ((await readShared(b)) !== '3 ' + before) throw new Error('вернулся не тот пароль')
 say(`история: «${history}»; вернули версию 1, у b она стала версией 3`)
 
 // Код 2FA: снимок QR-кода (ключ-образец JBSWY3DPEHPK3PXP) вставляем в форму, в обоих окнах один и тот же код
 const qr = readFileSync(new URL('./qr-2fa.png', import.meta.url)).toString('base64')
-await main.eval(click('[data-entry] [data-role=change]'))
+await openCard(main, 'mail.example.com')
+await main.eval(click('dialog[open] [data-role=change]'))
 await main.until('диалог правки', has('dialog[open] [data-role=add-totp]'))
 await main.eval(click('dialog[open] [data-role=add-totp]'))
 await main.until('поле кода', has('dialog[open] [name=totp]'))
@@ -227,7 +257,8 @@ await main.eval(`(() => {
 })()`)
 await main.until('код из QR', `(${text('dialog[open] [data-role=totp-now]')} || '').includes('Код сейчас')`, 10000)
 await main.eval(click('dialog[open] [data-role=save]'))
-await main.until('диалог закрылся', `!document.querySelector('dialog[open]')`)
+await main.until('правка сохранена', `!${has('dialog[open] [data-role=save]')}`)
+await closeAll(main)
 await b.until('код у b', has('[data-entry] [data-role=totp-copy]'), 20000)
 let codes = []
 for (let i = 0; i < 20 && (codes.length === 0 || codes[0] !== codes[1]); i++) {
@@ -239,17 +270,20 @@ say(`код 2FA из QR-кода: в main «${codes[0]}», у b «${codes[1]}»`
 
 // Избранное: звёздочка в main, у b её нет
 const stars = (p) => p.eval("window.__TAURI__.core.invoke('core_call', { method: 'list' }).then((l) => l.filter((e) => e.star).length)")
-await main.eval(click('[data-entry] [data-role=star]'))
+await openCard(main, 'mail.example.com')
+await main.eval(click('dialog[open] [data-role=star]'))
 await main.until('звёздочка', has('[data-role=star][aria-pressed=true]'), 5000)
 await sleep(2000)
 const starred = [await stars(main), await stars(b)]
 if (starred.join() !== '1,0') throw new Error('избранное: ' + starred)
-await main.eval(click('[data-entry] [data-role=star]'))
+await main.eval(click('dialog[open] [data-role=star]'))
 await main.until('звёздочка снята', `!${has('[data-role=star][aria-pressed=true]')}`, 5000)
+await closeAll(main)
 say('избранное: в main одна запись, у b ни одной')
 
 // Личное: запись со вкладки «Личное» в main не должна дойти до b
 await main.eval(click('[role=tablist] [data-tab=personal]'))
+await openAdd(main, true)
 await main.until('форма стала личной', `document.querySelector('${ADD} [name=scope]').value === 'personal'`)
 await main.eval(fill(`${ADD} [name=site]`, 'bank.example.com'))
 await main.eval(fill(`${ADD} [name=note]`, 'Мой банк'))
@@ -269,13 +303,13 @@ const tabs = (p) => p.eval("[...document.querySelectorAll('[role=tablist] button
 say('вкладки main: ' + (await tabs(main)) + '; b: ' + (await tabs(b)))
 
 // Корзина: main удаляет общую запись — у b она в «Корзине»; b возвращает — у main она снова в списке
-const row = (site) => `[...document.querySelectorAll('[data-entry]')].find((r) => r.innerText.includes('${site}'))`
 await main.eval(click('[role=tablist] [data-tab=all]'))
 await main.until('общая запись в «Все»', `!!${row('mail.example.com')}`, 3000)
 const trashed = Date.now()
-await main.eval(`(${row('mail.example.com')}.querySelector('[data-role=trash]').click(), true)`)
+await openCard(main, 'mail.example.com')
+await main.eval(click('dialog[open] [data-role=trash]'))
 await main.until('запись ушла из списка main', `!${row('mail.example.com')}`, 5000)
-await b.eval(click('[role=tablist] [data-tab=trash]'))
+await b.eval(click('[data-role=trash-show]'))
 await b.until('запись в корзине b', `!!${row('mail.example.com')}`)
 say(`b увидел запись в корзине через ${Date.now() - trashed} мс: «${flat(await b.eval(`${row('mail.example.com')}.innerText`))}»`)
 if (await b.eval(`!!${row('mail.example.com')}.querySelector('[data-role=purge]')`)) throw new Error('у общей записи в корзине есть «навсегда»')
@@ -289,8 +323,9 @@ await main.until('запись вернулась в main', `!!${row('mail.examp
 say(`b вернул запись, main увидел через ${Date.now() - restored} мс; «навсегда» для общей ядро не делает: «${purgeShared}»`)
 await b.eval(click('[role=tablist] [data-tab=all]'))
 // Личная: в корзину и навсегда
-await main.eval(`(${row('bank.example.com')}.querySelector('[data-role=trash]').click(), true)`)
-await main.eval(click('[role=tablist] [data-tab=trash]'))
+await openCard(main, 'bank.example.com')
+await main.eval(click('dialog[open] [data-role=trash]'))
+await main.eval(click('[data-role=trash-show]'))
 await main.until('личная в корзине', `!!${row('bank.example.com')}`, 5000)
 await main.eval(`(${row('bank.example.com')}.querySelector('[data-role=purge]').click(), true)`)
 await main.until('вопрос «навсегда»', has('[data-role=purge-confirm]'), 3000)
@@ -311,8 +346,12 @@ await main.eval(
 await main.until('роль сменилась', `${text('[data-role=member-list]')}.includes('только просмотр')`, 5000)
 await main.eval(`(document.querySelector('dialog[open]').dispatchEvent(new Event('cancel')), true)`)
 await b.until('b стал «только просмотр»', `${text('[data-role=status]')}.includes('только просмотр')`, 30000)
-await b.until('у b пропали правки', `!document.querySelector('${LIST} [data-entry] [data-role=change]')`, 5000)
+await openCard(b, 'mail.example.com')
+await b.until('у b пропали правки', `!${has('dialog[open] [data-role=change]')} && !${has('dialog[open] [data-role=trash]')}`, 5000)
+await closeAll(b)
+await openAdd(b)
 const scopes = await b.eval(`[...document.querySelectorAll('${ADD} [name=scope] option')].map((o) => o.value).join(',')`)
+await closeAll(b)
 const viewerPut = await b.eval(
   "window.__TAURI__.core.invoke('core_call', { method: 'put', params: { scope: 'shared', site: 'x.example', login: '', password: '', note: '', fields: [] } }).then(() => 'записало', (e) => String(e))"
 )
@@ -401,13 +440,11 @@ await main.eval(click('[data-role=manage-tabs]'))
 await main.until('окно вкладок', has('dialog[open] [data-tabs-scope=shared] [name=newTab]'), 5000)
 await main.eval(fill('dialog[open] [data-tabs-scope=shared] [name=newTab]', 'Сервера'))
 await main.eval(`(document.querySelector('dialog[open] [data-tabs-scope=shared] form').requestSubmit(), true)`)
-await main.until(
-  'вкладка создана',
-  `[...document.querySelectorAll('[role=tablist] [role=tab]')].some((t) => t.innerText.toLowerCase().includes('сервера'))`,
-  10000
-)
-await main.eval(`(document.querySelector('dialog[open]').dispatchEvent(new Event('cancel')), true)`)
-await main.eval(`([...document.querySelectorAll('[role=tablist] [role=tab]')].find((t) => t.innerText.toLowerCase().includes('сервера')).click(), true)`)
+await main.until('вкладка создана', `window.__TAURI__.core.invoke('core_call', { method: 'tabs' }).then((l) => l.some((t) => t.name === 'Сервера'))`, 10000)
+await closeAll(main)
+await openAdd(main, true)
+await main.until('вкладка в форме', `${text('[data-role=tab-chips]')}.toLowerCase().includes('сервера')`, 5000)
+await main.eval(`([...document.querySelectorAll('[data-role=tab-chips] button')].find((t) => t.innerText.toLowerCase().includes('сервера')).click(), true)`)
 await main.eval(fill(`${ADD} [name=site]`, 'srv.example.com'))
 await main.eval(fill(`${ADD} [name=login]`, 'root'))
 await main.eval(fill(`${ADD} [name=password]`, 'srv-pass'))
@@ -415,14 +452,12 @@ await main.eval(click('[data-role=env-chips] [data-chip=envprod]'))
 const tabAt = Date.now()
 await main.eval(`(document.querySelector('${ADD}').requestSubmit(), true)`)
 await main.until('запись во вкладке', `${text(LIST)}.includes('srv.example.com')`, 10000)
-await b.until(
-  'у b вкладка «Сервера» с записью',
-  `[...document.querySelectorAll('[role=tablist] [role=tab]')].some((t) => t.innerText.toLowerCase().includes('сервера') && t.innerText.trim().endsWith('1'))`,
-  30000
-)
+await b.until('у b вкладка «Сервера» с записью', `[...document.querySelectorAll('[name=mark] option')].some((o) => o.text.includes('Сервера'))`, 30000)
 const bTabMs = Date.now() - tabAt
-await b.eval(`([...document.querySelectorAll('[role=tablist] [role=tab]')].find((t) => t.innerText.toLowerCase().includes('сервера')).click(), true)`)
+await b.eval(mark(await b.eval(`[...document.querySelectorAll('[name=mark] option')].find((o) => o.text.includes('Сервера')).value`)))
+await b.until('у b одна запись с меткой', `document.querySelectorAll('[data-entry]').length === 1`, 5000)
 const bTabList = flat(await b.eval(text(LIST)))
+await b.eval(mark(''))
 await b.eval(click('[role=tablist] [data-tab=all]'))
 await main.eval(click('[role=tablist] [data-tab=all]'))
 if (!bTabList.includes('srv.example.com') || bTabList.includes('mail.example.com')) throw new Error('вкладка у b: ' + bTabList)
@@ -431,16 +466,19 @@ say(`своя вкладка: main создал «Сервера» и добав
 // Среда: метка «Прод» видна у b, фильтр оставляет только её; своя среда из окна доходит до b, форма записи при этом не отправляется
 const envRow = `[...document.querySelectorAll('[data-entry]')].some((x) => x.innerText.includes('srv.example.com') && x.innerText.toLowerCase().includes('прод'))`
 await b.until('у b метка «Прод»', envRow, 10000)
-await b.eval(click('[data-env="прод"]'))
+await b.eval(mark('env:прод'))
 await b.until('у b только прод', `document.querySelectorAll('[data-entry]').length === 1 && ${envRow}`, 5000)
-await b.eval(click('[data-env=all]'))
+await b.eval(mark(''))
 const rowsBefore = await main.eval(`document.querySelectorAll('[data-entry]').length`)
 await main.eval(click('[data-role=manage-envs]'))
 await main.until('окно сред', has('dialog[open] [data-tabs-scope=shared] [data-tab-row=envtest]'), 5000)
 await main.eval(fill('dialog[open] [data-tabs-scope=shared] [name=newTab]', 'Демо'))
 await main.eval(`([...document.querySelectorAll('dialog[open] [data-tabs-scope=shared] form')].at(-1).requestSubmit(), true)`)
+await main.until('среда создана', `window.__TAURI__.core.invoke('core_call', { method: 'envs' }).then((l) => l.some((e) => e.name === 'Демо'))`, 5000)
+await closeAll(main)
+await openAdd(main, true)
 await main.until('среда в форме', `${text('[data-role=env-chips]')}.toLowerCase().includes('демо')`, 5000)
-await main.eval(`(document.querySelector('dialog[open]').dispatchEvent(new Event('cancel')), true)`)
+await closeAll(main)
 if ((await main.eval(`document.querySelectorAll('[data-entry]').length`)) !== rowsBefore) throw new Error('новая среда отправила форму записи')
 await b.until(
   'у b новая среда',
@@ -497,6 +535,7 @@ await main.until('вкладка «Прод»', `!!${tabOf('прод')}`, 20000)
 await main.eval(`(document.querySelector('dialog[open]').dispatchEvent(new Event('cancel')), true)`)
 await main.eval(`(${tabOf('прод')}.click(), true)`)
 const prod = await main.eval(`${tabOf('прод')}.dataset.tab`)
+await openAdd(main)
 await main.until('форма смотрит в «Прод»', `document.querySelector('${ADD} [name=scope]').value === '${prod}'`, 5000)
 await main.eval(fill(`${ADD} [name=site]`, 'db.prod.example'))
 await main.eval(fill(`${ADD} [name=password]`, 'prod-secret'))
@@ -527,7 +566,8 @@ await b.until('запись «Прода» у b', `${text(LIST)}.includes('db.pr
 say(`второй сундук: «${prodAsk}»; вкладки b: ${await tabs(b)}`)
 await main.eval(click('[role=tablist] [data-tab=shared]'))
 await main.until('запись первого сундука', `!!${row('mail.example.com')}`, 5000)
-await main.eval(`(${row('mail.example.com')}.querySelector('[data-role=move]').click(), true)`)
+await openCard(main, 'mail.example.com')
+await main.eval(click('dialog[open] [data-role=move]'))
 await main.until('окно переноса', has('dialog[open] [name=moveTo]'), 5000)
 await main.eval(fill('dialog[open] [name=moveTo]', prod))
 const moveNote = flat(await main.eval(text('[data-role=move-note]')))
@@ -536,13 +576,16 @@ await main.until('ушла из первого', `!document.querySelector('dialo
 await b.until('перенесённая у b', `${text(LIST)}.includes('mail.example.com')`, 30000)
 const moved = (await core(main, 'list')).find((e) => e.scope === prod && e.site === 'mail.example.com')
 if (moved?.change !== 'todo') throw new Error('перенесённая запись не в «Что сменить»: ' + moved?.change)
-if (await b.eval(`!!document.querySelector('${LIST} [data-role=move], ${LIST} [data-role=change]')`)) throw new Error('у b есть правки в «Проде»')
+await openCard(b, 'mail.example.com')
+if (await b.eval(has('dialog[open] [data-role=move], dialog[open] [data-role=change]'))) throw new Error('у b есть правки в «Проде»')
+await closeAll(b)
 const known = (await core(b, 'info')).vaults.map((v) => v.title || 'без названия').join(', ')
 await main.eval(click('[role=tablist] [data-tab=all]'))
 await b.eval(click('[role=tablist] [data-tab=all]'))
 say(`перенос: «${moveNote}»; у b запись появилась, править её он не может; вкладки main: ${await tabs(main)}; сундуки b: ${known}`)
 
 // Генератор: кубик в форме, «Другой» меняет пароль, «Подставить» кладёт его в поле
+await openAdd(main)
 await main.eval(click(`${ADD} [data-role=generate]`))
 await main.until('генератор', has('[data-role=generated]'), 5000)
 const gen1 = await main.eval(`document.querySelector('[data-role=generated]').textContent`)
@@ -550,7 +593,7 @@ await main.eval(click('[data-role=another]'))
 const gen2 = await main.eval(`document.querySelector('[data-role=generated]').textContent`)
 await main.eval(click('[data-role=use-password]'))
 const genField = await main.eval(`document.querySelector('${ADD} [name=password]').value`)
-await main.eval(fill(`${ADD} [name=password]`, ''))
+await closeAll(main)
 if (gen1 === gen2 || genField !== gen2) throw new Error('генератор: в поле не тот пароль')
 say(`генератор: ${gen2.length} знаков, «Другой» меняет, «Подставить» кладёт в поле`)
 

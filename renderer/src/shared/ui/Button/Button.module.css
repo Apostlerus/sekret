@@ -13,7 +13,9 @@
   cursor: pointer;
   clip-path: var(--clip-button);
   box-shadow: var(--shadow-raised);
-  transition: filter var(--motion-fast), transform var(--motion-fast);
+  transition:
+    filter var(--motion-fast),
+    transform var(--motion-fast);
 }
 
 .root:hover:not(:disabled) {
@@ -87,11 +89,13 @@
   place-items: center;
   border: 0;
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--icon-color, var(--color-text-muted));
   border-radius: var(--radius-s);
   cursor: pointer;
   font-size: var(--font-size-l);
-  transition: color var(--motion-fast), background var(--motion-fast);
+  transition:
+    color var(--motion-fast),
+    background var(--motion-fast);
 }
 
 .icon.s {

@@ -12,7 +12,10 @@
   padding: var(--space-1);
   border: var(--border-width) var(--border-style) var(--color-border);
   border-radius: var(--radius-m);
+  /* У части скинов поверхность полупрозрачная: под меню кладём цвет окна */
   background: var(--color-surface);
+  background-color: var(--color-bg);
+  isolation: isolate;
   color: var(--color-text);
   box-shadow: var(--shadow-dialog);
 }
