@@ -14,10 +14,12 @@ export { Tabs } from './Tabs/Tabs'
 export { Banner, Bar, Card, LetterBadge, Progress, Tag } from './Surface/Surface'
 export { Heading, Text, TextLink, type TextProps } from './Text/Text'
 export { Dialog, DialogActions } from './Dialog/Dialog'
+export { Menu } from './Menu/Menu'
 export { ToastProvider, useToast } from './Toast/Toast'
 export { Logo } from './Logo/Logo'
 
 export {
+  ChevronIcon,
   CloseIcon,
   CopyIcon,
   DiceIcon,

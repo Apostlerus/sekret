@@ -16,6 +16,8 @@ export function Dialog({ title, children, onClose, wide = false }: { title: Reac
       ref={ref}
       className={wide ? `${s.root} ${s.wide}` : s.root}
       onCancel={(e) => {
+        // Esc в окне, открытом поверх этого, всплывает сюда по дереву React: закрываем только верхнее
+        if (e.target !== ref.current) return
         e.preventDefault()
         onClose()
       }}

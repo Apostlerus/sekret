@@ -1,22 +1,30 @@
-import { VaultStatus } from '@/entities/vault'
 import { InviteButton } from '@/features/invite-member'
 import { LockButton } from '@/features/lock-vault'
 import { MembersButton } from '@/features/manage-members'
+import { ManageEnvsButton, ManageTabsButton } from '@/features/manage-tabs'
+import { ManageVaults } from '@/features/manage-vaults'
 import { modKey } from '@/shared/lib'
-import { Bar, Heading, Input, Logo, SearchIcon } from '@/shared/ui'
+import { Bar, Button, Input, Logo, Menu, PlusIcon, SearchIcon, TrashIcon } from '@/shared/ui'
 import { SettingsButton } from '@/widgets/settings'
 import s from './VaultHeader.module.css'
 
-// Шапка сундука: значок, поиск, «Участники», «Пригласить», настройки, замок, строка состояния
-export function VaultHeader({ query, onQuery, onLock }: { query: string; onQuery: (query: string) => void; onLock: () => void }) {
+// Шапка сундука: поиск, «Добавить», замок и меню. В меню — то, за чем заходят редко
+export function VaultHeader({
+  query,
+  onQuery,
+  onAdd,
+  onTrash,
+  onLock
+}: {
+  query: string
+  onQuery: (query: string) => void
+  onAdd: () => void
+  onTrash: () => void
+  onLock: () => void
+}) {
   return (
     <Bar>
-      <div className={s.brand}>
-        <Logo size={28} />
-        <Heading level={2} className={s.title}>
-          Секретница
-        </Heading>
-      </div>
+      <Logo size={28} />
       <Input
         className={s.search}
         icon={<SearchIcon />}
@@ -32,13 +40,20 @@ export function VaultHeader({ query, onQuery, onLock }: { query: string; onQuery
         name="search"
         autoComplete="off"
       />
-      <MembersButton />
-      <InviteButton />
-      <SettingsButton labeled unlocked />
+      <Button variant="primary" icon={<PlusIcon />} onClick={onAdd} title={`${modKey}+N`} data-role="add-show">
+        Добавить
+      </Button>
       <LockButton onLock={onLock} />
-      <div className={s.status}>
-        <VaultStatus />
-      </div>
+      <Menu label="Меню">
+        <InviteButton />
+        <MembersButton />
+        <ManageTabsButton top={<ManageVaults />} />
+        <ManageEnvsButton />
+        <Button icon={<TrashIcon />} onClick={onTrash} data-role="trash-show">
+          Корзина
+        </Button>
+        <SettingsButton labeled unlocked />
+      </Menu>
     </Bar>
   )
 }

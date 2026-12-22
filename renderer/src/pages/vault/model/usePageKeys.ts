@@ -11,8 +11,10 @@ const toSearch = () => focus('input[name="search"]')
 
 // Клавиши окна: Ctrl+F — поиск, Ctrl+N — новая запись, Ctrl+L — запереть. По месту клавиши (code), а не по букве:
 // в русской раскладке работают так же. Курсор сразу в поиске: открыли — и можно печатать
-export function usePageKeys(onLock: () => void) {
+export function usePageKeys(onLock: () => void, onAdd: () => void) {
   const lock = useRef(onLock)
+  const add = useRef(onAdd)
+  add.current = onAdd
   lock.current = onLock
   useEffect(() => {
     toSearch()
@@ -26,7 +28,7 @@ export function usePageKeys(onLock: () => void) {
       e.preventDefault()
       if (document.querySelector('dialog[open]')) return
       if (e.code === 'KeyF') toSearch()
-      else focus('form[data-role="add"] input[name="site"]')
+      else add.current()
     }
     window.addEventListener('keydown', onKey)
     let alive = true

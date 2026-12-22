@@ -1,0 +1,35 @@
+.root {
+  position: relative;
+}
+
+.panel {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  min-width: 220px;
+  display: grid;
+  padding: var(--space-1);
+  border: var(--border-width) var(--border-style) var(--color-border);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-dialog);
+}
+
+.closed {
+  display: none;
+}
+
+.panel button {
+  width: 100%;
+  justify-content: flex-start;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  color: var(--color-text);
+}
+
+.panel button:hover {
+  background: var(--color-hover);
+}

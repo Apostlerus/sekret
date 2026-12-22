@@ -1,38 +1,34 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { Entry } from '@/shared/api'
-import { LetterBadge, Tag, Text } from '@/shared/ui'
+import { ChevronIcon, IconButton, LetterBadge, StarIcon, Text } from '@/shared/ui'
 import { entryName, entryNote } from '../model/site'
 import { when } from '../model/version'
 import s from './EntryRow.module.css'
 
-// Строка записи: буква, сайт и комментарий, логин, пароль, под ними свои поля. Что делать с ними, решают срезы
-// выше: они передают готовые элементы в site, login, password, version, fields и actions
+// Строка записи: то, ради чего открывают Секретницу, — сайт, логин, пароль. Остальное — в карточке: щелчок по строке.
+// Готовые элементы (site, login, password) передают срезы выше
 export function EntryRow({
   entry,
   site,
-  env,
+  marks,
   where,
   login,
   password,
-  version,
-  fields,
   actions,
-  clash,
+  onOpen,
   selected = false
 }: {
   entry: Entry
   site: ReactNode
-  // Метка среды: «Прод»
-  env?: ReactNode
+  // Рядом с сайтом: среда, «две правки сразу», «сменить пароль»
+  marks?: ReactNode
   // Из какого сундука, если их несколько
   where?: ReactNode
   login: ReactNode
   password: ReactNode
-  version: ReactNode
-  fields?: ReactNode
+  // Вместо стрелки: кнопки корзины
   actions?: ReactNode
-  // Пометка «две правки сразу»
-  clash?: ReactNode
+  onOpen?: () => void
   // Выбрана стрелками: Enter скопирует её пароль
   selected?: boolean
 }) {
@@ -41,27 +37,45 @@ export function EntryRow({
     if (selected) row.current?.scrollIntoView({ block: 'nearest' })
   }, [selected])
   const personal = entry.scope === 'personal'
-  const note = entryNote(entry)
+  const note = entry.trashed ? `удалено ${when(entry.trashed.at)}` : entryNote(entry)
   return (
-    <div ref={row} className={selected ? `${s.root} ${s.selected}` : s.root} data-entry={entry.id} data-selected={selected || undefined}>
+    <div
+      ref={row}
+      className={[s.root, selected && s.selected, onOpen && s.opens].filter(Boolean).join(' ')}
+      data-entry={entry.id}
+      data-selected={selected || undefined}
+      onClick={(e) => {
+        // Кнопки в строке делают своё; события из диалогов сюда тоже всплывают
+        const on = e.target as HTMLElement
+        if (row.current?.contains(on) && !on.closest('button, a')) onOpen?.()
+      }}
+    >
       <LetterBadge text={entryName(entry)} personal={personal} />
       <div className={s.title}>
         <div className={s.name}>
-          {site} {env} {clash}
+          {site}
+          {entry.star && (
+            <span className={s.star} title="В избранном">
+              <StarIcon filled />
+            </span>
+          )}
+          {marks}
         </div>
-        {note && (
-          <Text size="s" truncate title={note} data-role="note">
-            {note}
+        {(note || where) && (
+          <Text tone="muted" size="s" truncate title={note} data-role="note">
+            {where} {note}
           </Text>
         )}
-        <Text tone="muted" size="s" truncate>
-          {personal ? <Tag tone="personal">личное</Tag> : where} {entry.trashed ? `удалено ${when(entry.trashed.at)} · ${entry.trashed.by}` : version}
-        </Text>
       </div>
       <div className={s.cell}>{login}</div>
       <div className={s.cell}>{password}</div>
-      <div className={s.actions}>{actions}</div>
-      {fields && <div className={s.fields}>{fields}</div>}
+      <div className={s.actions}>
+        {actions ?? (
+          <IconButton label="Открыть запись" size="s" onClick={onOpen} data-role="entry-open">
+            <ChevronIcon />
+          </IconButton>
+        )}
+      </div>
     </div>
   )
 }

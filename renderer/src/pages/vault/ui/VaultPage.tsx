@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useVault, VaultProvider } from '@/entities/vault'
+import type { ScopeFilter } from '@/entities/entry'
+import { useVault, VaultProvider, VaultStatus } from '@/entities/vault'
 import { JoinRequests } from '@/features/admit-member'
 import { HandoverBanners } from '@/features/handover'
 import { PersonalBanner } from '@/features/own-devices'
@@ -15,17 +16,19 @@ import s from './VaultPage.module.css'
 // Открытый сундук: шапка, записи, внизу время запуска и версия
 export function VaultPage({ info, version, onLock }: { info: VaultInfo; version?: string; onLock: () => void }) {
   const [query, setQuery] = useState('')
-  usePageKeys(onLock)
+  const [tab, setTab] = useState<ScopeFilter>('all')
+  const [adding, setAdding] = useState(false)
+  usePageKeys(onLock, () => setAdding(true))
   return (
     <VaultProvider initial={info}>
       <div className={s.root}>
-        <VaultHeader query={query} onQuery={setQuery} onLock={onLock} />
+        <VaultHeader query={query} onQuery={setQuery} onAdd={() => setAdding(true)} onTrash={() => setTab('trash')} onLock={onLock} />
         <main className={s.main}>
           <RevokedBanner />
           <PersonalBanner />
           <HandoverBanners />
           <JoinRequests />
-          <EntryBoard query={query} />
+          <EntryBoard query={query} tab={tab} onTab={setTab} adding={adding} onAdding={setAdding} />
         </main>
         <Footer version={version} />
       </div>
@@ -43,6 +46,9 @@ function Footer({ version }: { version?: string }) {
   }, [loaded, uptime])
   return (
     <footer className={s.foot}>
+      <Text tone="muted">
+        <VaultStatus />
+      </Text>
       <Text size="s" tone="muted" data-role="timing">
         {uptime !== null ? `от запуска до списка: ${(uptime / 1000).toFixed(2).replace('.', ',')} с` : ''}
       </Text>

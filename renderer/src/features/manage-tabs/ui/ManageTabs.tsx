@@ -2,34 +2,37 @@ import { useState, type ReactNode } from 'react'
 import { canInvite, canWrite } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { api, type Scope, type VaultTab } from '@/shared/api'
-import { Button, Dialog, Heading, IconButton, Input, PlusIcon, Text, TrashIcon, useToast } from '@/shared/ui'
+import { Button, Dialog, Heading, IconButton, Input, PaletteIcon, PlusIcon, Text, TrashIcon, useToast } from '@/shared/ui'
 import s from './ManageTabs.module.css'
 
-// «+» в ряду вкладок: сундуки (top — их рисует срез manage-vaults) и свои вкладки. Общие видны всей команде, создают и меняют их админ и помощник;
+// «Сундуки и вкладки» в меню: сундуки (top — их рисует срез manage-vaults) и свои вкладки. Общие видны всей команде, создают и меняют их админ и помощник;
 // личные видны только вам. Записи раскладывают по вкладкам в форме записи
 export function ManageTabsButton({ top }: { top?: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <IconButton label="Сундуки и вкладки" size="s" data-role="manage-tabs" onClick={() => setOpen(true)}>
-        <PlusIcon />
-      </IconButton>
+      <Button icon={<PlusIcon />} data-role="manage-tabs" onClick={() => setOpen(true)}>
+        Сундуки и вкладки
+      </Button>
       {open && <ManageTabs top={top} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
 // Среды: прод, стейдж, тест есть сразу; их можно переименовать, убрать и добавить свои.
-// Кнопка стоит внутри формы новой записи, а в окне свои формы, поэтому окно рисует доска, а не кнопка
-export function ManageEnvsButton({ onClick }: { onClick: () => void }) {
+export function ManageEnvsButton() {
+  const [open, setOpen] = useState(false)
   return (
-    <IconButton label="Среды" size="s" data-role="manage-envs" onClick={onClick}>
-      <PlusIcon />
-    </IconButton>
+    <>
+      <Button icon={<PaletteIcon />} data-role="manage-envs" onClick={() => setOpen(true)}>
+        Среды
+      </Button>
+      {open && <ManageEnvs onClose={() => setOpen(false)} />}
+    </>
   )
 }
 
-export function ManageEnvs({ onClose }: { onClose: () => void }) {
+function ManageEnvs({ onClose }: { onClose: () => void }) {
   const { envs, vaults } = useVault()
   const several = vaults.length > 1
   const places = usePlaces()

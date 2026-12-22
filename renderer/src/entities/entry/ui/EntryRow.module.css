@@ -37,9 +37,13 @@
   min-width: 0;
 }
 
-.fields {
-  grid-column: 2 / -1;
-  min-width: 0;
+.opens {
+  cursor: pointer;
+}
+
+.star {
+  display: inline-flex;
+  color: var(--color-accent);
 }
 
 .actions {

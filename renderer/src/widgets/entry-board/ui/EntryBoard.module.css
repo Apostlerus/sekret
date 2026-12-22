@@ -1,5 +1,6 @@
 .root {
   display: grid;
+  margin-top: var(--space-2);
   gap: var(--space-3);
 }
 
@@ -22,6 +23,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+}
+
+.marks {
+  width: auto;
+  margin: 0 0 var(--space-1) auto;
+  padding-block: 4px;
 }
 
 .pair {
