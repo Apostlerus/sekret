@@ -2,9 +2,9 @@
 // Сундук при этом сразу запирается, как и при настоящем закрытии: окно получает событие tray-hidden (renderer/src/app/App.tsx).
 // Вернуть окно — щелчок по значку, «Открыть» в его меню или повторный запуск программы; закрыть совсем — «Выход» в меню.
 //
-// Выключается в «Настройках». Выбор лежит рядом с папкой данных, а не в ней: «Забыли пин-код» стирает папку целиком.
+// Выключается в «Настройках» (src/prefs.rs)
+use crate::prefs::Prefs;
 use serde_json::{json, Value};
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -12,22 +12,17 @@ use tauri::{AppHandle, Emitter, Manager, State, Window};
 
 pub struct Tray {
     on: AtomicBool,
-    file: PathBuf,
     // None — система без трея: тогда крестик закрывает программу, иначе окно было бы не вернуть
     icon: Option<TrayIcon>,
 }
 
-pub fn start(app: &AppHandle, file: PathBuf, title: &str) {
-    let on = std::fs::read_to_string(&file)
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .and_then(|v| v["tray"].as_bool())
-        .unwrap_or(true);
+pub fn start(app: &AppHandle, title: &str) {
+    let on = app.state::<Prefs>().get("tray").as_bool().unwrap_or(true);
     let icon = if supported() { build(app, title).ok() } else { None };
     if let Some(icon) = &icon {
         let _ = icon.set_visible(on);
     }
-    app.manage(Tray { on: AtomicBool::new(on), file, icon });
+    app.manage(Tray { on: AtomicBool::new(on), icon });
 }
 
 fn build(app: &AppHandle, title: &str) -> tauri::Result<TrayIcon> {
@@ -92,8 +87,8 @@ pub fn tray_status(tray: State<'_, Tray>) -> Value {
 }
 
 #[tauri::command]
-pub fn tray_set(tray: State<'_, Tray>, on: bool) -> Result<(), String> {
-    std::fs::write(&tray.file, json!({ "tray": on }).to_string()).map_err(|e| e.to_string())?;
+pub fn tray_set(tray: State<'_, Tray>, prefs: State<'_, Prefs>, on: bool) -> Result<(), String> {
+    prefs.set("tray", json!(on))?;
     tray.on.store(on, Ordering::SeqCst);
     if let Some(icon) = &tray.icon {
         icon.set_visible(on).map_err(|e| e.to_string())?;

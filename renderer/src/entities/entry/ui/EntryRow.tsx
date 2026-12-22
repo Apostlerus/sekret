@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { Entry } from '@/shared/api'
 import { LetterBadge, Tag, Text } from '@/shared/ui'
 import { entryName, entryNote } from '../model/site'
@@ -16,7 +16,9 @@ export function EntryRow({
   password,
   version,
   fields,
-  actions
+  actions,
+  clash,
+  selected = false
 }: {
   entry: Entry
   site: ReactNode
@@ -29,15 +31,23 @@ export function EntryRow({
   version: ReactNode
   fields?: ReactNode
   actions?: ReactNode
+  // Пометка «две правки сразу»
+  clash?: ReactNode
+  // Выбрана стрелками: Enter скопирует её пароль
+  selected?: boolean
 }) {
+  const row = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (selected) row.current?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
   const personal = entry.scope === 'personal'
   const note = entryNote(entry)
   return (
-    <div className={s.root} data-entry={entry.id}>
+    <div ref={row} className={selected ? `${s.root} ${s.selected}` : s.root} data-entry={entry.id} data-selected={selected || undefined}>
       <LetterBadge text={entryName(entry)} personal={personal} />
       <div className={s.title}>
         <div className={s.name}>
-          {site} {env}
+          {site} {env} {clash}
         </div>
         {note && (
           <Text size="s" truncate title={note} data-role="note">

@@ -1,0 +1,27 @@
+.qr {
+  display: block;
+  width: min(240px, 100%);
+  margin: 0 auto;
+  border-radius: var(--radius-s, 4px);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.field > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: #000;
+  border-radius: var(--radius-s, 4px);
+}

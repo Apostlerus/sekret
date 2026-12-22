@@ -33,6 +33,10 @@ export interface Entry {
   scope: Scope
   // Запись, которую мог видеть отозванный: todo — пароль ещё не сменили, done — сменили; null — не из списка
   change?: 'todo' | 'done' | null
+  // Какая это правка: возвращают ядру в over, когда сохраняют изменения
+  edit?: string
+  // Правки, которые перекрыла другая, сделанная в то же время. Пусто — всё в порядке
+  lost?: { edit: string; version: number; who: string }[]
   // Моё избранное
   star?: boolean
 }
@@ -50,6 +54,8 @@ export interface NewEntry {
   note: string
   fields: Field[]
   tabs?: string[]
+  // Правка, которую видел человек, когда открыл форму (Entry.edit)
+  over?: string
 }
 
 // Своя вкладка: общая (видна команде, меняют админ и помощник) или личная (видна только вам)
@@ -214,6 +220,13 @@ export interface InviteCode {
   code: string
   role: Role
   expires: number
+}
+
+// Клавиши, открывающие окно (src-tauri/src/hotkey.rs)
+export interface HotkeyStatus {
+  key: string
+  can: boolean
+  error: string | null
 }
 
 // Состояние обновления (src-tauri/src/update.rs)

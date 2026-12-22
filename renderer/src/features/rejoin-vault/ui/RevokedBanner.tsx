@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { InviteField } from '@/entities/invite'
 import { isOpen, useVault, type Vault } from '@/entities/vault'
 import { api } from '@/shared/api'
 import { Banner, Button, Input, Text, useToast } from '@/shared/ui'
@@ -101,7 +102,7 @@ function VaultNotice({ vault, where }: { vault: Vault; where: string }) {
             void act(() => api.rejoin(vault.scope, code.trim(), name.trim()), 'Заявка отправлена: ждём, пока вас пустят')
           }}
         >
-          <Input name="rejoinCode" placeholder="Код приглашения" value={code} onChange={(e) => setCode(e.target.value)} />
+          <InviteField name="rejoinCode" placeholder="Код приглашения" value={code} onChange={setCode} />
           <Input name="rejoinName" placeholder="Ваше имя: «Мария, ноутбук»" value={name} onChange={(e) => setName(e.target.value)} />
           <Button type="submit" variant="primary" disabled={busy || !code.trim()} data-role="rejoin">
             Войти

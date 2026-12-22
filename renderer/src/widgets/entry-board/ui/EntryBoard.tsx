@@ -10,7 +10,8 @@ import {
   envKey,
   envOf,
   envTone,
-  matches,
+  inTab,
+  searchEntries,
   tabKey,
   type ScopeFilter
 } from '@/entities/entry'
@@ -19,7 +20,7 @@ import { useVault } from '@/entities/vault'
 import { AddEntry } from '@/features/add-entry'
 import { CopyLogin, CopyPassword, CopyTotp, FieldList } from '@/features/copy-secret'
 import { EditEntry } from '@/features/edit-entry'
-import { HistoryButton } from '@/features/entry-history'
+import { ClashMark, HistoryButton } from '@/features/entry-history'
 import { StarButton } from '@/features/star-entry'
 import { SiteLink } from '@/features/open-site'
 import { ManageEnvs, ManageEnvsButton, ManageTabsButton } from '@/features/manage-tabs'
@@ -27,7 +28,9 @@ import { ManageVaults } from '@/features/manage-vaults'
 import { MoveButton } from '@/features/move-entry'
 import { PurgeButton, RestoreButton, TrashButton } from '@/features/trash-entry'
 import type { Entry, EntryVersion, Env, Scope } from '@/shared/api'
-import { Card, LockIcon, Tabs, Tag, Text } from '@/shared/ui'
+import { plural } from '@/shared/lib'
+import { Button, Card, LockIcon, Tabs, Tag, Text } from '@/shared/ui'
+import { useRowKeys } from '../model/useRowKeys'
 import s from './EntryBoard.module.css'
 
 // Версия в истории целиком: пароль под точками, копируется щелчком, как в списке
@@ -77,10 +80,19 @@ export function EntryBoard({ query }: { query: string }) {
     return !env || (!!own && envKey(own) === env)
   }
   const [envsOpen, setEnvsOpen] = useState(false)
-  const inTab = entries.filter((e) => matches(e, tab, ''))
-  const shown = entries
-    .filter((e) => matches(e, tab, query) && inEnv(e))
-    .sort((a, b) => (tab === 'change' ? Number(a.change === 'done') - Number(b.change === 'done') : 0))
+  const tabEntries = entries.filter((e) => inTab(e, tab))
+  const labels = (e: Entry) =>
+    [
+      e.scope === 'personal' ? 'личное' : vaultLabel(e.scope),
+      envOf(e, envs)?.name ?? '',
+      ...(e.tabs || []).map((id) => tabName.get(e.scope + ':' + id) ?? '')
+    ].join(' ')
+  const shown = searchEntries(tabEntries.filter(inEnv), query, labels).sort((a, b) =>
+    tab === 'change' ? Number(a.change === 'done') - Number(b.change === 'done') : 0
+  )
+  // Нашлось и за пределами открытой вкладки или среды
+  const elsewhere = query.trim() && tab !== 'trash' ? searchEntries(live, query, labels).filter((e) => !shown.includes(e)).length : 0
+  const selected = useRowKeys(shown, query)
 
   return (
     <div className={s.root}>
@@ -107,7 +119,7 @@ export function EntryBoard({ query }: { query: string }) {
         ]}
         extra={<ManageTabsButton top={<ManageVaults />} />}
       />
-      <EnvFilter items={envCounts(inTab, envs, env)} value={env} onChange={setPickedEnv} />
+      <EnvFilter items={envCounts(tabEntries, envs, env)} value={env} onChange={setPickedEnv} />
       {tab === 'change' ? (
         <Text size="s" data-role="change-summary">
           Эти пароли знают те, у кого доступа больше нет{info?.changeAfter?.length ? `: ${info.changeAfter.join(', ')}` : ''}. Сюда же попадают записи,
@@ -129,6 +141,8 @@ export function EntryBoard({ query }: { query: string }) {
           <EntryRow
             key={e.scope + e.id}
             entry={e}
+            selected={selected === e.scope + e.id}
+            clash={!e.trashed && <ClashMark entry={e} mayWrite={mayWrite(e.scope)} show={showVersion} />}
             site={<SiteLink entry={e} />}
             env={<EnvTag env={envOf(e, envs)} />}
             where={several && here !== e.scope && <Tag>{vaultLabel(e.scope)}</Tag>}
@@ -184,7 +198,7 @@ export function EntryBoard({ query }: { query: string }) {
         ))}
         {loaded && shown.length === 0 && (
           <Text tone="muted" className={s.empty}>
-            {query || env
+            {query.trim() || env
               ? 'Ничего не нашлось'
               : tab === 'trash'
                 ? 'Корзина пуста'
@@ -194,6 +208,18 @@ export function EntryBoard({ query }: { query: string }) {
           </Text>
         )}
       </Card>
+      {elsewhere > 0 && (
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setTab('all')
+            setPickedEnv(null)
+          }}
+          data-role="search-elsewhere"
+        >
+          {shown.length > 0 ? 'Ещё' : 'Есть'} {plural(elsewhere, 'запись', 'записи', 'записей')} вне этой вкладки: показать все
+        </Button>
+      )}
     </div>
   )
 }

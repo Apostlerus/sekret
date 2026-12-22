@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { entryName, entryNote, FieldsEditor, filledFields, PasswordField, TabChips } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
 import { api, type Entry, type Field } from '@/shared/api'
-import { Button, Dialog, DialogActions, Input, KeyIcon, Text, useToast } from '@/shared/ui'
+import { Banner, Button, Dialog, DialogActions, Input, KeyIcon, Text, useToast } from '@/shared/ui'
 import s from './EditEntry.module.css'
 
 // Что показать в форме: у старой записи без сайта название становится сайтом, иначе — комментарием
@@ -24,7 +24,11 @@ export function EditEntry({ entry }: { entry: Entry }) {
   const [fields, setFields] = useState<Field[]>(entry.fields)
   const [inTabs, setInTabs] = useState<string[]>(entry.tabs || [])
 
+  // Какую правку видели, открывая форму: ядро поймёт, если тем временем сохранил кто-то ещё
+  const [seen, setSeen] = useState(entry.edit)
+
   const start = () => {
+    setSeen(entry.edit)
     setForm(toForm(entry))
     setFields(entry.fields)
     setInTabs(entry.tabs || [])
@@ -42,6 +46,21 @@ export function EditEntry({ entry }: { entry: Entry }) {
           <Text tone="muted" size="s">
             Прежние значения останутся в истории записи.
           </Text>
+          {entry.edit !== seen && (
+            <Banner
+              tone="danger"
+              title={`Запись изменили, пока форма открыта: ${entry.who || 'кто-то ещё'}`}
+              action={
+                <Button onClick={start} data-role="edit-reload">
+                  Взять новую
+                </Button>
+              }
+            >
+              <Text size="s" data-role="edit-stale">
+                «Взять новую» покажет свежую запись, ваши изменения в форме пропадут. Если сохранить так, чужая правка уйдёт в историю.
+              </Text>
+            </Banner>
+          )}
           <form
             className={s.form}
             onSubmit={async (e) => {
@@ -53,7 +72,8 @@ export function EditEntry({ entry }: { entry: Entry }) {
                   title: '',
                   ...form,
                   fields: filledFields(fields),
-                  tabs: inTabs
+                  tabs: inTabs,
+                  over: seen
                 })
                 setOpen(false)
                 await refresh()

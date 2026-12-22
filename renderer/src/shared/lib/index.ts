@@ -1,4 +1,6 @@
 export { LOCK_AFTER_OPTIONS, lockAfterMinutes, setLockAfterMinutes, useHoldLock, useIdle } from './idle'
+export { readQr, readQrFrame } from './qr'
+export { mod, modKey } from './keys'
 export { CLEAR_AFTER_OPTIONS, clearAfterSeconds, setClearAfterSeconds, useCopy, useCopySecret } from './useCopy'
 
 // «1 запись», «2 записи», «5 записей»

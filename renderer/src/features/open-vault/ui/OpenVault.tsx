@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { InviteField } from '@/entities/invite'
 import { PinFields, pinProblem } from '@/entities/pin'
 import { api, type VaultInfo } from '@/shared/api'
 import { Button, Input, LockIcon, Text, TextArea } from '@/shared/ui'
@@ -49,13 +50,13 @@ export function OpenVault({ onOpen }: { onOpen: (info: VaultInfo) => void }) {
           void open({ code: invite.trim() })
         }}
       >
-        <Input mono placeholder="Код приглашения" value={invite} onChange={(e) => setInvite(e.target.value)} name="invite" />
+        <InviteField placeholder="Код приглашения" value={invite} onChange={setInvite} name="invite" />
         <Button type="submit" disabled={busy || invite.trim().length === 0} data-role="join">
           Войти
         </Button>
       </form>
       <Text tone="muted" size="s">
-        Код с другого своего компьютера вводят сюда же: он начинается с «my-».
+        Код с другого своего компьютера вводят сюда же: он начинается с «my-». Вместо кода подойдёт QR: снимок (Ctrl+V в поле) или камера.
       </Text>
       {words === null ? (
         <Button variant="ghost" onClick={() => setWords('')} data-role="recover-show">

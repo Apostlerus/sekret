@@ -1,6 +1,6 @@
 import { useRef, type ClipboardEvent } from 'react'
+import { readQr } from '@/shared/lib'
 import { IconButton, PasswordInput, QrIcon, Text, useToast } from '@/shared/ui'
-import { readQr } from '../model/qr'
 import { spaced, totpLink, toTotpLink } from '../model/totp'
 import { useTotp } from '../model/useTotp'
 import s from './FieldsEditor.module.css'

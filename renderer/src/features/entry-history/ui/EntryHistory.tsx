@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { changes, entryName, when } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
 import { api, type Entry, type EntryVersion } from '@/shared/api'
-import { Button, Dialog, RestoreIcon, Text, useToast } from '@/shared/ui'
+import { Banner, Button, Dialog, RestoreIcon, Text, useToast } from '@/shared/ui'
 import s from './EntryHistory.module.css'
 
 const author = (v: Pick<Entry, 'who' | 'by'>) => v.who || 'устройство ' + v.by
@@ -21,6 +21,23 @@ export function HistoryButton({ entry, mayWrite, show }: { entry: Entry; mayWrit
   )
 }
 
+// «две правки сразу» у записи, которую двое изменили одновременно: сохранилась одна, другая — в истории
+export function ClashMark({ entry, mayWrite, show }: { entry: Entry; mayWrite: boolean; show: (v: EntryVersion) => ReactNode }) {
+  const [open, setOpen] = useState(false)
+  // Диалог живёт и после того, как отметку сняли: закрывает его человек
+  if (!entry.lost?.length && !open) return null
+  return (
+    <>
+      {!!entry.lost?.length && (
+        <button type="button" className={s.clash} title="Одна правка перекрыла другую. Посмотреть обе" onClick={() => setOpen(true)} data-role="clash">
+          две правки сразу
+        </button>
+      )}
+      {open && <HistoryDialog entry={entry} mayWrite={mayWrite} show={show} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
 function HistoryDialog({ entry, mayWrite, show, onClose }: { entry: Entry; mayWrite: boolean; show: (v: EntryVersion) => ReactNode; onClose: () => void }) {
   const { refresh } = useVault()
   const toast = useToast()
@@ -33,6 +50,22 @@ function HistoryDialog({ entry, mayWrite, show, onClose }: { entry: Entry; mayWr
     api.history(entry).then(setVersions, (e) => toast(String(e)))
   }, [entry.id, entry.scope, entry.version, toast])
 
+  const lost = entry.lost ?? []
+  const keep = async () => {
+    setBusy(true)
+    try {
+      await api.clashDone(
+        entry,
+        lost.map((x) => x.edit)
+      )
+      await refresh()
+      toast('Отметка снята')
+    } catch (e) {
+      toast(String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
   const back = async (v: EntryVersion) => {
     setBusy(true)
     try {
@@ -50,6 +83,24 @@ function HistoryDialog({ entry, mayWrite, show, onClose }: { entry: Entry; mayWr
   const first = versions?.at(-1)
   return (
     <Dialog title={'История: ' + entryName(entry)} onClose={onClose} wide>
+      {lost.length > 0 && (
+        <Banner
+          tone="danger"
+          title="Запись меняли одновременно"
+          action={
+            mayWrite && (
+              <Button disabled={busy} onClick={keep} data-role="clash-keep">
+                Оставить как есть
+              </Button>
+            )
+          }
+        >
+          <Text size="s" data-role="clash-note">
+            Действует версия {entry.version} ({author(entry)}). Она перекрыла {lost.map((x) => `версию ${x.version} (${x.who})`).join(', ')}. Откройте обе и
+            сравните: нужную верните, а если важны обе правки, перенесите недостающее через «Изменить» и снимите отметку здесь.
+          </Text>
+        </Banner>
+      )}
       <div className={s.list} data-role="history-list">
         {versions?.map((v, i) => {
           const what = changes(v, versions[i + 1])
@@ -61,6 +112,7 @@ function HistoryDialog({ entry, mayWrite, show, onClose }: { entry: Entry; mayWr
                   <Text>
                     Версия {v.version}
                     {i === 0 ? ', нынешняя' : ''}
+                    {lost.some((x) => x.version === v.version) && <Text tone="danger"> · перекрыта</Text>}
                   </Text>
                   <Text tone="muted" size="s" data-role="history-what">
                     {author(v)}, {when(v.at)}

@@ -2,6 +2,7 @@ import { VaultStatus } from '@/entities/vault'
 import { InviteButton } from '@/features/invite-member'
 import { LockButton } from '@/features/lock-vault'
 import { MembersButton } from '@/features/manage-members'
+import { modKey } from '@/shared/lib'
 import { Bar, Heading, Input, Logo, SearchIcon } from '@/shared/ui'
 import { SettingsButton } from '@/widgets/settings'
 import s from './VaultHeader.module.css'
@@ -19,7 +20,13 @@ export function VaultHeader({ query, onQuery, onLock }: { query: string; onQuery
       <Input
         className={s.search}
         icon={<SearchIcon />}
-        placeholder="Поиск по сайту, логину, комментарию"
+        placeholder={`Поиск (${modKey}+F)`}
+        title="Слова в любом порядке: сайт, логин, комментарий, сундук, вкладка, среда. Стрелки выбирают запись, Enter копирует пароль"
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape' || !query) return
+          e.preventDefault()
+          onQuery('')
+        }}
         value={query}
         onChange={(e) => onQuery(e.target.value)}
         name="search"

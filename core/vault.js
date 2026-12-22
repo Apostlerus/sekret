@@ -79,6 +79,7 @@
 //   { type: 'star', ids, on }                      в избранное и из него (только личная база)
 //   { type: 'tab.del', id }                        убрать вкладку; записи остаются, метка у них просто не показывается
 //                     at — часы автора; back — номер версии, которую вернули (есть, если это возврат)
+//   { type: 'clash.done', id, edits }             с перекрытыми правками разобрались
 //   { type: 'epoch.history', items }               прежние версии записей из прошлой эпохи (только создатель эпохи)
 //   { type: 'entry.tochange', id }                 запись перенесли сюда из другого сундука: пароль там видели, его надо сменить
 //   { type: 'entry.trash', id, at }                в корзину (at — часы того, кто удалил)
@@ -106,6 +107,7 @@
 //   entry/<id>        { id, title, site, login, password, note, fields, tabs, version, by, trashed }
 // tabs — в каких своих вкладках запись (id вкладок, как метки: может быть в нескольких). Старые версии tabs не присылают —
 // тогда у записи остаются прежние
+//   clash/<id>        { lost: [{ edit, version, who }] }  правки, которые перекрыла другая, сделанная одновременно; нет — всё в порядке
 //   history/<id>/<версия>   прежняя версия записи целиком: кладётся, когда запись правят; корзина версий не прибавляет в историю.
 //                     at, who — когда и кто её записал (имя на тот момент: ключ устройства при переезде меняется)
 //   star/<id>         {}                               избранная запись (общая или личная). Только в личной базе: у каждого своё
@@ -302,6 +304,18 @@ function ownOf(m) {
 // История записи: версии по порядку номеров
 const historyKey = (id, version) => `history/${id}/${String(version).padStart(8, '0')}`
 const historyRange = (id) => ({ gt: `history/${id}/`, lt: `history/${id}0` })
+// Какая это правка: по часам автора. Номер версии не годится: он сдвигается, когда доходят чужие правки, и растёт от корзины.
+// У записей до 0.0.20 времени нет — тогда по номеру
+const isEdit = (x) => typeof x === 'string' && /^v?\d{1,16}$/.test(x)
+const editOf = (e) => (isTime(e.at) ? String(e.at) : 'v' + e.version)
+const contentOf = (e) =>
+  JSON.stringify([e.title || '', e.site, e.login, e.password, e.note || '', cleanFields(e.fields).map((f) => [f.name, f.value, f.secret])])
+// Перекрытые правки: [{ edit, version, who }], не больше десяти последних
+const cleanLost = (list) =>
+  (Array.isArray(list) ? list : [])
+    .filter((x) => x && isEdit(x.edit) && Number.isSafeInteger(x.version) && x.version > 0)
+    .slice(-10)
+    .map((x) => ({ edit: x.edit, version: x.version, who: cleanName(x.who) }))
 // Когда, кто и не возврат ли это: у записей до 0.0.20 ничего из этого нет
 function originOf(e) {
   const out = {}
@@ -381,6 +395,8 @@ async function apply(nodes, view, host) {
           ...originOf(e),
           trashed: e.trashed && typeof e.trashed === 'object' ? { at: Number(e.trashed.at) || 0, by: String(e.trashed.by || '').slice(0, 8) } : null
         })
+        const lost = cleanLost(e.lost)
+        if (lost.length > 0) await view.put('clash/' + e.id, { lost })
         if (init.value.revoked.length > 0) await view.put('tochange/' + e.id, { done: false })
       }
       continue
@@ -679,7 +695,7 @@ async function apply(nodes, view, host) {
         await view.put(historyKey(op.id, past.version), past)
       }
       const author = await view.get('member/' + writer)
-      await view.put('entry/' + op.id, {
+      const next = {
         id: op.id,
         title: String(op.title || ''),
         site: String(op.site || ''),
@@ -692,7 +708,25 @@ async function apply(nodes, view, host) {
         by: writer.slice(0, 8),
         ...originOf({ at: op.at, back: op.back, who: author ? author.value.name : '' }),
         trashed: prev === null ? null : prev.value.trashed || null
-      })
+      }
+      await view.put('entry/' + op.id, next)
+      // Автор правил не то, что лежало перед ним (over — какую правку он видел): чужая правка ушла в историю незамеченной
+      if (prev !== null && isEdit(op.over) && op.over !== editOf(prev.value) && contentOf(prev.value) !== contentOf(next)) {
+        const clash = await view.get('clash/' + op.id)
+        const lost = { edit: editOf(prev.value), version: prev.value.version, who: prev.value.who || prev.value.by }
+        await view.put('clash/' + op.id, { lost: cleanLost([...(clash === null ? [] : clash.value.lost), lost]) })
+      }
+      continue
+    }
+
+    // Разобрались: edits — какие перекрытые правки человек видел. Появившаяся тем временем останется отмеченной
+    if (op.type === 'clash.done') {
+      if (!can.write(role) || typeof op.id !== 'string' || !Array.isArray(op.edits)) continue
+      const clash = await view.get('clash/' + op.id)
+      if (clash === null) continue
+      const lost = clash.value.lost.filter((x) => !op.edits.includes(x.edit))
+      if (lost.length > 0) await view.put('clash/' + op.id, { lost })
+      else await view.del('clash/' + op.id)
       continue
     }
 
@@ -764,6 +798,7 @@ async function apply(nodes, view, host) {
       if (prev === null) continue
       if (op.type === 'entry.purge') {
         await view.del('entry/' + op.id)
+        await view.del('clash/' + op.id)
         for await (const { key } of view.createReadStream(historyRange(op.id))) await view.del(key)
         continue
       }
@@ -1490,7 +1525,10 @@ class Vault {
     const settings = await old.view.get('meta/settings')
     const sheet = await old.view.get('meta/recovery')
     const entries = []
-    for await (const { value } of old.view.createReadStream({ gt: 'entry/', lt: 'entry0' })) entries.push(value)
+    for await (const { value } of old.view.createReadStream({ gt: 'entry/', lt: 'entry0' })) {
+      const clash = await old.view.get('clash/' + value.id)
+      entries.push(clash === null ? value : { ...value, lost: clash.value.lost })
+    }
     const past = []
     for await (const { value } of old.view.createReadStream({ gt: 'history/', lt: 'history0' })) past.push(value)
     const stars = await this.stars()
@@ -1922,11 +1960,14 @@ class Vault {
     }
   }
 
-  async put({ id = null, title = '', site = '', login, password, note = '', fields = [], tabs = [], back = null }) {
+  // over — какую правку записи видел человек, когда начал менять (edit из list)
+  async put({ id = null, title = '', site = '', login, password, note = '', fields = [], tabs = [], back = null, over = null }) {
     await this.needWrite()
     const entryId = id || hex(crypto.randomBytes(8))
     const op = { type: 'entry.put', id: entryId, title, site, login, password, note, fields: cleanFields(fields), tabs: cleanTabs(tabs), at: this.now() }
-    await this.base.append(back ? { ...op, back } : op)
+    if (back) op.back = back
+    if (id && over) op.over = over
+    await this.base.append(op)
     await this.base.update()
     return entryId
   }
@@ -1950,7 +1991,29 @@ class Vault {
     if (!old) throw new Error('Такой версии в истории нет')
     const { value } = await this.base.view.get('entry/' + id)
     if (value.trashed) throw new Error('Запись в корзине: сначала верните её оттуда')
-    return this.put({ ...old, tabs: value.tabs || [], back: version })
+    const lost = await this.lost(id)
+    const res = await this.put({ ...old, tabs: value.tabs || [], back: version, over: editOf(value) })
+    // Историю открыли и версию выбрали: с перекрытыми правками разобрались
+    if (lost.length > 0)
+      await this.clashDone(
+        id,
+        lost.map((x) => x.edit)
+      )
+    return res
+  }
+
+  // Правки, которые перекрыла другая, сделанная в то же время: [{ edit, version, who }]
+  async lost(id) {
+    const clash = await this.base.view.get('clash/' + id)
+    return clash === null ? [] : clash.value.lost
+  }
+
+  async clashDone(id, edits) {
+    await this.needWrite()
+    if (typeof id !== 'string' || !Array.isArray(edits)) throw new Error('Нет записи')
+    await this.base.append({ type: 'clash.done', id, edits: edits.filter(isEdit).slice(0, 10) })
+    await this.base.update()
+    return true
   }
 
   // Много записей сразу (загрузка из файла): пачками, чтобы не раздувать один блок журнала
@@ -2075,6 +2138,8 @@ class Vault {
     await this.base.update()
     const out = []
     const change = new Map()
+    const lost = new Map()
+    for await (const { key, value } of this.base.view.createReadStream({ gt: 'clash/', lt: 'clash0' })) lost.set(key.slice('clash/'.length), value.lost)
     for await (const { key, value } of this.base.view.createReadStream({ gt: 'tochange/', lt: 'tochange0' }))
       change.set(key.slice('tochange/'.length), value.done ? 'done' : 'todo')
     for await (const { value } of this.base.view.createReadStream({ gt: 'entry/', lt: 'entry0' }))
@@ -2084,6 +2149,8 @@ class Vault {
         fields: value.fields || [],
         tabs: value.tabs || [],
         trashed: value.trashed || null,
+        edit: editOf(value),
+        lost: lost.get(value.id) || [],
         change: change.get(value.id) || null
       })
     return out

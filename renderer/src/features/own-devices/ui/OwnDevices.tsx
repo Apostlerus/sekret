@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { InviteField, InviteQr } from '@/entities/invite'
 import { useVault } from '@/entities/vault'
 import { api, type OwnDevice } from '@/shared/api'
 import { useCopy } from '@/shared/lib'
@@ -141,12 +142,13 @@ function CodeDialog({ code, onClose }: { code: { code: string; expires: number }
   return (
     <Dialog title="Добавить свой компьютер" onClose={onClose}>
       <Text>
-        Поставьте Секретницу на новый компьютер и введите этот код при первом запуске, в поле «Код приглашения». Потом закройте здесь настройки и нажмите
-        «Подключить» над списком записей.
+        Поставьте Секретницу на новый компьютер и введите этот код при первом запуске, в поле «Код приглашения», или наведите его камеру на QR-код. Потом
+        закройте здесь настройки и нажмите «Подключить» над списком записей.
       </Text>
+      <InviteQr code={code.code} />
       <Input mono readOnly value={code.code} name="deviceCode" onFocus={(e) => e.target.select()} />
       <Text tone="danger" size="s">
-        Код только для вас: никому его не отправляйте, он ведёт к личным записям.
+        Код и QR только для вас: никому их не отправляйте и не показывайте, они ведут к личным записям.
       </Text>
       <Text tone="muted" size="s">
         Если Секретница на том компьютере уже стоит, введите код в её «Настройках», в разделе «Мои устройства», по кнопке «У меня есть код».
@@ -194,7 +196,7 @@ function JoinDialog({ onClose }: { onClose: () => void }) {
         }}
       >
         <Text>На другом своём компьютере откройте «Настройки», раздел «Мои устройства», и нажмите «Добавить компьютер». Код введите сюда.</Text>
-        <Input mono name="deviceJoinCode" placeholder="my-…" value={code} onChange={(e) => setCode(e.target.value)} autoFocus />
+        <InviteField name="deviceJoinCode" placeholder="my-… или снимок QR (Ctrl+V)" value={code} onChange={setCode} autoFocus />
         <Text tone="muted" size="s">
           Личные записи двух компьютеров сложатся вместе, повторов не будет. Сундуки обоих компьютеров появятся на обоих.
         </Text>

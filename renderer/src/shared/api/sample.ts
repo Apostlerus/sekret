@@ -18,7 +18,9 @@ const entries: Entry[] = [
     tabs: [],
     trashed: null,
     version: 3,
-    by: '3799c76d'
+    by: '3799c76d',
+    who: 'Ольга, ноутбук',
+    lost: [{ edit: '1', version: 2, who: 'Владимир, ПК' }]
   },
   {
     id: 'a2',
@@ -231,6 +233,8 @@ export function sampleBackend(
       if (command === 'save_copy') return ('C:\\Users\\vladimir\\Documents\\' + String(args?.name)) as T
       if (command === 'update_status' || command === 'update_check') return update as T
       if (command === 'tray_status') return { on: true, can: true } as T
+      if (command === 'hotkey_status') return { key: 'CmdOrCtrl+Alt+KeyP', can: true, error: null } as T
+      if (command === 'hotkey_set') return { key: String(args?.key), can: true, error: null } as T
       if (command === 'update_now' || command === 'tray_set' || command === 'fit_window') return undefined as T
       if (command !== 'core_call') throw new Error('Нет такой команды: ' + command)
       const method = args?.method
@@ -442,10 +446,13 @@ export function sampleBackend(
                 ]
           ) as T
         }
+        case 'clashDone':
+          entries.find((x) => x.id === (args?.params as { id: string }).id)!.lost = []
+          return true as T
         case 'putBack': {
           const { id, version } = args?.params as { id: string; version: number }
           const e = entries.find((x) => x.id === id)!
-          Object.assign(e, { password: 'prezhniy-parol', back: version, version: e.version + 1, at: Date.now(), who: 'Владимир, ПК' })
+          Object.assign(e, { lost: [], password: 'prezhniy-parol', back: version, version: e.version + 1, at: Date.now(), who: 'Владимир, ПК' })
           return id as T
         }
         case 'trash':
@@ -465,7 +472,12 @@ export function sampleBackend(
         case 'put': {
           const p = params!
           const prev = entries.find((e) => e.id === p.id)
-          if (prev) Object.assign(prev, p, { version: prev.version + 1, change: prev.change && p.password !== prev.password ? 'done' : prev.change })
+          if (prev)
+            Object.assign(prev, p, {
+              edit: String(Date.now()),
+              version: prev.version + 1,
+              change: prev.change && p.password !== prev.password ? 'done' : prev.change
+            })
           else
             entries.push({
               ...p,

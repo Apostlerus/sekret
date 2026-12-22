@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { InviteField } from '@/entities/invite'
 import { isAdmin, ROLE_LABEL } from '@/entities/member'
 import { useVault, type Vault } from '@/entities/vault'
 import { api } from '@/shared/api'
@@ -69,7 +70,7 @@ export function ManageVaults() {
           className={s.form}
           onSubmit={submit(() => act(() => api.vaultJoin({ invite: code.trim() }, name.trim()), 'Заявка отправлена: ждём, пока вас пустят'))}
         >
-          <Input mono name="vaultInvite" placeholder="Код приглашения" value={code} onChange={(e) => setCode(e.target.value)} autoFocus />
+          <InviteField name="vaultInvite" placeholder="Код приглашения или снимок QR (Ctrl+V)" value={code} onChange={setCode} autoFocus />
           <div className={s.line}>
             {nameField}
             <Button type="submit" variant="primary" disabled={busy || !code.trim()} data-role="vault-join">

@@ -1,15 +1,17 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Heading } from '../Text/Text'
 import s from './Dialog.module.css'
 
-// Диалог поверх окна. Закрывается по Esc и по щелчку мимо
+// Диалог поверх окна. Закрывается по Esc и по щелчку мимо. Лежит в конце страницы, а не там, где кнопка: иначе, когда строка
+// записи переезжает в списке (чужая правка, избранное), браузер убирает её открытый диалог с экрана
 export function Dialog({ title, children, onClose, wide = false }: { title: ReactNode; children: ReactNode; onClose: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current
     if (d && !d.open) d.showModal()
   }, [])
-  return (
+  return createPortal(
     <dialog
       ref={ref}
       className={wide ? `${s.root} ${s.wide}` : s.root}
@@ -25,7 +27,8 @@ export function Dialog({ title, children, onClose, wide = false }: { title: Reac
         <Heading level={2}>{title}</Heading>
         {children}
       </div>
-    </dialog>
+    </dialog>,
+    document.body
   )
 }
 

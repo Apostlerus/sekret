@@ -285,6 +285,11 @@ const api = {
     needUnlocked()
     return pick(params && params.scope).putBack(params && params.id, params && params.version)
   },
+  // Перекрытые правки посмотрели, оставляем как есть: { scope, id, edits }
+  clashDone: (params) => {
+    needUnlocked()
+    return pick(params && params.scope).clashDone(params && params.id, params && params.edits)
+  },
   // Перенести запись в другой сундук или в личные: { scope, id, to }. Там — новая запись без прежних версий (они могли
   // быть не для тех глаз), здесь — в корзине. Из сундука её пароль уже видели, поэтому на новом месте — «Что сменить»
   move: async (params) => {

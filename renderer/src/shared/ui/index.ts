@@ -24,6 +24,7 @@ export {
   DownloadIcon,
   EyeIcon,
   EyeOffIcon,
+  CameraIcon,
   InviteIcon,
   KeyIcon,
   LockIcon,

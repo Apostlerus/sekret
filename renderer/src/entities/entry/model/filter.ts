@@ -13,19 +13,14 @@ export const customTab = (tab: ScopeFilter): { scope: Scope; id: string } | null
   return { scope: scope as Scope, id }
 }
 
-export const matches = (e: Entry, tab: ScopeFilter, query: string) => {
+export const inTab = (e: Entry, tab: ScopeFilter) => {
   const custom = customTab(tab)
   if (custom) {
     if (e.trashed || e.scope !== custom.scope || !(e.tabs || []).includes(custom.id)) return false
   } else if (tab === 'change') {
     if (!e.change || e.trashed) return false
   } else if (tab === 'trash' ? !e.trashed : e.trashed) return false
-  if (isVaultTab(tab) && e.scope !== tab) return false
-  const q = query.trim().toLowerCase()
-  if (!q) return true
-  // Ищем и по своим полям: по названию поля, а у открытых полей — и по значению
-  const fields = e.fields.map((f) => (f.secret ? f.name : `${f.name} ${f.value}`)).join(' ')
-  return `${e.title} ${e.site} ${e.login} ${e.note} ${fields}`.toLowerCase().includes(q)
+  return !isVaultTab(tab) || e.scope === tab
 }
 
 export const countBy = (entries: Entry[]) => {

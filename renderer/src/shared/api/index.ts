@@ -4,6 +4,7 @@ export type {
   CoreEvent,
   CoreStatus,
   Entry,
+  HotkeyStatus,
   EntryVersion,
   Env,
   ImportFile,

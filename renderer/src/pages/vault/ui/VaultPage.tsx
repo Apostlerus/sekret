@@ -9,11 +9,13 @@ import { Text } from '@/shared/ui'
 import { EntryBoard } from '@/widgets/entry-board'
 import { VaultHeader } from '@/widgets/vault-header'
 import { useFitWindow } from '../model/useFitWindow'
+import { usePageKeys } from '../model/usePageKeys'
 import s from './VaultPage.module.css'
 
 // Открытый сундук: шапка, записи, внизу время запуска и версия
 export function VaultPage({ info, version, onLock }: { info: VaultInfo; version?: string; onLock: () => void }) {
   const [query, setQuery] = useState('')
+  usePageKeys(onLock)
   return (
     <VaultProvider initial={info}>
       <div className={s.root}>

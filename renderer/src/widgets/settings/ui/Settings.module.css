@@ -20,3 +20,26 @@
 .row select {
   width: auto;
 }
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+
+.keys > div {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.keys dd {
+  margin: 0;
+}
+
+.keys kbd {
+  font: inherit;
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-medium);
+}

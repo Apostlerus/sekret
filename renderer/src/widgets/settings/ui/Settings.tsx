@@ -10,6 +10,7 @@ import { usePickVault } from '@/entities/vault'
 import { api } from '@/shared/api'
 import { CLEAR_AFTER_OPTIONS, clearAfterSeconds, LOCK_AFTER_OPTIONS, lockAfterMinutes, setClearAfterSeconds, setLockAfterMinutes } from '@/shared/lib'
 import { Button, Checkbox, Dialog, Heading, IconButton, Select, SettingsIcon, Text } from '@/shared/ui'
+import { Hotkeys } from './Hotkeys'
 import s from './Settings.module.css'
 
 // Кнопка-шестерёнка и окно «Настройки»: скин и сведения о программе.
@@ -51,6 +52,9 @@ function SettingsDialog({ unlocked, onClose }: { unlocked: boolean; onClose: () 
         <LockAfter />
       </Section>
       <CloseToTray />
+      <Section title="Клавиши" hint="Только на этом устройстве">
+        <Hotkeys />
+      </Section>
       <Section title="Буфер обмена" hint="Скопированный пароль стирается сам">
         <ClearAfter />
       </Section>

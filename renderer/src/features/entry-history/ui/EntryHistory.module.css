@@ -46,3 +46,18 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.clash {
+  flex: none;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  color: var(--color-danger);
+  font: inherit;
+  font-size: var(--font-size-s);
+  line-height: 18px;
+  white-space: nowrap;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}

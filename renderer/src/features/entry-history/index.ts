@@ -1,1 +1,1 @@
-export { HistoryButton } from './ui/EntryHistory'
+export { ClashMark, HistoryButton } from './ui/EntryHistory'

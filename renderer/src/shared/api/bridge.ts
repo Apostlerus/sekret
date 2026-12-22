@@ -6,6 +6,7 @@ import type {
   CoreEvent,
   CoreStatus,
   Entry,
+  HotkeyStatus,
   EntryVersion,
   Env,
   ImportFile,
@@ -73,6 +74,8 @@ export const api = {
   // История: версии от новой к старой; вернуть прежнюю — она станет новой версией
   history: (entry: Pick<Entry, 'id' | 'scope'>) => call<EntryVersion[]>('history', { id: entry.id, scope: entry.scope }),
   putBack: (entry: Pick<Entry, 'id' | 'scope'>, version: number) => call<string>('putBack', { id: entry.id, scope: entry.scope, version }),
+  // Перекрытые правки посмотрели, оставляем как есть
+  clashDone: (entry: Pick<Entry, 'id' | 'scope'>, edits: string[]) => call<boolean>('clashDone', { id: entry.id, scope: entry.scope, edits }),
   // В другой сундук или в личные: здесь — в корзину, там — новая запись без прежних версий
   move: (entry: Pick<Entry, 'id' | 'scope'>, to: Scope) => call<string>('move', { id: entry.id, scope: entry.scope, to }),
   // Сундуки: создать, войти в чужой, назвать (админ), убрать со своих компьютеров
@@ -132,6 +135,10 @@ export const api = {
   copySecret: async (text: string, seconds: number) => (await current()).invoke<void>('copy_secret', { text, seconds }),
   // Вырастить окно под содержимое: точки страницы, не больше экрана
   fitWindow: async (width: number, height: number) => (await current()).invoke<void>('fit_window', { width, height }),
+  // Клавиши, которые открывают окно из любого места: key пусто — выключено; error — их заняла другая программа;
+  // can: false — система такого не даёт (Wayland)
+  hotkeyStatus: async () => (await current()).invoke<HotkeyStatus>('hotkey_status'),
+  hotkeySet: async (key: string) => (await current()).invoke<HotkeyStatus>('hotkey_set', { key }),
   // Крестик убирает окно в трей (on); can: false — трея в системе нет
   trayStatus: async () => (await current()).invoke<{ on: boolean; can: boolean }>('tray_status'),
   traySet: async (on: boolean) => (await current()).invoke<void>('tray_set', { on }),
@@ -144,5 +151,7 @@ export const api = {
   onCore: async (handler: (event: CoreEvent) => void) => (await current()).listen<CoreEvent>('core-event', handler),
   // Окно убрали в трей: сундук пора запереть
   onTrayHidden: async (handler: () => void) => (await current()).listen<null>('tray-hidden', handler),
+  // Окно открыли общими клавишами: курсор — в поиск
+  onHotkey: async (handler: () => void) => (await current()).listen<null>('hotkey', handler),
   onUpdate: async (handler: (status: UpdateStatus) => void) => (await current()).listen<UpdateStatus>('update', handler)
 }

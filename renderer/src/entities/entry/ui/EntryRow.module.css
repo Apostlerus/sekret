@@ -14,6 +14,12 @@
   background: var(--color-hover);
 }
 
+.selected,
+.selected:hover {
+  background: var(--color-accent-soft);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
 .title {
   min-width: 0;
   display: grid;

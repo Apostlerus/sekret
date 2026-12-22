@@ -29,6 +29,8 @@ use std::os::windows::process::CommandExt;
 mod clip;
 mod device;
 mod fit;
+mod hotkey;
+mod prefs;
 mod save;
 mod tray;
 mod update;
@@ -296,7 +298,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, clip::copy_secret, fit::fit_window, save::save_copy, tray::tray_status, tray::tray_set, update::update_status, update::update_now, update::update_check])
+        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, clip::copy_secret, fit::fit_window, hotkey::hotkey_status, hotkey::hotkey_set, save::save_copy, tray::tray_status, tray::tray_set, update::update_status, update::update_now, update::update_check])
         .setup(move |app| {
             let data = app.path().app_data_dir()?.join(&name);
             std::fs::create_dir_all(&data)?;
@@ -310,7 +312,9 @@ fn main() {
             // Обновления — только у основного экземпляра собранной программы
             update::start(app.handle(), !cfg!(debug_assertions) && name == "main");
             let title = if name == "main" { "Секретница".to_string() } else { format!("Секретница — {}", name) };
-            tray::start(app.handle(), app.path().app_data_dir()?.join(format!("window-{}.json", name)), &title);
+            app.manage(prefs::Prefs::load(app.path().app_data_dir()?.join(format!("window-{}.json", name))));
+            tray::start(app.handle(), &title);
+            hotkey::start(app.handle(), name == "main");
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
                 .title(title)
                 .general_autofill_enabled(false)

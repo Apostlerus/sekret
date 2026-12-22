@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { canInvite, grantable, ROLE_LABEL } from '@/entities/member'
+import { InviteQr } from '@/entities/invite'
 import { usePickVault } from '@/entities/vault'
 import { api, type InviteCode, type Role } from '@/shared/api'
 import { useCopy } from '@/shared/lib'
@@ -73,6 +74,11 @@ export function InviteButton() {
               <Text>
                 Код для роли «{ROLE_LABEL[invite.role]}». Передайте его человеку: он вводит код при первом запуске Секретницы, а если она у него уже есть — по
                 кнопке «+» в ряду вкладок.
+              </Text>
+              <InviteQr code={invite.code} />
+              <Text tone="muted" size="s">
+                Человек рядом — пусть наведёт на QR-код камеру своего компьютера: значок камеры в поле для кода. На расстоянии — отправьте код или снимок этого
+                окна.
               </Text>
               <Input mono readOnly value={invite.code} name="inviteCode" onFocus={(e) => e.target.select()} />
               <Text tone="muted" size="s">
