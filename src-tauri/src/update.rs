@@ -145,9 +145,11 @@ pub fn update_now(app: AppHandle) -> Result<(), String> {
         if let Some(core) = app.try_state::<crate::Core>() {
             crate::stop_core(&core);
         }
-        // На Windows install запускает установщик и завершает процесс; после установки программа откроется сама
-        if let Err(e) = update.install(bytes) {
-            set(&app, with(json!({ "state": "error", "error": format!("{} — перезапустите программу", e) })));
+        // На Windows install запускает установщик и завершает процесс; после установки программа откроется сама.
+        // На macOS и Linux он только меняет файлы: открываемся заново сами, крестик старую версию уже не закроет
+        match update.install(bytes) {
+            Ok(()) => app.request_restart(),
+            Err(e) => set(&app, with(json!({ "state": "error", "error": format!("{} — перезапустите программу", e) }))),
         }
     });
     Ok(())

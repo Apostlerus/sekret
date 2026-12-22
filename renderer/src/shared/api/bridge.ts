@@ -132,6 +132,9 @@ export const api = {
   copySecret: async (text: string, seconds: number) => (await current()).invoke<void>('copy_secret', { text, seconds }),
   // Вырастить окно под содержимое: точки страницы, не больше экрана
   fitWindow: async (width: number, height: number) => (await current()).invoke<void>('fit_window', { width, height }),
+  // Крестик убирает окно в трей (on); can: false — трея в системе нет
+  trayStatus: async () => (await current()).invoke<{ on: boolean; can: boolean }>('tray_status'),
+  traySet: async (on: boolean) => (await current()).invoke<void>('tray_set', { on }),
   uptimeMs: async () => (await current()).invoke<number>('uptime_ms'),
   updateStatus: async () => (await current()).invoke<UpdateStatus>('update_status'),
   // Проверить сейчас, не дожидаясь таймера (раз в 15 минут)
@@ -139,5 +142,7 @@ export const api = {
   updateNow: async () => (await current()).invoke<void>('update_now'),
 
   onCore: async (handler: (event: CoreEvent) => void) => (await current()).listen<CoreEvent>('core-event', handler),
+  // Окно убрали в трей: сундук пора запереть
+  onTrayHidden: async (handler: () => void) => (await current()).listen<null>('tray-hidden', handler),
   onUpdate: async (handler: (status: UpdateStatus) => void) => (await current()).listen<UpdateStatus>('update', handler)
 }

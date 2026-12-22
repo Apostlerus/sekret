@@ -9,7 +9,7 @@ import { isAdmin } from '@/entities/member'
 import { usePickVault } from '@/entities/vault'
 import { api } from '@/shared/api'
 import { CLEAR_AFTER_OPTIONS, clearAfterSeconds, LOCK_AFTER_OPTIONS, lockAfterMinutes, setClearAfterSeconds, setLockAfterMinutes } from '@/shared/lib'
-import { Button, Dialog, Heading, IconButton, Select, SettingsIcon, Text } from '@/shared/ui'
+import { Button, Checkbox, Dialog, Heading, IconButton, Select, SettingsIcon, Text } from '@/shared/ui'
 import s from './Settings.module.css'
 
 // Кнопка-шестерёнка и окно «Настройки»: скин и сведения о программе.
@@ -50,6 +50,7 @@ function SettingsDialog({ unlocked, onClose }: { unlocked: boolean; onClose: () 
       <Section title="Блокировка" hint="После простоя окно закрывается, нужен пин-код">
         <LockAfter />
       </Section>
+      <CloseToTray />
       <Section title="Буфер обмена" hint="Скопированный пароль стирается сам">
         <ClearAfter />
       </Section>
@@ -167,6 +168,44 @@ function LockAfter() {
         options={LOCK_AFTER_OPTIONS.map((n) => ({ value: String(n), label: minutes(n) }))}
       />
     </div>
+  )
+}
+
+// Раздел «Крестик»: убирать окно в трей или закрывать программу. Нет трея в системе — нет и раздела
+function CloseToTray() {
+  const [on, setOn] = useState<boolean>()
+  const [error, setError] = useState('')
+  useEffect(() => {
+    api.trayStatus().then(
+      (t) => t.can && setOn(t.on),
+      () => {}
+    )
+  }, [])
+  if (on === undefined) return null
+  const change = async (next: boolean) => {
+    setError('')
+    setOn(next)
+    try {
+      await api.traySet(next)
+    } catch (e) {
+      setOn(!next)
+      setError(String(e))
+    }
+  }
+  return (
+    <Section title="Закрытие окна" hint="Только на этом устройстве">
+      <Checkbox name="tray" checked={on} onChange={(e) => change(e.target.checked)} label="Крестик убирает в трей" />
+      <Text tone="muted" size="s" data-role="tray-note">
+        {on
+          ? 'Секретница запирается и остаётся у часов, записи продолжают приходить. Вернуть окно — щелчок по значку, закрыть совсем — «Выход» в его меню.'
+          : 'Крестик закрывает программу совсем.'}
+      </Text>
+      {error && (
+        <Text tone="danger" size="s">
+          {error}
+        </Text>
+      )}
+    </Section>
   )
 }
 

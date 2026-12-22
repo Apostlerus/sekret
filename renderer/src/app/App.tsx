@@ -65,8 +65,18 @@ export function App() {
   )
 }
 
-// Открытый сундук закрывается после простоя (минуты — в «Настройках»)
+// Открытый сундук закрывается после простоя (минуты — в «Настройках») и когда окно убирают в трей
 function OpenVault({ info, version, onLock }: { info: VaultInfo; version?: string; onLock: () => void }) {
   useIdle(onLock)
+  // Крестик убирает окно в трей: запираем сразу, как при закрытии
+  useEffect(() => {
+    let alive = true
+    let off = () => {}
+    api.onTrayHidden(onLock).then((unlisten) => (alive ? (off = unlisten) : unlisten()))
+    return () => {
+      alive = false
+      off()
+    }
+  }, [onLock])
   return <VaultPage info={info} version={version} onLock={onLock} />
 }

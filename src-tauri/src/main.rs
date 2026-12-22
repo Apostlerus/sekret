@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -30,6 +30,7 @@ mod clip;
 mod device;
 mod fit;
 mod save;
+mod tray;
 mod update;
 
 type Waiting = Arc<Mutex<HashMap<u64, Sender<Result<Value, String>>>>>;
@@ -286,11 +287,16 @@ fn forget_forms(app: &AppHandle) {
 
 fn main() {
     let name = instance_name();
-    let app = tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // Повторный запуск показывает окно, которое уже открыто или убрано в трей. Экземпляры с --name живут отдельно
+    if name == "main" {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show(app)));
+    }
+    let app = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, clip::copy_secret, fit::fit_window, save::save_copy, update::update_status, update::update_now, update::update_check])
+        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, clip::copy_secret, fit::fit_window, save::save_copy, tray::tray_status, tray::tray_set, update::update_status, update::update_now, update::update_check])
         .setup(move |app| {
             let data = app.path().app_data_dir()?.join(&name);
             std::fs::create_dir_all(&data)?;
@@ -304,6 +310,7 @@ fn main() {
             // Обновления — только у основного экземпляра собранной программы
             update::start(app.handle(), !cfg!(debug_assertions) && name == "main");
             let title = if name == "main" { "Секретница".to_string() } else { format!("Секретница — {}", name) };
+            tray::start(app.handle(), app.path().app_data_dir()?.join(format!("window-{}.json", name)), &title);
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
                 .title(title)
                 .general_autofill_enabled(false)
@@ -312,10 +319,22 @@ fn main() {
                 .build()?;
             Ok(())
         })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if tray::hide(window) {
+                    api.prevent_close();
+                }
+            }
+        })
         .build(tauri::generate_context!())
         .expect("не собралось приложение");
 
     app.run(|handle, event| {
+        // macOS: щелчок по программе в Dock, когда окно в трее
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Reopen { .. } = event {
+            tray::show(handle);
+        }
         if let RunEvent::Exit = event {
             if let Some(clip) = handle.try_state::<clip::Clip>() {
                 clip.wipe_now();

@@ -230,7 +230,8 @@ export function sampleBackend(
       }
       if (command === 'save_copy') return ('C:\\Users\\vladimir\\Documents\\' + String(args?.name)) as T
       if (command === 'update_status' || command === 'update_check') return update as T
-      if (command === 'update_now' || command === 'fit_window') return undefined as T
+      if (command === 'tray_status') return { on: true, can: true } as T
+      if (command === 'update_now' || command === 'tray_set' || command === 'fit_window') return undefined as T
       if (command !== 'core_call') throw new Error('Нет такой команды: ' + command)
       const method = args?.method
       const params = args?.params as NewEntry | undefined
