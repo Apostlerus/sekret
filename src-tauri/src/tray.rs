@@ -59,7 +59,7 @@ fn build(app: &AppHandle, title: &str) -> tauri::Result<TrayIcon> {
 fn supported() -> bool {
     ["libayatana-appindicator3.so.1", "libappindicator3.so.1", "libayatana-appindicator3.so", "libappindicator3.so"]
         .iter()
-        .any(|name| unsafe { libloading::Library::new(name) }.is_ok())
+        .any(|name| unsafe { libloading::Library::new(*name) }.is_ok())
 }
 
 #[cfg(not(target_os = "linux"))]
