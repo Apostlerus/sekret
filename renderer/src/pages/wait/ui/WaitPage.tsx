@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
+import type { Way } from '@/features/open-vault'
 import { api, type VaultInfo } from '@/shared/api'
 import { Button, Text } from '@/shared/ui'
 import { StartWindow } from '@/widgets/start-window'
 
 // Вход по приглашению: ждём, пока пригласивший нажмёт «Пустить». Окно можно закрыть — ожидание продолжится при запуске
-export function WaitPage({ info, onOpen, onRestart }: { info: VaultInfo; onOpen: (info: VaultInfo) => void; onRestart: () => void }) {
+export function WaitPage({ info, onOpen, onRestart }: { info: VaultInfo; onOpen: (info: VaultInfo) => void; onRestart: (way: Way) => void }) {
   useEffect(() => {
     let off: (() => void) | undefined
     let alive = true
@@ -23,7 +24,7 @@ export function WaitPage({ info, onOpen, onRestart }: { info: VaultInfo; onOpen:
   const restart = async () => {
     await api.lock()
     await api.reset()
-    onRestart()
+    onRestart(info.recovering ? 'recover' : 'invite')
   }
 
   return (

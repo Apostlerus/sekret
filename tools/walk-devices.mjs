@@ -86,7 +86,10 @@ const phase = process.env.PHASE
 const call = (p, method, params) =>
   p.eval(`window.__TAURI__.core.invoke('core_call', { method: ${JSON.stringify(method)}, params: ${JSON.stringify(params || {})} })`)
 const create = async (p, name, pin) => {
-  await p.until('вход', has('[data-role=create]'))
+  // У старой сборки (фаза old) вопроса нет: поля сразу на первом экране
+  await p.until('вход', has('[data-role=way-create],[data-role=create]'))
+  if (await p.eval(has('[data-role=way-create]'))) await p.eval(click('[data-role=way-create]'))
+  await p.until('новый сундук', has('[data-role=create]'), 3000)
   await p.eval(fill('[name=name]', name))
   await p.eval(fill('[name=pin]', pin))
   await p.eval(fill('[name=pin2]', pin))
@@ -161,7 +164,9 @@ await add(main, 'lichnoe.example', 'personal')
 await add(main, 'obshee.example', 'shared')
 const code = await getCode(main)
 say('код: ' + code.length + ' знаков, ' + code.slice(0, 3))
-await b.until('вход', has('[data-role=create]'))
+await b.until('первый вопрос', has('[data-role=way-invite]'))
+await b.eval(click('[data-role=way-invite]'))
+await b.until('вход', has('[data-role=join]'), 3000)
 await b.eval(fill('[name=name]', 'Владимир, ноутбук'))
 await b.eval(fill('input[name=invite]', code))
 await b.eval(fill('[name=pin]', '3141'))

@@ -1,0 +1,54 @@
+.root {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  border: var(--border-width) var(--border-style) var(--color-border);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  /* В «Ретро» рамку кнопки рисует эта тень */
+  box-shadow: var(--shadow-raised);
+  transition:
+    border-color var(--motion-fast),
+    background var(--motion-fast);
+}
+
+.root:hover {
+  border-color: var(--color-accent);
+  background: var(--color-hover);
+}
+
+.root:active {
+  box-shadow: var(--shadow-pressed);
+}
+
+.icon {
+  display: grid;
+  font-size: 20px;
+  color: var(--color-accent);
+}
+
+.text {
+  display: grid;
+  gap: 2px;
+}
+
+.title {
+  font-weight: var(--font-weight-medium);
+}
+
+.note {
+  font-size: var(--font-size-s);
+  color: var(--color-text-muted);
+}
+
+.go {
+  display: grid;
+  color: var(--color-text-muted);
+}

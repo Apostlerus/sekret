@@ -86,8 +86,12 @@ const LIST = '[data-role=list]'
 const ADD = 'form[data-role=add]'
 const flat = (s) => s.replace(/\s+/g, ' ').trim()
 
-await main.until('экран входа в main', has('[data-role=create]'))
-await b.until('экран входа в b', has('[data-role=create]'))
+await main.until('первый вопрос в main', has('[data-role=way-create]'))
+await b.until('первый вопрос в b', has('[data-role=way-invite]'))
+await main.eval(click('[data-role=way-create]'))
+await main.until('новый сундук в main', has('[data-role=create]'), 3000)
+await b.eval(click('[data-role=way-invite]'))
+await b.until('вход по приглашению в b', has('[data-role=join]'), 3000)
 
 // Пин-код у каждого устройства свой
 const PIN_A = '271828'
@@ -699,8 +703,8 @@ await b.until('замок в b перед сбросом', has('[data-role=forgo
 await b.eval(click('[data-role=forgot]'))
 await b.until('кнопка сброса', has('[data-role=reset]'), 5000)
 await b.eval(click('[data-role=reset]'))
-await b.until('b стёрт', has('[data-role=recover-show]'), 15000)
-await b.eval(click('[data-role=recover-show]'))
+await b.until('b стёрт', has('[data-role=way-recover]'), 15000)
+await b.eval(click('[data-role=way-recover]'))
 await b.until('поле слов', has('[name=words]'), 3000)
 await b.eval(fill('[name=name]', 'Владимир, новый ПК'))
 await b.eval(fill('[name=pin]', PIN_B))

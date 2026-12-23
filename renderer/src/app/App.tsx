@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { UpdateBanner } from '@/features/apply-update'
+import type { Way } from '@/features/open-vault'
 import { LockPage } from '@/pages/lock'
 import { SetupPage } from '@/pages/setup'
 import { VaultPage } from '@/pages/vault'
@@ -10,7 +11,7 @@ import { Text, ToastProvider } from '@/shared/ui'
 
 type Screen =
   | { kind: 'loading' }
-  | { kind: 'setup' }
+  | { kind: 'setup'; way?: Way }
   | { kind: 'set-pin' }
   | { kind: 'locked'; wait: number }
   | { kind: 'waiting'; info: VaultInfo }
@@ -24,10 +25,10 @@ export function App() {
   // Здесь, а не в сундуке: клавишами зовут и запертое окно
   useCalled()
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (way?: Way) => {
     try {
       const st = await api.status()
-      if (!st.exists) setScreen({ kind: 'setup' })
+      if (!st.exists) setScreen({ kind: 'setup', way })
       else if (!st.pin) setScreen({ kind: 'set-pin' })
       else setScreen({ kind: 'locked', wait: st.wait })
     } catch (e) {
@@ -53,7 +54,7 @@ export function App() {
   return (
     <ToastProvider>
       <UpdateBanner onStatus={onStatus} />
-      {screen.kind === 'setup' && <SetupPage onOpen={open} />}
+      {screen.kind === 'setup' && <SetupPage first={screen.way} onOpen={open} />}
       {screen.kind === 'set-pin' && <LockPage mode="set" onOpen={open} onReset={start} />}
       {screen.kind === 'locked' && <LockPage mode="unlock" wait={screen.wait} onOpen={open} onReset={start} />}
       {screen.kind === 'waiting' && <WaitPage info={screen.info} onOpen={open} onRestart={start} />}

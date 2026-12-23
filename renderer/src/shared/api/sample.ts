@@ -220,6 +220,8 @@ export function sampleBackend(
       'Окно теперь ровно под список, без пустоты внизу. Настройки разложены по вкладкам. В форме записи подписи видны и у заполненных полей. Кнопки «Отозвать доступ» больше не кричат красным.'
   }
 ): Backend {
+  // kit.html?app&new — первый запуск: сундука ещё нет
+  let fresh = location.search.includes('new')
   return {
     async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
       if (command === 'uptime_ms') return 640 as T
@@ -245,7 +247,7 @@ export function sampleBackend(
       switch (method) {
         // Образец: сундук есть, пин-код задан и введён; пин-код образца — 000000
         case 'status':
-          return { exists: true, pin: true, unlocked: true, wait: 0, device: !location.search.includes('nodevice'), size: samplePin.length } as T
+          return { exists: !fresh, pin: true, unlocked: true, wait: 0, device: !location.search.includes('nodevice'), size: samplePin.length } as T
         case 'unlock':
           return ((args?.params as { pin: string }).pin === samplePin ? { ok: true, info } : { ok: false, left: 9 }) as T
         case 'changePin': {
@@ -254,10 +256,18 @@ export function sampleBackend(
           samplePin = pin
           return { ok: true } as T
         }
-        case 'lock':
         case 'reset':
+          fresh = true
           return true as T
-        case 'open':
+        case 'lock':
+          return true as T
+        case 'open': {
+          const { invite, words, name } = args?.params as { invite?: string; words?: string; name: string }
+          fresh = false
+          if (invite) return { ...info, vaults: undefined, waiting: true, own: invite.startsWith('my-'), name } as T
+          if (words) return { ...info, vaults: undefined, waiting: true, recovering: true, name } as T
+          return info as T
+        }
         case 'setPin':
         case 'info':
           return { ...info, vaults: info.vaults!.map((v) => ({ ...v, admin: info.admin })) } as T

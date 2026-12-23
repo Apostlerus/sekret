@@ -16,6 +16,8 @@ import {
   Select,
   SKINS,
   Tabs,
+  Choice,
+  InviteIcon,
   Tag,
   Text,
   currentSkin,
@@ -102,6 +104,10 @@ export function KitPage() {
           <Tag tone="personal">личное</Tag>
           <Tag tone="accent">новое</Tag>
         </div>
+      </Section>
+
+      <Section title="Choice">
+        <Choice icon={<InviteIcon />} title="Есть приглашение" note="Код от коллеги или с вашего компьютера" />
       </Section>
 
       <Section title="Banner, Progress">
