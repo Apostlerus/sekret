@@ -123,6 +123,13 @@ export const PaletteIcon = () => (
   </Icon>
 )
 
+export const TagIcon = () => (
+  <Icon>
+    <path d="M12.6 3H5a2 2 0 0 0-2 2v7.6a2 2 0 0 0 .6 1.4l7 7a2 2 0 0 0 2.8 0l7.6-7.6a2 2 0 0 0 0-2.8l-7-7a2 2 0 0 0-1.4-.6Z" />
+    <circle cx="8" cy="8" r="1" />
+  </Icon>
+)
+
 export const SettingsIcon = () => (
   <Icon>
     <circle cx="12" cy="12" r="3" />

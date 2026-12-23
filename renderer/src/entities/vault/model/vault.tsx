@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api, type Entry, type Env, type Role, type Scope, type VaultInfo, type VaultTab } from '@/shared/api'
+import { api, type Entry, type Label, type Role, type Scope, type VaultInfo } from '@/shared/api'
 import { find, isOpen, labelled, type Vault } from './list'
 
 interface VaultState {
@@ -13,10 +13,8 @@ interface VaultState {
   current: Scope | null
   setCurrent: (scope: Scope | null) => void
   entries: Entry[]
-  // Свои вкладки: общие и личные
-  tabs: VaultTab[]
-  // Среды: прод, стейдж, тест и свои, у общих и личных записей отдельно
-  envs: Env[]
+  // Метки: прод, стейдж, тест и свои; у каждого сундука и у личных записей отдельно
+  labels: Label[]
   // Перечитать записи и состояние: после своей правки
   refresh: () => Promise<void>
   stopped: boolean
@@ -34,16 +32,14 @@ export function VaultProvider({ initial, children }: { initial: VaultInfo; child
   const vaults = useMemo(() => all.filter(isOpen), [all])
   const roleIn = useCallback((scope: Scope) => (scope === 'personal' ? 'admin' : (find(vaults, scope)?.role ?? null)), [vaults])
   const [entries, setEntries] = useState<Entry[]>([])
-  const [tabs, setTabs] = useState<VaultTab[]>([])
-  const [envs, setEnvs] = useState<Env[]>([])
+  const [labels, setLabels] = useState<Label[]>([])
   const [stopped, setStopped] = useState(false)
   const [loaded, setLoaded] = useState(false)
 
   const refresh = useCallback(async () => {
-    const [list, next, tabList, envList] = await Promise.all([api.list(), api.info(), api.tabs(), api.envs()])
+    const [list, next, labelList] = await Promise.all([api.list(), api.info(), api.labels()])
     setEntries(list)
-    setTabs(tabList)
-    setEnvs(envList)
+    setLabels(labelList)
     setInfo(next)
     setLoaded(true)
   }, [])
@@ -67,7 +63,7 @@ export function VaultProvider({ initial, children }: { initial: VaultInfo; child
   }, [refresh])
 
   return (
-    <VaultContext.Provider value={{ info, all, vaults, roleIn, current, setCurrent, entries, tabs, envs, refresh, stopped, loaded }}>
+    <VaultContext.Provider value={{ info, all, vaults, roleIn, current, setCurrent, entries, labels, refresh, stopped, loaded }}>
       {children}
     </VaultContext.Provider>
   )

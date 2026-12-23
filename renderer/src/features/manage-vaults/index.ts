@@ -1,1 +1,1 @@
-export { ManageVaults } from './ui/ManageVaults'
+export { ManageVaultsButton } from './ui/ManageVaults'

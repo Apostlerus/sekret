@@ -3,8 +3,8 @@ import { useVault } from '@/entities/vault'
 import { InviteButton } from '@/features/invite-member'
 import { LockButton } from '@/features/lock-vault'
 import { MembersButton } from '@/features/manage-members'
-import { ManageEnvsButton, ManageTabsButton } from '@/features/manage-tabs'
-import { ManageVaults } from '@/features/manage-vaults'
+import { ManageLabelsButton } from '@/features/manage-labels'
+import { ManageVaultsButton } from '@/features/manage-vaults'
 import { modKey } from '@/shared/lib'
 import { Bar, Button, Input, Menu, PlusIcon, SearchIcon, TrashIcon } from '@/shared/ui'
 import { SettingsButton } from '@/widgets/settings'
@@ -31,7 +31,7 @@ export function VaultHeader({
         className={s.search}
         icon={<SearchIcon />}
         placeholder={`Поиск (${modKey}+F)`}
-        title="Слова в любом порядке: сайт, логин, комментарий, сундук, вкладка, среда. Стрелки выбирают запись, Enter копирует пароль"
+        title="Слова в любом порядке: сайт, логин, комментарий, сундук, метка. Стрелки выбирают запись, Enter копирует пароль"
         onKeyDown={(e) => {
           if (e.key !== 'Escape' || !query) return
           e.preventDefault()
@@ -49,8 +49,8 @@ export function VaultHeader({
       <Menu label="Меню">
         <InviteButton />
         <MembersButton />
-        <ManageTabsButton top={<ManageVaults />} />
-        <ManageEnvsButton />
+        <ManageVaultsButton />
+        <ManageLabelsButton />
         <Button icon={<TrashIcon />} onClick={onTrash} data-role="trash-show">
           Корзина
         </Button>

@@ -3,11 +3,28 @@ import { InviteField } from '@/entities/invite'
 import { isAdmin, ROLE_LABEL } from '@/entities/member'
 import { useVault, type Vault } from '@/entities/vault'
 import { api } from '@/shared/api'
-import { Button, Dialog, DialogActions, Heading, IconButton, Input, InviteIcon, PlusIcon, Text, TextArea, TrashIcon, useToast } from '@/shared/ui'
+import { Button, Dialog, DialogActions, IconButton, Input, InviteIcon, LockIcon, PlusIcon, Text, TextArea, TrashIcon, useToast } from '@/shared/ui'
 import s from './ManageVaults.module.css'
 
+// «Сундуки» в меню
+export function ManageVaultsButton() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button icon={<LockIcon />} data-role="manage-vaults" onClick={() => setOpen(true)}>
+        Сундуки
+      </Button>
+      {open && (
+        <Dialog title="Сундуки" onClose={() => setOpen(false)} wide>
+          <ManageVaults />
+        </Dialog>
+      )}
+    </>
+  )
+}
+
 // Сундуки этого компьютера: у каждого свои записи и свои люди. Создать, войти в чужой, назвать, убрать
-export function ManageVaults() {
+function ManageVaults() {
   const { vaults, refresh } = useVault()
   const toast = useToast()
   const [form, setForm] = useState<'create' | 'join' | 'sheet' | null>(null)
@@ -44,7 +61,6 @@ export function ManageVaults() {
 
   return (
     <section className={s.root} data-role="vaults">
-      <Heading level={3}>Сундуки</Heading>
       <Text tone="muted" size="s">
         В каждом сундуке свои записи и свои участники. Кого не пригласили, тот о сундуке не узнает.
       </Text>

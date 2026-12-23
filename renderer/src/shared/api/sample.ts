@@ -1,7 +1,7 @@
 // Ядро-образец для витрины UI kit: те же запросы, что у настоящего, данные в памяти страницы.
 // В приложение не попадает: его подключает только app/kit.tsx.
 import type { Backend } from './bridge'
-import type { Entry, Env, JoinRequest, Member, NewEntry, OwnDevice, OwnState, Role, Scope, UpdateStatus, VaultInfo, VaultTab } from './types'
+import type { Entry, JoinRequest, Label, Member, NewEntry, OwnDevice, OwnState, Role, Scope, UpdateStatus, VaultInfo } from './types'
 
 const entryName = (e: Entry) => (e.site || e.title || e.login).replace(/^https?:\/\/(www\.)?/i, '').toLowerCase()
 
@@ -179,18 +179,18 @@ if (!solo)
       by: '3799c76d'
     })
 
-const tabs: VaultTab[] = [
-  { id: 'srv', name: 'Сервера', order: 1, scope: 'shared' },
-  { id: 'buh', name: 'Бухгалтерия', order: 2, scope: 'shared' }
-]
 entries[0].tabs = ['buh']
 entries[0].star = true
 entries[0].fields = [{ name: 'Код 2FA', value: 'otpauth://totp/?secret=JBSWY3DPEHPK3PXP', secret: true }]
-const envs: Env[] = (['shared', 'vprod', 'vfam', 'personal'] as Scope[]).flatMap((scope) => [
-  { id: 'envprod', name: 'Прод', order: 1, scope },
-  { id: 'envstage', name: 'Стейдж', order: 2, scope },
-  { id: 'envtest', name: 'Тест', order: 3, scope }
-])
+const labels: Label[] = [
+  ...(['shared', 'vprod', 'vfam', 'personal'] as Scope[]).flatMap((scope) => [
+    { id: 'envprod', name: 'Прод', order: 1, scope },
+    { id: 'envstage', name: 'Стейдж', order: 2, scope },
+    { id: 'envtest', name: 'Тест', order: 3, scope }
+  ]),
+  { id: 'srv', name: 'Сервера', order: 4, scope: 'shared' },
+  { id: 'buh', name: 'Бухгалтерия', order: 5, scope: 'shared' }
+]
 entries[1].tabs = ['envprod']
 entries[2].tabs = ['envstage']
 entries[3].tabs = ['srv', 'envprod']
@@ -401,24 +401,21 @@ export function sampleBackend(
                 ' '
               )
           } as T
-        case 'tabs':
-          return tabs.map((t) => ({ ...t })) as T
-        case 'envs':
-          return envs.map((t) => ({ ...t })) as T
-        case 'tabPut': {
-          const t = args?.params as { scope: Scope; id?: string; name: string; env?: boolean }
-          const list = t.env ? envs : tabs
-          const prev = t.id ? list.find((x) => x.id === t.id && x.scope === t.scope) : undefined
+        case 'labels':
+          return labels.map((t) => ({ ...t })) as T
+        case 'labelPut': {
+          const t = args?.params as { scope: Scope; id?: string; name: string }
+          const same = labels.find((x) => x.scope === t.scope && x.name.toLowerCase() === t.name.toLowerCase())
+          if (same && same.id !== t.id) throw new Error('Такая метка уже есть')
+          const prev = t.id ? labels.find((x) => x.id === t.id && x.scope === t.scope) : undefined
           if (prev) prev.name = t.name
-          else list.push({ id: 't' + Date.now(), name: t.name, order: list.length + 1, scope: t.scope })
+          else labels.push({ id: 't' + Date.now(), name: t.name, order: labels.length + 1, scope: t.scope })
           return (t.id ?? 'new') as T
         }
-        case 'tabDel': {
+        case 'labelDel': {
           const t = args?.params as { scope: Scope; id: string }
-          for (const list of [tabs, envs]) {
-            const i = list.findIndex((x) => x.id === t.id && x.scope === t.scope)
-            if (i >= 0) list.splice(i, 1)
-          }
+          const i = labels.findIndex((x) => x.id === t.id && x.scope === t.scope)
+          if (i >= 0) labels.splice(i, 1)
           return true as T
         }
         // Отзыв в образце: устройство уходит, общие записи попадают в «Что сменить»

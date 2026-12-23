@@ -8,10 +8,10 @@ import type {
   Entry,
   HotkeyStatus,
   EntryVersion,
-  Env,
   ImportFile,
   InviteCode,
   JoinRequest,
+  Label,
   Elsewhere,
   Member,
   NewEntry,
@@ -20,8 +20,7 @@ import type {
   Scope,
   UnlockResult,
   UpdateStatus,
-  VaultInfo,
-  VaultTab
+  VaultInfo
 } from './types'
 
 export interface Backend {
@@ -96,12 +95,10 @@ export const api = {
   claim: (scope: Scope) => call<boolean>('claim', { scope }),
   confirmClaim: (scope: Scope) => call<{ moved: number; left: string[] }>('confirmClaim', { scope }),
   createSheet: (scope: Scope) => call<{ words: string[] }>('createSheet', { scope }),
-  tabs: () => call<VaultTab[]>('tabs'),
-  // Создать (без id) или переименовать вкладку
-  envs: () => call<Env[]>('envs'),
-  // env: true — среда, а не вкладка
-  tabPut: (tab: { scope: Scope; id?: string; name: string; env?: boolean }) => call<string>('tabPut', tab),
-  tabDel: (tab: { scope: Scope; id: string }) => call<boolean>('tabDel', tab),
+  labels: () => call<Label[]>('labels'),
+  // Создать (без id) или переименовать метку
+  labelPut: (label: { scope: Scope; id?: string; name: string }) => call<string>('labelPut', label),
+  labelDel: (label: { scope: Scope; id: string }) => call<boolean>('labelDel', label),
   // Отозвать устройство: сундук переезжает без него. moved — сколько устройств получили новый ключ, left — кто без него
   // all — все устройства этого человека; also — из каких ещё сундуков, done и failed — их названия
   revoke: (scope: Scope, key: string, all = false, also: { scope: Scope; key: string }[] = []) =>

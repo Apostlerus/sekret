@@ -6,10 +6,10 @@ export type {
   Entry,
   HotkeyStatus,
   EntryVersion,
-  Env,
   ImportFile,
   ImportItem,
   Field,
+  Label,
   InviteCode,
   JoinRequest,
   OwnDevice,
@@ -22,6 +22,5 @@ export type {
   UnlockResult,
   UpdateStatus,
   VaultInfo,
-  VaultSummary,
-  VaultTab
+  VaultSummary
 } from './types'

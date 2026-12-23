@@ -74,10 +74,10 @@
 //   { type: 'epoch.carry', entries }               записи, перенесённые из прежней эпохи (только создатель эпохи)
 //   { type: 'epoch.admit', old, key }              в новой базе: устройство old переехало с журналом key
 //   { type: 'entry.put', id, title, site, login, password, note, fields }   title — у записей до 0.1.0, новые его не задают
-//   { type: 'tab.put', id, name, order }          своя вкладка сундука (админ и помощник): создать или переименовать
-//                     env: true — не вкладка, а среда: прод, стейдж, тест. Метка у записи та же, в tabs
+//   { type: 'tab.put', id, name, order }          метка сундука (админ и помощник): создать или переименовать
+//                     env: true — встроенная метка (прод, стейдж, тест) или среда из версий до 0.0.35
 //   { type: 'star', ids, on }                      в избранное и из него (только личная база)
-//   { type: 'tab.del', id }                        убрать вкладку; записи остаются, метка у них просто не показывается
+//   { type: 'tab.del', id }                        убрать метку; записи остаются, у них она просто не показывается
 //                     at — часы автора; back — номер версии, которую вернули (есть, если это возврат)
 //   { type: 'clash.done', id, edits }             с перекрытыми правками разобрались
 //   { type: 'epoch.history', items }               прежние версии записей из прошлой эпохи (только создатель эпохи)
@@ -102,11 +102,11 @@
 //   meta/moved        { key, epoch, seals, by }        в старой базе: куда переехал сундук
 //   meta/init         { by, epoch, prev, revoked }     у новой эпохи — с какой базы она продолжается и кого отозвали
 //   meta/roles        {}                               роли включены: вход только по приглашению с подтверждением
-//   tab/<id>          { name, order, env, hidden }     своя вкладка; env — среда, hidden — встроенная среда, которую убрали.
-//                     Встроенные среды (ENVS) есть в каждом сундуке без записи в базе: она появляется, если их меняют
+//   tab/<id>          { name, order, env, hidden }     метка; env — встроенная или бывшая среда, hidden — встроенная, которую убрали.
+//                     Встроенные (ENVS) есть в каждом сундуке без записи в базе: она появляется, если их меняют
 //   entry/<id>        { id, title, site, login, password, note, fields, tabs, version, by, trashed }
-// tabs — в каких своих вкладках запись (id вкладок, как метки: может быть в нескольких). Старые версии tabs не присылают —
-// тогда у записи остаются прежние
+// tabs — метки записи (их id), может быть несколько. Старые версии tabs не присылают — тогда у записи остаются прежние.
+// До 0.0.35 метки назывались своими вкладками и средами: в базе они лежат по-прежнему, поэтому старые версии их видят
 //   clash/<id>        { lost: [{ edit, version, who }] }  правки, которые перекрыла другая, сделанная одновременно; нет — всё в порядке
 //   history/<id>/<версия>   прежняя версия записи целиком: кладётся, когда запись правят; корзина версий не прибавляет в историю.
 //                     at, who — когда и кто её записал (имя на тот момент: ключ устройства при переезде меняется)
@@ -1983,7 +1983,7 @@ class Vault {
     return out.map(({ trashed: _trashed, tabs: _tabs, ...v }) => ({ ...v, note: v.note || '', fields: v.fields || [] }))
   }
 
-  // «Вернуть эту версию»: новая версия с прежними полями. Вкладки остаются нынешние: они не о содержимом
+  // «Вернуть эту версию»: новая версия с прежними полями. Метки остаются нынешние: они не о содержимом
   async putBack(id, version) {
     const [current, ...past] = await this.history(id)
     if (!current) throw new Error('Нет записи')
@@ -2084,7 +2084,7 @@ class Vault {
     return true
   }
 
-  // Вкладки и среды, как они лежат в базе: [{ id, name, order, env, hidden }]
+  // Метки, как они лежат в базе: [{ id, name, order, env, hidden }]
   async storedTabs() {
     if (!this.base) return []
     const out = []
@@ -2092,42 +2092,37 @@ class Vault {
     return out.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
   }
 
-  // Свои вкладки сундука по порядку: [{ id, name, order }]
-  async tabs() {
-    return (await this.storedTabs()).filter((t) => !t.env)
-  }
-
-  // Среды: встроенные (переименованные — с новым именем, убранных нет) и свои
-  async envs() {
+  // Метки сундука: встроенные (переименованные — с новым именем, убранных нет), за ними свои по порядку. [{ id, name, order, env }]
+  async labels() {
     if (!this.base) return []
-    const stored = (await this.storedTabs()).filter((t) => t.env)
+    const stored = await this.storedTabs()
     const untouched = ENVS.filter((e) => !stored.some((t) => t.id === e.id)).map((e) => ({ ...e, env: true }))
-    return [...untouched, ...stored.filter((t) => !t.hidden)].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+    return [...untouched, ...stored.filter((t) => !t.hidden)].sort((a, b) => !!b.env - !!a.env || a.order - b.order || a.name.localeCompare(b.name))
   }
 
-  // Создать или переименовать вкладку или среду (id нет — новая); меняют админ и помощник
-  async putTab({ id = null, name, order = null, env = false }) {
+  // Создать или переименовать метку (id нет — новая); меняют админ и помощник
+  async putLabel({ id = null, name, order = null }) {
     await this.needWrite()
-    if (!can.invite(this.role)) throw new Error((env ? 'Среды' : 'Вкладки') + ' меняют админ и помощник')
+    if (!can.invite(this.role)) throw new Error('Метки меняют админ и помощник')
     const title = String(name || '').trim()
-    if (!title) throw new Error(env ? 'У среды нужно название' : 'У вкладки нужно название')
-    const tabs = env ? await this.envs() : await this.tabs()
+    if (!title) throw new Error('У метки нужно название')
+    const labels = await this.labels()
     const same = (t) => t.name.toLowerCase() === title.toLowerCase()
-    if (env && tabs.some((t) => same(t) && t.id !== id)) throw new Error('Такая среда уже есть')
-    // Убранную встроенную возвращает новая с тем же названием: метки у записей оживают
-    const back = env && !id ? ENVS.find((e) => same(e) && !tabs.some((t) => t.id === e.id)) : null
-    const tabId = id || (back ? back.id : hex(crypto.randomBytes(5)))
-    const prev = tabs.find((t) => t.id === tabId) || back
-    const nextOrder = order !== null ? Number(order) : prev ? prev.order : tabs.reduce((m, t) => Math.max(m, t.order), 0) + 1
-    const op = { type: 'tab.put', id: tabId, name: title, order: nextOrder }
-    await this.base.append(env ? { ...op, env: true } : op)
+    if (labels.some((t) => same(t) && t.id !== id)) throw new Error('Такая метка уже есть')
+    // Убранную встроенную возвращает новая с тем же названием: она оживает и на записях
+    const back = id ? null : ENVS.find((e) => same(e) && !labels.some((t) => t.id === e.id))
+    const labelId = id || (back ? back.id : hex(crypto.randomBytes(5)))
+    const prev = labels.find((t) => t.id === labelId) || (back ? { ...back, env: true } : null)
+    const nextOrder = order !== null ? Number(order) : prev ? prev.order : labels.reduce((m, t) => Math.max(m, t.order), 0) + 1
+    const op = { type: 'tab.put', id: labelId, name: title, order: nextOrder }
+    await this.base.append(prev && prev.env ? { ...op, env: true } : op)
     await this.base.update()
-    return tabId
+    return labelId
   }
 
-  async delTab(id) {
+  async delLabel(id) {
     await this.needWrite()
-    if (!can.invite(this.role)) throw new Error('Вкладки и среды меняют админ и помощник')
+    if (!can.invite(this.role)) throw new Error('Метки меняют админ и помощник')
     await this.base.append({ type: 'tab.del', id })
     await this.base.update()
     return true

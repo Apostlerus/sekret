@@ -392,13 +392,13 @@ class Own {
     if (old.base) {
       const have = new Map((await next.list()).map((e) => [sameAll(e), e.id]))
       const entries = (await old.list()).filter((e) => !e.trashed && !have.has(sameAll(e)))
-      const keyOf = (t) => (t.env ? 'среда ' : 'вкладка ') + t.name.toLowerCase()
-      const ids = new Map([...(await next.tabs()), ...(await next.envs())].map((t) => [keyOf(t), t.id]))
+      const keyOf = (t) => t.name.toLowerCase()
+      const ids = new Map((await next.labels()).map((t) => [keyOf(t), t.id]))
       const renamed = new Map()
-      for (const t of [...(await old.tabs()), ...(await old.envs())]) {
+      for (const t of await old.labels()) {
         const key = keyOf(t)
-        // Вкладок уже полно — запись перейдёт без вкладки
-        if (!ids.has(key)) ids.set(key, await next.putTab({ name: t.name, env: !!t.env }))
+        // Меток уже полно — запись перейдёт без метки
+        if (!ids.has(key)) ids.set(key, await next.putLabel({ name: t.name }))
         renamed.set(t.id, ids.get(key))
       }
       const moved = []

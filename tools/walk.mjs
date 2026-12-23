@@ -436,29 +436,29 @@ await b.eval("(document.querySelector('dialog[open]').dispatchEvent(new Event('c
 if (!skinAfter.startsWith('cyberpunk cyberpunk')) throw new Error('скин не сменился: ' + skinAfter)
 say(`скин b: ${skinBefore} → ${skinAfter}`)
 
-// Свои вкладки: main создаёт общую вкладку «Сервера» и кладёт в неё запись; у b вкладка появляется с этой записью
+// Метки: main заводит в сундуке метку «Сервера» и ставит её на запись вместе с «Продом»; у b она появляется с этой записью
 if (await main.eval(has('[data-role=lock-page]'))) {
   await main.eval(fill('[data-role=unlock-form] [name=pin]', PIN_A))
   await main.eval(`(document.querySelector('[data-role=unlock-form]').requestSubmit(), true)`)
   await main.until('main открыт', has(LIST), 10000)
 }
-await main.eval(click('[data-role=manage-tabs]'))
-await main.until('окно вкладок', has('dialog[open] [data-tabs-scope=shared] [name=newTab]'), 5000)
-await main.eval(fill('dialog[open] [data-tabs-scope=shared] [name=newTab]', 'Сервера'))
-await main.eval(`(document.querySelector('dialog[open] [data-tabs-scope=shared] form').requestSubmit(), true)`)
-await main.until('вкладка создана', `window.__TAURI__.core.invoke('core_call', { method: 'tabs' }).then((l) => l.some((t) => t.name === 'Сервера'))`, 10000)
+await main.eval(click('[data-role=manage-labels]'))
+await main.until('окно меток', has('dialog[open] [data-labels-scope=shared] [data-label-row=envtest]'), 5000)
+await main.eval(fill('dialog[open] [data-labels-scope=shared] [name=newLabel]', 'Сервера'))
+await main.eval(`([...document.querySelectorAll('dialog[open] [data-labels-scope=shared] form')].at(-1).requestSubmit(), true)`)
+await main.until('метка создана', `window.__TAURI__.core.invoke('core_call', { method: 'labels' }).then((l) => l.some((t) => t.name === 'Сервера'))`, 10000)
 await closeAll(main)
 await openAdd(main, true)
-await main.until('вкладка в форме', `${text('[data-role=tab-chips]')}.toLowerCase().includes('сервера')`, 5000)
-await main.eval(`([...document.querySelectorAll('[data-role=tab-chips] button')].find((t) => t.innerText.toLowerCase().includes('сервера')).click(), true)`)
+await main.until('метка в форме', `${text('[data-role=label-chips]')}.toLowerCase().includes('сервера')`, 5000)
+await main.eval(`([...document.querySelectorAll('[data-role=label-chips] button')].find((t) => t.innerText.toLowerCase().includes('сервера')).click(), true)`)
 await main.eval(fill(`${ADD} [name=site]`, 'srv.example.com'))
 await main.eval(fill(`${ADD} [name=login]`, 'root'))
 await main.eval(fill(`${ADD} [name=password]`, 'srv-pass'))
-await main.eval(click('[data-role=env-chips] [data-chip=envprod]'))
+await main.eval(click('[data-role=label-chips] [data-chip=envprod]'))
 const tabAt = Date.now()
 await main.eval(`(document.querySelector('${ADD}').requestSubmit(), true)`)
-await main.until('запись во вкладке', `${text(LIST)}.includes('srv.example.com')`, 10000)
-await b.until('у b вкладка «Сервера» с записью', `[...document.querySelectorAll('[name=mark] option')].some((o) => o.text.includes('Сервера'))`, 30000)
+await main.until('запись с меткой', `${text(LIST)}.includes('srv.example.com')`, 10000)
+await b.until('у b метка «Сервера» с записью', `[...document.querySelectorAll('[name=mark] option')].some((o) => o.text.includes('Сервера'))`, 30000)
 const bTabMs = Date.now() - tabAt
 await b.eval(mark(await b.eval(`[...document.querySelectorAll('[name=mark] option')].find((o) => o.text.includes('Сервера')).value`)))
 await b.until('у b одна запись с меткой', `document.querySelectorAll('[data-entry]').length === 1`, 5000)
@@ -466,32 +466,16 @@ const bTabList = flat(await b.eval(text(LIST)))
 await b.eval(mark(''))
 await b.eval(click('[role=tablist] [data-tab=all]'))
 await main.eval(click('[role=tablist] [data-tab=all]'))
-if (!bTabList.includes('srv.example.com') || bTabList.includes('mail.example.com')) throw new Error('вкладка у b: ' + bTabList)
-say(`своя вкладка: main создал «Сервера» и добавил в неё запись, b увидел через ${bTabMs} мс; во вкладке у b только она`)
+if (!bTabList.includes('srv.example.com') || bTabList.includes('mail.example.com')) throw new Error('записи с меткой у b: ' + bTabList)
+say(`метка: main создал «Сервера» и поставил на запись, b увидел через ${bTabMs} мс; по метке у b только она`)
 
-// Среда: метка «Прод» видна у b, фильтр оставляет только её; своя среда из окна доходит до b, форма записи при этом не отправляется
-const envRow = `[...document.querySelectorAll('[data-entry]')].some((x) => x.innerText.includes('srv.example.com') && x.innerText.toLowerCase().includes('прод'))`
-await b.until('у b метка «Прод»', envRow, 10000)
-await b.eval(mark('env:прод'))
+// На записи две метки: «Прод» и «Сервера» видны в строке у b, список сужается и до «Прода»
+const envRow = `[...document.querySelectorAll('[data-entry]')].some((x) => x.innerText.includes('srv.example.com') && x.innerText.toLowerCase().includes('прод') && x.innerText.toLowerCase().includes('сервера'))`
+await b.until('у b обе метки', envRow, 10000)
+await b.eval(mark('прод'))
 await b.until('у b только прод', `document.querySelectorAll('[data-entry]').length === 1 && ${envRow}`, 5000)
 await b.eval(mark(''))
-const rowsBefore = await main.eval(`document.querySelectorAll('[data-entry]').length`)
-await main.eval(click('[data-role=manage-envs]'))
-await main.until('окно сред', has('dialog[open] [data-tabs-scope=shared] [data-tab-row=envtest]'), 5000)
-await main.eval(fill('dialog[open] [data-tabs-scope=shared] [name=newTab]', 'Демо'))
-await main.eval(`([...document.querySelectorAll('dialog[open] [data-tabs-scope=shared] form')].at(-1).requestSubmit(), true)`)
-await main.until('среда создана', `window.__TAURI__.core.invoke('core_call', { method: 'envs' }).then((l) => l.some((e) => e.name === 'Демо'))`, 5000)
-await closeAll(main)
-await openAdd(main, true)
-await main.until('среда в форме', `${text('[data-role=env-chips]')}.toLowerCase().includes('демо')`, 5000)
-await closeAll(main)
-if ((await main.eval(`document.querySelectorAll('[data-entry]').length`)) !== rowsBefore) throw new Error('новая среда отправила форму записи')
-await b.until(
-  'у b новая среда',
-  `window.__TAURI__.core.invoke('core_call', { method: 'envs' }).then((l) => l.some((e) => e.name === 'Демо' && e.scope === 'shared'))`,
-  20000
-)
-say('среды: у b метка «Прод» и фильтр по ней, своя среда «Демо» дошла')
+say('метки: у b на записи обе, по «Проду» она одна')
 
 // Отзыв: main отзывает b в «Участниках» — у b общий сундук стёрт и плашка «отозван», личное на месте;
 // main переехал в новую базу, общие записи в «Что сменить».
@@ -530,7 +514,7 @@ say(`отзыв: «${warning}»; b увидел отзыв через ${revokedM
 // Несколько сундуков: main создаёт «Прод», кладёт запись, зовёт b «только просмотр»; b входит кнопкой «+», хотя из первого
 // сундука его отозвали. Потом main переносит запись из первого сундука в «Прод»: b её видит, у main она в «Что сменить»
 const core = (p, method, params = {}) => p.eval(`window.__TAURI__.core.invoke('core_call', ${JSON.stringify({ method, params })})`)
-await main.eval(click('[data-role=manage-tabs]'))
+await main.eval(click('[data-role=manage-vaults]'))
 await main.until('окно сундуков', has('dialog[open] [data-role=vault-create-show]'), 5000)
 await main.eval(click('dialog[open] [data-role=vault-create-show]'))
 await main.until('форма сундука', has('dialog[open] [name=vaultTitle]'), 5000)
@@ -554,7 +538,7 @@ await main.eval(click('[data-role=invite-create]'))
 await main.until('код', has('[name=inviteCode]'), 5000)
 const prodInvite = await main.eval(`document.querySelector('[name=inviteCode]').value`)
 await main.eval(`(document.querySelector('dialog[open]').dispatchEvent(new Event('cancel')), true)`)
-await b.eval(click('[data-role=manage-tabs]'))
+await b.eval(click('[data-role=manage-vaults]'))
 await b.until('окно сундуков у b', has('dialog[open] [data-role=vault-join-show]'), 5000)
 await b.eval(click('dialog[open] [data-role=vault-join-show]'))
 await b.until('форма входа', has('dialog[open] [name=vaultInvite]'), 5000)

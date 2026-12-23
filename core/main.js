@@ -153,16 +153,16 @@ let incoming = null
 
 const live = async (scope) => (await pick(scope).list()).filter((e) => !e.trashed)
 
-// Вкладки и среды из копии: с тем же названием — они, нет — новые. Кому нельзя или места нет — запись останется без вкладки
+// Метки из копии: с тем же названием — они, нет — новые. Кому нельзя или места нет — запись останется без метки
 async function tabsFrom(scope, wanted) {
-  const keyOf = (t) => (t.env ? 'среда ' : 'вкладка ') + String(t.name).toLowerCase()
-  const have = new Map([...(await pick(scope).tabs()), ...(await pick(scope).envs())].map((t) => [keyOf(t), t.id]))
+  const keyOf = (t) => String(t.name).toLowerCase()
+  const have = new Map((await pick(scope).labels()).map((t) => [keyOf(t), t.id]))
   const ids = new Map()
   for (const t of wanted) {
     const key = keyOf(t)
     if (!have.has(key)) {
       const id = await pick(scope)
-        .putTab({ name: t.name, env: !!t.env })
+        .putLabel({ name: t.name })
         .catch(() => null)
       if (id) have.set(key, id)
     }
@@ -302,9 +302,8 @@ const api = {
     await target.needWrite()
     const entry = (await from.list()).find((e) => e.id === id)
     if (!entry || entry.trashed) throw new Error('Такой записи уже нет')
-    const keyOf = (t) => (t.env ? 'среда ' : 'вкладка ') + t.name.toLowerCase()
-    const names = new Map([...(await from.tabs()), ...(await from.envs())].map((t) => [t.id, keyOf(t)]))
-    const there = new Map([...(await target.tabs()), ...(await target.envs())].map((t) => [keyOf(t), t.id]))
+    const names = new Map((await from.labels()).map((t) => [t.id, t.name.toLowerCase()]))
+    const there = new Map((await target.labels()).map((t) => [t.name.toLowerCase(), t.id]))
     const newId = crypto.randomBytes(8).toString('hex')
     const { at: _at, ...rest } = entry
     await target.putMany([{ ...rest, newId, tabs: entry.tabs.map((t) => there.get(names.get(t))).filter(Boolean) }])
@@ -456,24 +455,19 @@ const api = {
     for (const { vault: v } of vaults.all()) if (v.base && (await v.accepted())) await v.setName(params && params.name)
     return true
   },
-  // Свои вкладки: общие (вкладки команды) и личные (видны только вам). [{ id, name, order, scope }]
-  tabs: async () => {
+  // Метки: прод, стейдж, тест и свои, у каждого сундука и у личных записей отдельно. [{ id, name, order, scope }]
+  labels: async () => {
     needUnlocked()
-    return gather((v) => v.tabs())
+    return gather((v) => v.labels())
   },
-  // Среды: прод, стейдж, тест и свои. Устроены как вкладки, метка записи — в том же поле tabs
-  envs: async () => {
+  // { scope, id?, name, order? } — создать (без id) или переименовать; метки сундука меняют админ и помощник
+  labelPut: (params) => {
     needUnlocked()
-    return gather((v) => v.envs())
+    return pick(params && params.scope).putLabel(params || {})
   },
-  // { scope, id?, name, order?, env? } — создать (без id) или переименовать; общие меняют админ и помощник
-  tabPut: (params) => {
+  labelDel: (params) => {
     needUnlocked()
-    return pick(params && params.scope).putTab(params || {})
-  },
-  tabDel: (params) => {
-    needUnlocked()
-    return pick(params && params.scope).delTab(params && params.id)
+    return pick(params && params.scope).delLabel(params && params.id)
   },
   list: async () => {
     needUnlocked()
@@ -501,7 +495,7 @@ const api = {
       const part = {
         title: pick(scope).title,
         entries,
-        tabs: [...(await pick(scope).tabs()), ...(await pick(scope).envs())].map(({ id, name, env }) => ({ id, name, env: !!env }))
+        tabs: (await pick(scope).labels()).map(({ id, name, env }) => ({ id, name, env: !!env }))
       }
       if (scope === ROOT || scope === 'personal') data[scope] = part
       else data.more.push(part)

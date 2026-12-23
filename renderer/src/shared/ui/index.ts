@@ -40,6 +40,7 @@ export {
   SearchIcon,
   SettingsIcon,
   StarIcon,
+  TagIcon,
   TrashIcon,
   UsersIcon
 } from './icons'

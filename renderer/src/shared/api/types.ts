@@ -20,7 +20,7 @@ export interface Entry {
   password: string
   note: string
   fields: Field[]
-  // Свои вкладки, в которых лежит запись (id вкладок; как метки — может быть в нескольких)
+  // Метки записи (id из Label), может быть несколько
   tabs: string[]
   // В корзине: когда (часы удалившего) и кто; null — не в корзине
   trashed: { at: number; by: string } | null
@@ -58,16 +58,13 @@ export interface NewEntry {
   over?: string
 }
 
-// Своя вкладка: общая (видна команде, меняют админ и помощник) или личная (видна только вам)
-export interface VaultTab {
+// Метка: прод, стейдж, тест или своя. У каждого сундука свои (видны команде, меняют админ и помощник), у личных записей — свои
+export interface Label {
   id: string
   name: string
   order: number
   scope: Scope
 }
-
-// Среда: прод, стейдж, тест или своя. Устроена как вкладка, метка записи — в том же поле tabs
-export type Env = VaultTab
 
 // Что показать при запуске: есть ли сундук, задан ли пин-код, введён ли. wait — мс до следующей попытки
 export interface CoreStatus {

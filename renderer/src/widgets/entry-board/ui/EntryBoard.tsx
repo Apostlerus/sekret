@@ -1,5 +1,18 @@
 import { useEffect, useState } from 'react'
-import { countBy, EntryRow, envCounts, envKey, envOf, envTone, inTab, isTotp, isVaultTab, searchEntries, tabKey, type ScopeFilter } from '@/entities/entry'
+import {
+  countBy,
+  EntryRow,
+  hasLabel,
+  inTab,
+  isTotp,
+  isVaultTab,
+  labelKey,
+  labelsIn,
+  labelsOf,
+  labelTone,
+  searchEntries,
+  type ScopeFilter
+} from '@/entities/entry'
 import { canWrite, isAdmin } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { AddEntry } from '@/features/add-entry'
@@ -7,7 +20,7 @@ import { CopyLogin, CopyPassword, CopyTotp, FieldList } from '@/features/copy-se
 import { ClashMark, HistoryButton } from '@/features/entry-history'
 import { SiteLink } from '@/features/open-site'
 import { PurgeButton, RestoreButton } from '@/features/trash-entry'
-import type { Entry, EntryVersion, Env, Scope } from '@/shared/api'
+import type { Entry, EntryVersion, Label, Scope } from '@/shared/api'
 import { plural } from '@/shared/lib'
 import { Button, Card, LockIcon, Select, Tabs, Tag, Text } from '@/shared/ui'
 import { EntryCard } from './EntryCard'
@@ -27,7 +40,24 @@ const showVersion = (v: EntryVersion) => (
   </>
 )
 
-const EnvTag = ({ env }: { env: Env | null }) => env && <Tag tone={envTone(env)}>{env.name}</Tag>
+// Метки записи. В строке — не больше max, об остальных говорит «+2»: названия — в подсказке и в карточке
+function LabelTags({ labels, max = Infinity }: { labels: Label[]; max?: number }) {
+  const rest = labels.slice(max)
+  return (
+    <>
+      {labels.slice(0, max).map((l) => (
+        <Tag key={l.id} tone={labelTone(l)}>
+          {l.name}
+        </Tag>
+      ))}
+      {rest.length > 0 && (
+        <Text tone="muted" size="s" title={rest.map((l) => l.name).join(', ')}>
+          +{rest.length}
+        </Text>
+      )}
+    </>
+  )
+}
 
 // Записи: вкладки «Все · сундуки · Личное», фильтр по меткам, список. Корзина открывается из меню
 export function EntryBoard({
@@ -43,7 +73,7 @@ export function EntryBoard({
   adding: boolean
   onAdding: (on: boolean) => void
 }) {
-  const { entries: every, loaded, info, tabs: own, envs, vaults, roleIn, setCurrent } = useVault()
+  const { entries: every, loaded, info, labels, vaults, roleIn, setCurrent } = useVault()
   // Где «только просмотр» — смотреть и копировать; свои личные записи меняет каждый
   const mayWrite = (scope: Scope) => canWrite(roleIn(scope))
   const mayPurge = (scope: Scope) => isAdmin(roleIn(scope))
@@ -57,41 +87,22 @@ export function EntryBoard({
   useEffect(() => setCurrent(here === 'personal' ? null : here), [here, setCurrent])
   const vaultLabel = (scope: Scope) => vaults.find((v) => v.scope === scope)?.label ?? ''
   const several = vaults.length > 1
-  const tabName = new Map(own.map((t) => [t.scope + ':' + t.id, t.name]))
   const live = entries.filter((e) => !e.trashed)
   const count = countBy(entries)
 
-  // Метки: свои вкладки и среды одним списком. Показываем только те, что стоят на записях этой вкладки
+  // Метки, которые стоят на записях этой вкладки. Нет таких — нет и списка
   const tabEntries = entries.filter((e) => inTab(e, tab))
   const [pickedMark, setPickedMark] = useState('')
-  const marks = [
-    ...envCounts(tabEntries, envs, null).map((i) => ({ value: 'env:' + i.key, label: i.env.name })),
-    ...own
-      .filter((t) => tabEntries.some((e) => e.scope === t.scope && (e.tabs || []).includes(t.id)))
-      .map((t) => ({
-        value: tabKey(t.scope, t.id),
-        label: several && !here ? `${t.name} · ${t.scope === 'personal' ? 'личное' : vaultLabel(t.scope)}` : t.name
-      }))
-  ]
+  const marks = labelsIn(tabEntries, labels).map((l) => ({ value: labelKey(l), label: l.name }))
   const mark = marks.some((m) => m.value === pickedMark) ? pickedMark : ''
-  const env = mark.startsWith('env:') ? mark.slice(4) : null
-  const marked = (e: Entry) => {
-    if (!mark) return true
-    const its = envOf(e, envs)
-    return env ? !!its && envKey(its) === env : inTab(e, mark)
-  }
+  const marked = (e: Entry) => !mark || hasLabel(e, labels, mark)
 
-  const labels = (e: Entry) =>
-    [
-      e.scope === 'personal' ? 'личное' : vaultLabel(e.scope),
-      envOf(e, envs)?.name ?? '',
-      ...(e.tabs || []).map((id) => tabName.get(e.scope + ':' + id) ?? '')
-    ].join(' ')
-  const shown = searchEntries(tabEntries.filter(marked), query, labels).sort((a, b) =>
+  const words = (e: Entry) => [e.scope === 'personal' ? 'личное' : vaultLabel(e.scope), ...labelsOf(e, labels).map((l) => l.name)].join(' ')
+  const shown = searchEntries(tabEntries.filter(marked), query, words).sort((a, b) =>
     tab === 'change' ? Number(a.change === 'done') - Number(b.change === 'done') : 0
   )
   // Нашлось и за пределами открытой вкладки или метки
-  const elsewhere = query.trim() && tab !== 'trash' ? searchEntries(live, query, labels).filter((e) => !shown.includes(e)).length : 0
+  const elsewhere = query.trim() && tab !== 'trash' ? searchEntries(live, query, words).filter((e) => !shown.includes(e)).length : 0
   const selected = useRowKeys(shown, query)
   const [openKey, setOpenKey] = useState<string | null>(null)
   const opened = live.find((e) => e.scope + e.id === openKey)
@@ -140,7 +151,7 @@ export function EntryBoard({
           </Text>
         )
       )}
-      {adding && <AddEntry tab={env || !mark ? tab : mark} env={env} onClose={() => onAdding(false)} />}
+      {adding && <AddEntry tab={tab} mark={mark} onClose={() => onAdding(false)} />}
       <Card className={s.list} data-role="list">
         {shown.map((e) => (
           <EntryRow
@@ -150,7 +161,7 @@ export function EntryBoard({
             site={<SiteLink entry={e} />}
             marks={
               <>
-                <EnvTag env={envOf(e, envs)} />
+                <LabelTags labels={labelsOf(e, labels)} max={2} />
                 {!e.trashed && <ClashMark entry={e} mayWrite={mayWrite(e.scope)} show={showVersion} />}
                 {tab === 'change' && (
                   <Text size="s" tone={e.change === 'done' ? 'muted' : 'danger'} data-change={e.change}>
@@ -213,12 +224,7 @@ export function EntryBoard({
           tags={
             <>
               {opened.scope === 'personal' ? <Tag>Личное</Tag> : <Tag>{vaultLabel(opened.scope)}</Tag>}
-              <EnvTag env={envOf(opened, envs)} />
-              {(opened.tabs || [])
-                .filter((id) => tabName.has(opened.scope + ':' + id))
-                .map((id) => (
-                  <Tag key={id}>{tabName.get(opened.scope + ':' + id)}</Tag>
-                ))}
+              <LabelTags labels={labelsOf(opened, labels)} />
             </>
           }
           history={<HistoryButton entry={opened} mayWrite={mayWrite(opened.scope)} show={showVersion} />}

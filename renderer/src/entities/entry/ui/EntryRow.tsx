@@ -20,7 +20,7 @@ export function EntryRow({
 }: {
   entry: Entry
   site: ReactNode
-  // Рядом с сайтом: среда, «две правки сразу», «сменить пароль»
+  // Рядом с сайтом: метки, «две правки сразу», «сменить пароль»
   marks?: ReactNode
   // «Личное» или имя сундука, если их несколько
   where?: string | false

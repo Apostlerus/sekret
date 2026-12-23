@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { entryName, entryNote, FieldsEditor, filledFields, PasswordField, TabChips } from '@/entities/entry'
+import { entryName, entryNote, FieldsEditor, filledFields, LabelChips, PasswordField } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
 import { api, type Entry, type Field as EntryField } from '@/shared/api'
 import { Banner, Button, Dialog, DialogActions, Field, Input, KeyIcon, Text, useToast } from '@/shared/ui'
@@ -15,14 +15,12 @@ const toForm = (e: Entry) => ({
 
 // «Изменить»: сайт, логин, пароль, комментарий и свои поля записи. Прежние значения остаются в истории
 export function EditEntry({ entry }: { entry: Entry }) {
-  const { refresh, tabs, envs } = useVault()
-  // Метка записи одна на вкладки и среды: в форме они порознь
-  const isEnv = (id: string) => envs.some((v) => v.scope === entry.scope && v.id === id)
+  const { refresh, labels } = useVault()
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(() => toForm(entry))
   const [fields, setFields] = useState<EntryField[]>(entry.fields)
-  const [inTabs, setInTabs] = useState<string[]>(entry.tabs || [])
+  const [marks, setMarks] = useState<string[]>(entry.tabs || [])
 
   // Какую правку видели, открывая форму: ядро поймёт, если тем временем сохранил кто-то ещё
   const [seen, setSeen] = useState(entry.edit)
@@ -31,7 +29,7 @@ export function EditEntry({ entry }: { entry: Entry }) {
     setSeen(entry.edit)
     setForm(toForm(entry))
     setFields(entry.fields)
-    setInTabs(entry.tabs || [])
+    setMarks(entry.tabs || [])
     setOpen(true)
   }
   const set = (key: keyof ReturnType<typeof toForm>) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
@@ -72,7 +70,7 @@ export function EditEntry({ entry }: { entry: Entry }) {
                   title: '',
                   ...form,
                   fields: filledFields(fields),
-                  tabs: inTabs,
+                  tabs: marks,
                   over: seen
                 })
                 setOpen(false)
@@ -95,15 +93,7 @@ export function EditEntry({ entry }: { entry: Entry }) {
               <Input name="note" value={form.note} onChange={set('note')} />
             </Field>
             <FieldsEditor fields={fields} onChange={setFields} />
-            <TabChips tabs={tabs.filter((t) => t.scope === entry.scope)} value={inTabs} onChange={setInTabs} />
-            <TabChips
-              label="Среда:"
-              role="env-chips"
-              single
-              tabs={envs.filter((v) => v.scope === entry.scope)}
-              value={inTabs.filter(isEnv)}
-              onChange={(ids) => setInTabs([...inTabs.filter((id) => !isEnv(id)), ...ids])}
-            />
+            <LabelChips labels={labels.filter((l) => l.scope === entry.scope)} value={marks} onChange={setMarks} />
             <DialogActions>
               <Button variant="ghost" onClick={() => setOpen(false)}>
                 Отмена
