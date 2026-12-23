@@ -97,7 +97,8 @@ export function EntryBoard({
   const opened = live.find((e) => e.scope + e.id === openKey)
 
   return (
-    <div className={s.root}>
+    // data-filtered: список короче полного — окно под него не ужимается (pages/vault/model/useFitWindow.ts)
+    <div className={s.root} data-filtered={tab !== 'all' || !!mark || !!query.trim() || undefined}>
       <Tabs
         label="Какие записи показать"
         value={tab}

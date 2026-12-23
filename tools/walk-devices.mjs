@@ -96,6 +96,8 @@ const create = async (p, name, pin) => {
 const add = (p, site, scope) => call(p, 'put', { scope, site, login: 'u', password: 'p-' + site, note: '', fields: [], tabs: [] })
 const openSettings = async (p) => {
   await p.eval(click('[data-role=settings]'))
+  await p.until('настройки', has('dialog[open] [data-tab=devices]'), 5000)
+  await p.eval(click('dialog[open] [data-tab=devices]'))
   await p.until('раздел устройств', has('[data-role=device-list],[data-role=device-joining]'), 5000)
 }
 const closeAll = (p) => p.eval(`[...document.querySelectorAll('dialog[open]')].reverse().forEach((d) => d.dispatchEvent(new Event('cancel'))), true`)

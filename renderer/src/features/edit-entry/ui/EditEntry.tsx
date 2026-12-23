@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { entryName, entryNote, FieldsEditor, filledFields, PasswordField, TabChips } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
-import { api, type Entry, type Field } from '@/shared/api'
-import { Banner, Button, Dialog, DialogActions, Input, KeyIcon, Text, useToast } from '@/shared/ui'
+import { api, type Entry, type Field as EntryField } from '@/shared/api'
+import { Banner, Button, Dialog, DialogActions, Field, Input, KeyIcon, Text, useToast } from '@/shared/ui'
 import s from './EditEntry.module.css'
 
 // Что показать в форме: у старой записи без сайта название становится сайтом, иначе — комментарием
@@ -21,7 +21,7 @@ export function EditEntry({ entry }: { entry: Entry }) {
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(() => toForm(entry))
-  const [fields, setFields] = useState<Field[]>(entry.fields)
+  const [fields, setFields] = useState<EntryField[]>(entry.fields)
   const [inTabs, setInTabs] = useState<string[]>(entry.tabs || [])
 
   // Какую правку видели, открывая форму: ядро поймёт, если тем временем сохранил кто-то ещё
@@ -82,19 +82,18 @@ export function EditEntry({ entry }: { entry: Entry }) {
               }
             }}
           >
-            <div className={s.grid}>
-              <Input name="site" placeholder="Сайт или куда: host:22, Wi-Fi" required value={form.site} onChange={set('site')} />
-              <Input name="login" placeholder="Логин" value={form.login} onChange={set('login')} />
-              <PasswordField
-                onPick={(password) => setForm({ ...form, password })}
-                autoFocus
-                name="password"
-                placeholder="Пароль"
-                value={form.password}
-                onChange={set('password')}
-              />
-              <Input name="note" placeholder="Комментарий" value={form.note} onChange={set('note')} />
-            </div>
+            <Field label="Сайт">
+              <Input name="site" placeholder="example.com, host:22, Wi-Fi" required value={form.site} onChange={set('site')} />
+            </Field>
+            <Field label="Логин">
+              <Input name="login" value={form.login} onChange={set('login')} />
+            </Field>
+            <Field label="Пароль">
+              <PasswordField onPick={(password) => setForm({ ...form, password })} autoFocus name="password" value={form.password} onChange={set('password')} />
+            </Field>
+            <Field label="Комментарий">
+              <Input name="note" value={form.note} onChange={set('note')} />
+            </Field>
             <FieldsEditor fields={fields} onChange={setFields} />
             <TabChips tabs={tabs.filter((t) => t.scope === entry.scope)} value={inTabs} onChange={setInTabs} />
             <TabChips

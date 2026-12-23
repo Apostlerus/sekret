@@ -1,3 +1,5 @@
+import { isAdmin } from '@/entities/member'
+import { useVault } from '@/entities/vault'
 import { InviteButton } from '@/features/invite-member'
 import { LockButton } from '@/features/lock-vault'
 import { MembersButton } from '@/features/manage-members'
@@ -22,6 +24,7 @@ export function VaultHeader({
   onTrash: () => void
   onLock: () => void
 }) {
+  const { vaults } = useVault()
   return (
     <Bar>
       <Input
@@ -51,7 +54,7 @@ export function VaultHeader({
         <Button icon={<TrashIcon />} onClick={onTrash} data-role="trash-show">
           Корзина
         </Button>
-        <SettingsButton labeled unlocked />
+        <SettingsButton labeled unlocked admin={vaults.some((v) => isAdmin(v.role))} />
       </Menu>
     </Bar>
   )

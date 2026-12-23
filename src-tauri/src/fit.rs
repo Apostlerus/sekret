@@ -1,7 +1,8 @@
 // Размер окна под содержимое.
 // До сундука (пин-код, первый запуск) окно ровно под форму — compact_window. Сундук открылся — fit_window возвращает окну
-// размер, который был до замка, и растит его, чтобы записи были видны без полос прокрутки: только растёт и не больше
-// рабочей области экрана (без панели задач). Меняется вокруг своей середины; не помещается — сдвигается.
+// размер, который был до замка, и держит его ровно под список: ни полос прокрутки, ни пустоты внизу, но не больше рабочей
+// области экрана (без панели задач). Вход и сундук сменяют друг друга вокруг середины окна, дальше верх стоит на месте;
+// не помещается — сдвигается.
 // Размер, который человек выбрал сам, не трогаем: он отличается от того, что поставили мы.
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -31,8 +32,8 @@ const SLACK: u32 = 4;
 // Не везде новый размер виден сразу: столько верим тому, что поставили
 const SETTLE: Duration = Duration::from_millis(400);
 // Окно сундука: каким открывается в первый раз и меньше чего не бывает
-const FIRST: LogicalSize<f64> = LogicalSize::new(760.0, 620.0);
-const MIN: LogicalSize<f64> = LogicalSize::new(420.0, 400.0);
+const FIRST: LogicalSize<f64> = LogicalSize::new(920.0, 480.0);
+const MIN: LogicalSize<f64> = LogicalSize::new(420.0, 260.0);
 
 fn err(e: tauri::Error) -> String {
     e.to_string()
@@ -52,8 +53,8 @@ fn points(need: f64, scale: f64) -> u32 {
     (need * scale).ceil().max(0.0) as u32
 }
 
-// Поставить размер содержимого, сохранив середину окна и не вылезая за рабочую область
-fn place(window: &WebviewWindow, monitor: &Monitor, frame: Size, next: Size) -> Result<(), String> {
+// Поставить размер содержимого, не вылезая за рабочую область. center — сохранить середину окна, иначе левый верхний угол
+fn place(window: &WebviewWindow, monitor: &Monitor, frame: Size, next: Size, center: bool) -> Result<(), String> {
     let now = window.inner_size().map_err(err)?;
     if next == now {
         return Ok(());
@@ -61,7 +62,8 @@ fn place(window: &WebviewWindow, monitor: &Monitor, frame: Size, next: Size) -> 
     let area = monitor.work_area();
     let pos = window.outer_position().map_err(err)?;
     let shift = |at: i32, now: u32, next: u32, frame: u32, from: i32, room: u32| {
-        (at + (now as i32 - next as i32) / 2).min(from + room as i32 - (next + frame) as i32).max(from)
+        let at = if center { at + (now as i32 - next as i32) / 2 } else { at };
+        at.min(from + room as i32 - (next + frame) as i32).max(from)
     };
     let to = PhysicalPosition::new(
         shift(pos.x, now.width, next.width, frame.width, area.position.x, area.size.width),
@@ -97,10 +99,10 @@ pub fn compact_window(window: WebviewWindow, fit: State<'_, Fit>, width: f64, he
         points(width, scale).min(room.width.saturating_sub(frame.width)),
         points(height, scale).min(room.height.saturating_sub(frame.height)),
     );
-    place(&window, &monitor, frame, next)
+    place(&window, &monitor, frame, next, true)
 }
 
-// width и height — сколько места нужно содержимому сундука, в точках страницы
+// width и height — сколько места нужно содержимому сундука, в точках страницы; height 0 — высоту пока не менять
 #[tauri::command]
 pub fn fit_window(window: WebviewWindow, fit: State<'_, Fit>, width: f64, height: f64) -> Result<(), String> {
     if !(width.is_finite() && height.is_finite()) {
@@ -130,7 +132,10 @@ pub fn fit_window(window: WebviewWindow, fit: State<'_, Fit>, width: f64, height
     } else {
         Size::new(
             points(width, scale).min(room.width.saturating_sub(frame.width)).max(base.width),
-            points(height, scale).min(room.height.saturating_sub(frame.height)).max(base.height),
+            match height {
+                h if h > 0.0 => points(h.max(MIN.height), scale).min(room.height.saturating_sub(frame.height)),
+                _ => base.height,
+            },
         )
     };
     if !by_hand {
@@ -138,7 +143,7 @@ pub fn fit_window(window: WebviewWindow, fit: State<'_, Fit>, width: f64, height
         sizes.at = Some(Instant::now());
     }
     if opened || !by_hand {
-        place(&window, &monitor, frame, next)?;
+        place(&window, &monitor, frame, next, opened)?;
     }
     if opened {
         window.set_min_size(Some(MIN)).map_err(err)?;

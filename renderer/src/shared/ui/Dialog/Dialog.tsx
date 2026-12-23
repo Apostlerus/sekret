@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Heading } from '../Text/Text'
 import s from './Dialog.module.css'
@@ -7,9 +7,12 @@ import s from './Dialog.module.css'
 // записи переезжает в списке (чужая правка, избранное), браузер убирает её открытый диалог с экрана
 export function Dialog({ title, children, onClose, wide = false }: { title: ReactNode; children: ReactNode; onClose: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  // Содержимое — после открытия: в закрытом диалоге autoFocus не срабатывает, и браузер ставил бы курсор на первое попавшееся
+  const [ready, setReady] = useState(false)
+  useLayoutEffect(() => {
     const d = ref.current
     if (d && !d.open) d.showModal()
+    setReady(true)
   }, [])
   return createPortal(
     <dialog
@@ -28,7 +31,7 @@ export function Dialog({ title, children, onClose, wide = false }: { title: Reac
     >
       <div className={s.body}>
         <Heading level={2}>{title}</Heading>
-        {children}
+        {ready && children}
       </div>
     </dialog>,
     document.body

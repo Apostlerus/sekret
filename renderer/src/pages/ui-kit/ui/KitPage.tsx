@@ -8,7 +8,6 @@ import {
   Heading,
   IconButton,
   Input,
-  LetterBadge,
   PasswordInput,
   PlusIcon,
   Progress,
@@ -53,6 +52,7 @@ export function KitPage() {
           <Button>Пригласить</Button>
           <Button variant="ghost">Отмена</Button>
           <Button variant="danger">Отозвать</Button>
+          <Button variant="risky">Отозвать доступ</Button>
           <Button size="s">Маленькая</Button>
           <Button size="l" variant="primary">
             Большая
@@ -91,7 +91,7 @@ export function KitPage() {
         />
       </Section>
 
-      <Section title="Text, Tag, LetterBadge">
+      <Section title="Text, Tag">
         <div className={s.row}>
           <Text>Обычный</Text>
           <Text tone="muted">Приглушённый</Text>
@@ -101,8 +101,6 @@ export function KitPage() {
           <Tag>метка</Tag>
           <Tag tone="personal">личное</Tag>
           <Tag tone="accent">новое</Tag>
-          <LetterBadge text="Почта" />
-          <LetterBadge text="Банк" personal />
         </div>
       </Section>
 

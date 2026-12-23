@@ -61,6 +61,16 @@
   color: #ffffff;
 }
 
+.risky {
+  background: transparent;
+  color: var(--color-danger);
+  box-shadow: none;
+}
+
+.risky:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
 /* ---------------------------------------------------------------- размер */
 
 .s {

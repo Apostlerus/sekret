@@ -36,23 +36,11 @@
   display: flex;
   gap: 5px;
   align-items: center;
-  padding: 3px;
+  padding: 6px;
   background: var(--color-surface);
   border: 1px var(--border-style) var(--color-border);
   border-radius: var(--radius-s);
   box-shadow: var(--shadow-card);
-}
-
-.letter {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  background: var(--color-accent-fill);
-  flex: none;
-}
-
-.personal {
-  background: var(--color-personal);
 }
 
 .line {

@@ -35,11 +35,6 @@ export function Progress({ value, max }: { value: number; max?: number | null })
   )
 }
 
-// Буква-плашка у записи; personal — другой цвет
-export function LetterBadge({ text, personal = false }: { text: string; personal?: boolean }) {
-  return <span className={cx(s.letter, personal && s.letterPersonal)}>{(text.trim()[0] || '?').toUpperCase()}</span>
-}
-
 // Небольшая пометка: «личное»
 export function Tag({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'personal' | 'accent' | 'danger' }) {
   return <span className={cx(s.tag, s[`tag_${tone}`])}>{children}</span>

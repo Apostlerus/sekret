@@ -7,11 +7,9 @@ export function SkinSwatch({ skin, title, hint, selected, onClick }: { skin: Ski
     <button type="button" data-skin={skin} className={cx(s.swatch, selected && s.selected)} onClick={onClick} aria-pressed={selected} title={hint}>
       <span className={s.head} />
       <span className={s.row}>
-        <span className={s.letter} />
         <span className={s.line} />
       </span>
       <span className={s.row}>
-        <span className={cx(s.letter, s.personal)} />
         <span className={s.line} />
       </span>
       <span className={s.button} />

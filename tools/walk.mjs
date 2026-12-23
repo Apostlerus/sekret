@@ -386,6 +386,8 @@ await b.until('b открыт после простоя', has(LIST), 10000)
 // Смена пин-кода в «Настройках»: неверный нынешний — ошибка; верный — сменён, после замка открывает только новый
 const PIN_B2 = '2718'
 await b.eval(click('[data-role=settings]'))
+await b.until('настройки', has('dialog[open] [data-tab=safety]'), 5000)
+await b.eval(click('dialog[open] [data-tab=safety]'))
 await b.until('настройки с пин-кодом', has('dialog[open] [data-role=change-pin]'), 5000)
 const changeForm = 'dialog[open] [data-role=change-pin]'
 await b.eval(fill(`${changeForm} [name=oldPin]`, '9999'))
@@ -616,7 +618,9 @@ const copyText = await main.eval(
 )
 const bBefore = await b.eval(personalOf)
 await b.eval(click('[data-role=settings]'))
-await b.until('настройки', has('[data-role=import]'), 5000)
+await b.until('настройки', has('dialog[open] [data-tab=devices]'), 5000)
+await b.eval(click('dialog[open] [data-tab=devices]'))
+await b.until('загрузка копии', has('[data-role=import]'), 5000)
 await b.eval(click('[data-role=import]'))
 await b.until('окно загрузки', has('[data-role=import-file]'), 5000)
 await b.eval(feed('копия.sekret', copyText))
@@ -678,6 +682,8 @@ const unlockIf = async (page, pin) => {
 }
 await unlockIf(main, PIN_A)
 await main.eval(click('[data-role=settings]'))
+await main.until('настройки', has('dialog[open] [data-tab=admin]'), 5000)
+await main.eval(click('dialog[open] [data-tab=admin]'))
 await main.until('кнопка листа', has('dialog[open] [data-role=sheet-create]'), 5000)
 await main.eval(click('[data-role=sheet-create]'))
 await main.until('слова листа', `document.querySelectorAll('[data-role=sheet-words] li').length === 24`, 10000)

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { canWrite } from '@/entities/member'
 import { customTab, isVaultTab, envKey, FieldsEditor, filledFields, PasswordField, TabChips, type ScopeFilter } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
-import { api, type Field, type Scope } from '@/shared/api'
-import { Button, Dialog, DialogActions, Input, PlusIcon, Select, Text, useToast } from '@/shared/ui'
+import { api, type Field as EntryField, type Scope } from '@/shared/api'
+import { Button, Dialog, DialogActions, Field, Input, PlusIcon, Select, useToast } from '@/shared/ui'
 import s from './AddEntry.module.css'
 
 const empty = { site: '', login: '', password: '', note: '' }
@@ -19,7 +19,7 @@ export function AddEntry({ tab, env = null, onClose }: { tab: ScopeFilter; env?:
   const toast = useToast()
   const [form, setForm] = useState(empty)
   // Свои поля сверх логина и пароля: токен, ключ API
-  const [fields, setFields] = useState<Field[]>([])
+  const [fields, setFields] = useState<EntryField[]>([])
   const initial = (): Scope => {
     const here = custom ? custom.scope : isVaultTab(tab) ? tab : places[0].value
     return places.some((p) => p.value === here) ? here : 'personal'
@@ -61,17 +61,16 @@ export function AddEntry({ tab, env = null, onClose }: { tab: ScopeFilter; env?:
           }
         }}
       >
-        <Input autoFocus name="site" placeholder="Сайт или куда: host:22, Wi-Fi" required value={form.site} onChange={set('site')} />
-        <Input name="login" placeholder="Логин" value={form.login} onChange={set('login')} />
-        <PasswordField
-          onPick={(password) => setForm({ ...form, password })}
-          name="password"
-          placeholder="Пароль"
-          value={form.password}
-          onChange={set('password')}
-        />
-        <label className={s.place}>
-          <Text tone="muted">Кто увидит</Text>
+        <Field label="Сайт">
+          <Input autoFocus name="site" placeholder="example.com, host:22, Wi-Fi" required value={form.site} onChange={set('site')} />
+        </Field>
+        <Field label="Логин">
+          <Input name="login" value={form.login} onChange={set('login')} />
+        </Field>
+        <Field label="Пароль">
+          <PasswordField onPick={(password) => setForm({ ...form, password })} name="password" value={form.password} onChange={set('password')} />
+        </Field>
+        <Field label="Кто увидит">
           <Select
             name="scope"
             value={scope}
@@ -81,10 +80,12 @@ export function AddEntry({ tab, env = null, onClose }: { tab: ScopeFilter; env?:
             }}
             options={places.map((p) => ({ ...p, label: p.value === 'personal' ? 'Только я' : `Участники «${p.label}»` }))}
           />
-        </label>
+        </Field>
         {more ? (
           <>
-            <Input name="note" placeholder="Комментарий" value={form.note} onChange={set('note')} />
+            <Field label="Комментарий">
+              <Input name="note" value={form.note} onChange={set('note')} />
+            </Field>
             <FieldsEditor fields={fields} onChange={setFields} />
             <TabChips tabs={tabs.filter((t) => t.scope === scope)} value={inTabs} onChange={setInTabs} />
             <TabChips

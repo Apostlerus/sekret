@@ -3,7 +3,7 @@ import { InviteField, InviteQr } from '@/entities/invite'
 import { useVault } from '@/entities/vault'
 import { api, type OwnDevice } from '@/shared/api'
 import { useCopy } from '@/shared/lib'
-import { Button, CopyIcon, Dialog, DialogActions, Input, LetterBadge, PlusIcon, Text, useToast } from '@/shared/ui'
+import { Button, CopyIcon, Dialog, DialogActions, Input, PlusIcon, Text, useToast } from '@/shared/ui'
 import s from './OwnDevices.module.css'
 
 // «Мои устройства»: личные записи на всех своих компьютерах. Новый добавляют кодом, потерянный отключают
@@ -59,7 +59,6 @@ export function OwnDevices() {
       <div data-role="device-list">
         {devices.map((d) => (
           <div key={d.key} className={s.row} data-device={d.key}>
-            <LetterBadge text={d.name || '?'} personal />
             <div className={s.who}>
               <Text truncate>
                 {d.name || 'без имени'}
@@ -78,7 +77,7 @@ export function OwnDevices() {
             {d.me ? (
               <span />
             ) : (
-              <Button variant="danger" onClick={() => setRemoving(d)} data-role="device-remove">
+              <Button variant="risky" onClick={() => setRemoving(d)} data-role="device-remove">
                 Отключить
               </Button>
             )}
@@ -151,7 +150,7 @@ function CodeDialog({ code, onClose }: { code: { code: string; expires: number }
         Код и QR только для вас: никому их не отправляйте и не показывайте, они ведут к личным записям.
       </Text>
       <Text tone="muted" size="s">
-        Если Секретница на том компьютере уже стоит, введите код в её «Настройках», в разделе «Мои устройства», по кнопке «У меня есть код».
+        Если Секретница на том компьютере уже стоит, введите код в её «Настройках», на вкладке «Устройства», по кнопке «У меня есть код».
       </Text>
       <Text tone="muted" size="s">
         Действует до {new Date(code.expires).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}, один раз.
@@ -195,7 +194,7 @@ function JoinDialog({ onClose }: { onClose: () => void }) {
           void join()
         }}
       >
-        <Text>На другом своём компьютере откройте «Настройки», раздел «Мои устройства», и нажмите «Добавить компьютер». Код введите сюда.</Text>
+        <Text>На другом своём компьютере откройте «Настройки», вкладку «Устройства», и нажмите «Добавить компьютер». Код введите сюда.</Text>
         <InviteField name="deviceJoinCode" placeholder="my-… или снимок QR (Ctrl+V)" value={code} onChange={setCode} autoFocus />
         <Text tone="muted" size="s">
           Личные записи двух компьютеров сложатся вместе, повторов не будет. Сундуки обоих компьютеров появятся на обоих.

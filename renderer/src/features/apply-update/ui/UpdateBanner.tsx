@@ -2,6 +2,26 @@ import { useEffect, useState } from 'react'
 import { api, type UpdateStatus } from '@/shared/api'
 import { mb } from '@/shared/lib'
 import { Banner, Button, DownloadIcon, Progress, Text, useToast } from '@/shared/ui'
+import s from './UpdateBanner.module.css'
+
+// «Что нового» одной строкой, целиком — по щелчку: на экране входа длинный текст занял бы больше места, чем сам вход
+function Notes({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <button
+      type="button"
+      className={s.notes}
+      aria-expanded={open}
+      title={open ? 'Свернуть' : 'Что нового'}
+      onClick={() => setOpen(!open)}
+      data-role="update-notes"
+    >
+      <Text tone="muted" size="s" truncate={!open}>
+        {text}
+      </Text>
+    </button>
+  )
+}
 
 // Плашка обновления над всеми экранами (src-tauri/src/update.rs). Без кнопки ничего не скачивается и не ставится
 export function UpdateBanner({ onStatus }: { onStatus?: (status: UpdateStatus) => void }) {
@@ -24,7 +44,7 @@ export function UpdateBanner({ onStatus }: { onStatus?: (status: UpdateStatus) =
   }, [onStatus])
 
   if (!u) return null
-  const notes = u.notes ? <Text tone="muted" size="s">{u.notes}</Text> : null
+  const notes = u.notes ? <Notes text={u.notes} /> : null
   const start = () => api.updateNow().catch((e) => toast(String(e)))
 
   switch (u.state) {

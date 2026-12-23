@@ -330,7 +330,7 @@ const api = {
   vaultJoin: async (params) => {
     needUnlocked()
     const invite = params && params.invite
-    if (isOwnCode(invite)) throw new Error('Это код своего устройства: его вводят в «Настройках», в разделе «Мои устройства»')
+    if (isOwnCode(invite)) throw new Error('Это код своего устройства: его вводят в «Настройках», на вкладке «Устройства»')
     const words = (params && params.words) || null
     if (words) parseWords(words)
     else parseInvite(invite)
@@ -423,7 +423,7 @@ const api = {
   // Доступ отозван или сундук переехал без ключа для этого устройства: войти по новому приглашению
   rejoin: async (params) => {
     needUnlocked()
-    if (isOwnCode(params && params.invite)) throw new Error('Это код своего устройства: его вводят в «Настройках», в разделе «Мои устройства»')
+    if (isOwnCode(params && params.invite)) throw new Error('Это код своего устройства: его вводят в «Настройках», на вкладке «Устройства»')
     const gone = vaults.get(params && params.scope)
     parseInvite(params && params.invite)
     if (!gone.info().revoked && !gone.info().orphan) throw new Error('Сундук на этом устройстве есть: входить заново не нужно')

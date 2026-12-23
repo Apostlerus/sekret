@@ -3,8 +3,9 @@ import { cx } from '../lib/cx'
 import s from './Button.module.css'
 
 export interface ButtonProps extends ComponentProps<'button'> {
-  // primary — главное действие; soft — второстепенное; ghost — без заливки; danger — опасное
-  variant?: 'primary' | 'soft' | 'ghost' | 'danger'
+  // primary — главное действие; soft — второстепенное; ghost — без заливки; danger — опасное, в окне, где его подтверждают;
+  // risky — открывает такое окно: красный только текст, чтобы ряд таких кнопок не кричал
+  variant?: 'primary' | 'soft' | 'ghost' | 'danger' | 'risky'
   size?: 's' | 'm' | 'l'
   // Во всю ширину родителя
   block?: boolean

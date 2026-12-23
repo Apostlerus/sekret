@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { ScopeFilter } from '@/entities/entry'
 import { useVault, VaultProvider, VaultStatus } from '@/entities/vault'
 import { JoinRequests } from '@/features/admit-member'
@@ -18,34 +18,36 @@ export function VaultPage({ info, version, onLock }: { info: VaultInfo; version?
   const [query, setQuery] = useState('')
   const [tab, setTab] = useState<ScopeFilter>('all')
   const [adding, setAdding] = useState(false)
+  const main = useRef<HTMLElement>(null)
   usePageKeys(onLock, () => setAdding(true))
   return (
     <VaultProvider initial={info}>
       <div className={s.root}>
         <VaultHeader query={query} onQuery={setQuery} onAdd={() => setAdding(true)} onTrash={() => setTab('trash')} onLock={onLock} />
-        <main className={s.main}>
+        <main className={s.main} ref={main}>
           <RevokedBanner />
           <PersonalBanner />
           <HandoverBanners />
           <JoinRequests />
           <EntryBoard query={query} tab={tab} onTab={setTab} adding={adding} onAdding={setAdding} />
         </main>
-        <Footer version={version} />
+        <Footer version={version} main={main} />
       </div>
     </VaultProvider>
   )
 }
 
 // Время от запуска окна до первого списка замеряем, когда записи прочитаны; оно в подсказке у версии
-function Footer({ version }: { version?: string }) {
+function Footer({ version, main }: { version?: string; main: RefObject<HTMLElement | null> }) {
   const { loaded } = useVault()
-  useFitWindow(loaded)
+  const foot = useRef<HTMLElement>(null)
+  useFitWindow(loaded, main, foot)
   const [uptime, setUptime] = useState<number | null>(null)
   useEffect(() => {
     if (loaded && uptime === null) api.uptimeMs().then(setUptime, () => {})
   }, [loaded, uptime])
   return (
-    <footer className={s.foot}>
+    <footer className={s.foot} ref={foot}>
       <Text tone="muted">
         <VaultStatus />
       </Text>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { assignable, canInvite, isAdmin, ROLE_LABEL } from '@/entities/member'
 import { usePickVault, useVault } from '@/entities/vault'
 import { api, type Member, type Role, type Scope } from '@/shared/api'
-import { Button, Dialog, Input, LetterBadge, Select, Text, UsersIcon, useToast } from '@/shared/ui'
+import { Button, Dialog, Input, Select, Text, UsersIcon, useToast } from '@/shared/ui'
 import s from './Members.module.css'
 import { RevokeDialog } from './RevokeDialog'
 
@@ -74,7 +74,6 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
       <div className={s.list} data-role="member-list">
         {members?.map((m) => (
           <div key={m.key} className={s.row} data-member={m.key}>
-            <LetterBadge text={m.name || '?'} />
             <div className={s.who}>
               <Text truncate>
                 {m.name || 'без имени'}
@@ -97,7 +96,7 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
               <Text data-role="role">{ROLE_LABEL[m.role]}</Text>
             )}
             {mayRevoke(m) ? (
-              <Button variant="danger" onClick={() => setRevoking(m)} data-role="revoke">
+              <Button variant="risky" onClick={() => setRevoking(m)} data-role="revoke">
                 Отозвать доступ
               </Button>
             ) : (

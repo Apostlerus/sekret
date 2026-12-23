@@ -9,15 +9,15 @@ import { isAdmin } from '@/entities/member'
 import { usePickVault } from '@/entities/vault'
 import { api } from '@/shared/api'
 import { CLEAR_AFTER_OPTIONS, clearAfterSeconds, LOCK_AFTER_OPTIONS, lockAfterMinutes, setClearAfterSeconds, setLockAfterMinutes } from '@/shared/lib'
-import { Button, Checkbox, Dialog, Heading, IconButton, Select, SettingsIcon, Text } from '@/shared/ui'
+import { Button, Checkbox, Dialog, Heading, IconButton, Select, SettingsIcon, Tabs, Text } from '@/shared/ui'
 import { Hotkeys } from './Hotkeys'
 import s from './Settings.module.css'
 
-// Кнопка-шестерёнка и окно «Настройки»: скин и сведения о программе.
+// Кнопка-шестерёнка и окно «Настройки», по вкладкам.
 // Настройки этого устройства: в сундук и на другие устройства не уходят
 // labeled — кнопка с подписью (шапка), без неё — только значок (экран входа)
-// unlocked — сундук открыт пин-кодом: только тогда можно сменить пин-код
-export function SettingsButton({ labeled = false, unlocked = false }: { labeled?: boolean; unlocked?: boolean }) {
+// unlocked — сундук открыт пин-кодом: только тогда можно сменить пин-код; admin — человек админ хотя бы одного сундука
+export function SettingsButton({ labeled = false, unlocked = false, admin = false }: { labeled?: boolean; unlocked?: boolean; admin?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -30,12 +30,23 @@ export function SettingsButton({ labeled = false, unlocked = false }: { labeled?
           <SettingsIcon />
         </IconButton>
       )}
-      {open && <SettingsDialog unlocked={unlocked} onClose={() => setOpen(false)} />}
+      {open && <SettingsDialog unlocked={unlocked} admin={admin} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-function SettingsDialog({ unlocked, onClose }: { unlocked: boolean; onClose: () => void }) {
+type SettingsTab = 'look' | 'safety' | 'keys' | 'devices' | 'admin' | 'about'
+
+function SettingsDialog({ unlocked, admin, onClose }: { unlocked: boolean; admin: boolean; onClose: () => void }) {
+  const [tab, setTab] = useState<SettingsTab>('look')
+  const tabs: { value: SettingsTab; label: string }[] = [
+    { value: 'look', label: 'Вид' },
+    { value: 'safety', label: 'Безопасность' },
+    { value: 'keys', label: 'Клавиши' },
+    ...(unlocked ? [{ value: 'devices' as const, label: 'Устройства' }] : []),
+    ...(admin ? [{ value: 'admin' as const, label: 'Админ' }] : []),
+    { value: 'about', label: 'О программе' }
+  ]
   const [version, setVersion] = useState<string>()
   useEffect(() => {
     api.updateStatus().then(
@@ -45,50 +56,64 @@ function SettingsDialog({ unlocked, onClose }: { unlocked: boolean; onClose: () 
   }, [])
   return (
     <Dialog title="Настройки" onClose={onClose} wide>
-      <Section title="Скин" hint="Только на этом устройстве">
-        <SkinPicker />
-      </Section>
-      <Section title="Блокировка" hint="После простоя окно закрывается, нужен пин-код">
-        <LockAfter />
-      </Section>
-      <CloseToTray />
-      <Section title="Клавиши" hint="Только на этом устройстве">
-        <Hotkeys />
-      </Section>
-      <Section title="Буфер обмена" hint="Скопированный пароль стирается сам">
-        <ClearAfter />
-      </Section>
-      {unlocked && (
-        <Section title="Пин-код" hint="Только для этого устройства">
-          <ChangePin />
-          <DeviceNote />
-        </Section>
-      )}
-      {unlocked && (
-        <Section title="Мои устройства" hint="Личные записи на всех ваших компьютерах">
-          <OwnDevices />
-        </Section>
-      )}
-      {unlocked && (
-        <Section title="Копия и перенос" hint="На случай, если компьютер сломается">
-          <Text tone="muted" size="s">
-            Копия — зашифрованный файл с записями, она открывается на любом компьютере. Личные записи есть только на ваших устройствах: если устройство одно,
-            без копии их не вернуть.
-          </Text>
-          <div className={s.row}>
-            <ExportCopy />
-            <ImportFileButton />
-          </div>
-        </Section>
-      )}
-      {unlocked && <AdminSections />}
-      <Section title="О программе">
-        <Text tone="muted" size="s">
-          Секретница{version ? `, версия ${version}` : ''}. Обновления приходят с GitHub: программа проверяет их раз в 15 минут, ставятся по кнопке «Обновить»
-          над списком.
-        </Text>
-        <CheckUpdates />
-      </Section>
+      <Tabs label="Разделы настроек" value={tab} onChange={setTab} tabs={tabs} />
+      <div className={s.panel}>
+        {tab === 'look' && (
+          <>
+            <Section title="Скин">
+              <SkinPicker />
+            </Section>
+            <CloseToTray />
+          </>
+        )}
+        {tab === 'safety' && (
+          <>
+            <Section title="Блокировка" hint="После простоя сундук запирается, нужен пин-код">
+              <LockAfter />
+            </Section>
+            <Section title="Буфер обмена" hint="Скопированный пароль стирается сам">
+              <ClearAfter />
+            </Section>
+            {unlocked && (
+              <Section title="Пин-код" hint="Только для этого устройства">
+                <ChangePin />
+                <DeviceNote />
+              </Section>
+            )}
+          </>
+        )}
+        {tab === 'keys' && (
+          <Section title="Клавиши">
+            <Hotkeys />
+          </Section>
+        )}
+        {tab === 'devices' && (
+          <>
+            <Section title="Мои устройства" hint="Личные записи на всех ваших компьютерах">
+              <OwnDevices />
+            </Section>
+            <Section title="Копия и перенос" hint="На случай, если компьютер сломается">
+              <Text tone="muted" size="s">
+                Копия — зашифрованный файл с записями, она открывается на любом компьютере. Личные записи есть только на ваших устройствах: если устройство
+                одно, без копии их не вернуть.
+              </Text>
+              <div className={s.row}>
+                <ExportCopy />
+                <ImportFileButton />
+              </div>
+            </Section>
+          </>
+        )}
+        {tab === 'admin' && <AdminSections />}
+        {tab === 'about' && (
+          <Section title="Секретница" hint={version && `версия ${version}`}>
+            <Text tone="muted" size="s">
+              Обновления приходят с GitHub: программа проверяет их раз в 15 минут, ставятся по кнопке «Обновить» над списком.
+            </Text>
+            <CheckUpdates />
+          </Section>
+        )}
+      </div>
     </Dialog>
   )
 }
@@ -197,7 +222,7 @@ function CloseToTray() {
     }
   }
   return (
-    <Section title="Закрытие окна" hint="Только на этом устройстве">
+    <Section title="Закрытие окна">
       <Checkbox name="tray" checked={on} onChange={(e) => change(e.target.checked)} label="Крестик убирает в трей" />
       <Text tone="muted" size="s" data-role="tray-note">
         {on

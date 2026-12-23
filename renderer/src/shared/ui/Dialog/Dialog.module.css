@@ -7,6 +7,7 @@
   box-shadow: var(--shadow-dialog), var(--shadow-card), var(--glow-box);
   clip-path: var(--clip-card);
   padding: 0;
+  outline: none;
   width: min(420px, calc(100vw - 32px));
 }
 
