@@ -45,7 +45,9 @@ const fill = (text: string, values?: Values) =>
   values ? text.replace(/\{(\w+)\}/g, (whole, name) => (name in values ? (values[name] || values[name] === 0 ? String(values[name]) : '') : whole)) : text
 
 export const msg = (text: string) => text
-export const t = (text: string, values?: Values) => fill(lang === 'en' ? (en[text] ?? enCore[text] ?? text) : text, values)
+// Одно русское слово, а перевода два: 'Сундук' — Vault, 'Сундук@@скин' — Chest. Хвост с @@ человек не видит
+const plain = (text: string) => text.replace(/@@.*$/, '')
+export const t = (text: string, values?: Values) => fill(lang === 'en' ? (en[text] ?? enCore[text] ?? plain(text)) : plain(text), values)
 
 export function plural(n: number, one: string, few: string, many: string) {
   if (lang === 'en') {

@@ -1,3 +1,4 @@
+import { t } from '@/shared/i18n'
 import { useState, type ReactNode } from 'react'
 import { SkinSwatch } from '@/features/switch-skin'
 import {
@@ -41,7 +42,7 @@ export function KitPage() {
       <Section title="Скины">
         <div className={s.skins}>
           {SKINS.map((k) => (
-            <SkinSwatch key={k.id} skin={k.id} title={k.title} hint={k.hint} selected={k.id === skin} onClick={() => pick(k.id)} />
+            <SkinSwatch key={k.id} skin={k.id} title={t(k.title)} hint={k.hint} selected={k.id === skin} onClick={() => pick(k.id)} />
           ))}
         </div>
       </Section>

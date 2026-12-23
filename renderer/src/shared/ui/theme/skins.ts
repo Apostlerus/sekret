@@ -9,7 +9,7 @@ export const SKINS = [
   { id: 'paper', title: msg('Бумага'), hint: msg('Светлый и простой') },
   { id: 'graphite', title: msg('Графит'), hint: msg('Тёмный и простой') },
   { id: 'forest', title: msg('Лес'), hint: msg('Спокойный зелёный') },
-  { id: 'chest', title: msg('Сундук'), hint: msg('Дерево и латунь, как на значке') },
+  { id: 'chest', title: msg('Сундук@@скин'), hint: msg('Дерево и латунь, как на значке') },
   { id: 'nord', title: msg('Север'), hint: msg('Холодный сине-серый') },
   { id: 'retro', title: msg('Ретро'), hint: msg('Объёмные кнопки девяностых') },
   { id: 'terminal', title: msg('Терминал'), hint: msg('Зелёный фосфор на чёрном') },

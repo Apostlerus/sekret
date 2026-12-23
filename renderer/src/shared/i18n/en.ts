@@ -578,6 +578,7 @@ export const en: Record<string, string> = {
   'Скрыть пароль': 'Hide password',
   'Показать пароль': 'Show password',
   Бумага: 'Paper',
+  'Сундук@@скин': 'Chest',
   'Светлый и простой': 'Light and simple',
   Графит: 'Graphite',
   'Тёмный и простой': 'Dark and simple',
