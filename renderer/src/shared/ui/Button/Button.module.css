@@ -63,7 +63,7 @@
 
 .risky {
   background: transparent;
-  color: var(--color-danger);
+  color: var(--color-danger-text);
   box-shadow: none;
 }
 

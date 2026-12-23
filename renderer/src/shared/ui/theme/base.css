@@ -56,6 +56,9 @@ h3 {
   background-clip: padding-box;
 }
 
+/* Выделенный текст — цвета скина наоборот: читается так же хорошо, как основной, в любом скине */
 ::selection {
-  background: var(--color-accent-soft);
+  background: var(--color-text);
+  color: var(--color-bg);
+  text-shadow: none;
 }

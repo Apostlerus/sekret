@@ -33,7 +33,7 @@
 }
 
 .bannerDanger .bannerTitle {
-  color: var(--color-danger);
+  color: var(--color-danger-text);
 }
 
 .bannerBody {
@@ -108,6 +108,6 @@
 
 .tag_danger {
   background: color-mix(in srgb, var(--color-danger) 14%, transparent);
-  color: var(--color-danger);
+  color: var(--color-danger-text);
   font-weight: var(--font-weight-medium);
 }

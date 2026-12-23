@@ -60,7 +60,7 @@
   --color-field: #ffffff;
   --color-hover: #f0efeb;
   --color-text: #1d1d1b;
-  --color-text-muted: #77756f;
+  --color-text-muted: #6a6862;
   --color-border: #e3e1db;
   --color-accent: #2f6f4f;
   --color-accent-fill: #2f6f4f;
@@ -70,7 +70,9 @@
   /* Плашка «личное» и её буква */
   --color-personal: #b5652a;
   --color-on-personal: #ffffff;
+  /* Красный: фон кнопки под белым текстом и отдельно — красный текст, он читается и на карточке, и на метке */
   --color-danger: #c2412d;
+  --color-danger-text: #ad3422;
   --color-overlay: rgb(0 0 0 / 35%);
   --color-progress: var(--color-accent-fill);
   --color-scroll: rgb(0 0 0 / 18%);
@@ -110,6 +112,7 @@
   --color-accent-soft: rgb(138 180 255 / 12%);
   --color-focus: #8ab4ff;
   --color-personal: #f08a4b;
+  --color-danger-text: #ff9c8c;
   --color-overlay: rgb(0 0 0 / 55%);
   --color-scroll: rgb(255 255 255 / 18%);
   --shadow-card: none;
@@ -124,12 +127,13 @@
   --color-surface: #fbfdfa;
   --color-hover: #e4ece1;
   --color-text: #1c2a20;
-  --color-text-muted: #5f7364;
+  --color-text-muted: #55685a;
   --color-border: #d3dfd0;
   --color-accent: #2f6f4f;
   --color-accent-fill: #2f6f4f;
   --color-accent-soft: rgb(47 111 79 / 12%);
   --color-personal: #a0522d;
+  --color-danger-text: #a93624;
   --radius-s: 10px;
   --radius-m: 14px;
   --radius-l: 18px;
@@ -148,14 +152,15 @@
   --color-field: #fffaf0;
   --color-hover: #f2e4c4;
   --color-text: #3b2614;
-  --color-text-muted: #8a6a48;
+  --color-text-muted: #77583a;
   --color-border: #c9a46a;
   --color-accent: #8a4f22;
   --color-accent-fill: #8a4f22;
   --color-on-accent: #fff4d6;
   --color-accent-soft: rgb(217 164 65 / 22%);
-  --color-focus: #d9a441;
+  --color-focus: #bd7c20;
   --color-personal: #5e7a2e;
+  --color-danger-text: #a5311f;
   --color-header: #6b3c18;
   --color-on-header: #f7dfa6;
   --border-width: 2px;
@@ -176,15 +181,16 @@
   --color-field: #343a47;
   --color-hover: #434c5e;
   --color-text: #eceff4;
-  --color-text-muted: #a3adbf;
+  --color-text-muted: #b9c2d0;
   --color-border: #4c566a;
-  --color-accent: #88c0d0;
-  --color-accent-fill: #5e81ac;
+  --color-accent: #a3d3e0;
+  --color-accent-fill: #4a6d99;
   --color-on-accent: #eceff4;
   --color-accent-soft: rgb(136 192 208 / 14%);
   --color-focus: #88c0d0;
   --color-personal: #d08770;
-  --color-danger: #bf616a;
+  --color-danger: #b04e58;
+  --color-danger-text: #f3a9b0;
   --color-overlay: rgb(10 14 20 / 60%);
   --color-scroll: rgb(255 255 255 / 15%);
   --radius-s: 4px;
@@ -214,6 +220,7 @@
   --color-accent-soft: #a6b4dc;
   --color-focus: #000000;
   --color-personal: #800000;
+  --color-danger-text: #7d0d00;
   --color-progress: #000080;
   --color-header: linear-gradient(90deg, #000080, #1084d0);
   --color-on-header: #ffffff;
@@ -242,7 +249,7 @@
   --color-field: #000000;
   --color-hover: #0f1f0f;
   --color-text: #41ff7a;
-  --color-text-muted: #1f9e47;
+  --color-text-muted: #35bd5f;
   --color-border: #1f6e34;
   --color-accent: #41ff7a;
   --color-accent-fill: #41ff7a;
@@ -251,7 +258,8 @@
   --color-focus: #41ff7a;
   --color-personal: #ffb000;
   --color-on-personal: #1a1000;
-  --color-danger: #ff5555;
+  --color-danger: #d12f2f;
+  --color-danger-text: #ff8080;
   --color-overlay: rgb(0 0 0 / 70%);
   --color-scroll: rgb(65 255 122 / 30%);
   --radius-s: 0;
@@ -278,15 +286,16 @@
   --color-field: #000000;
   --color-hover: #393946;
   --color-text: #e8e8f0;
-  --color-text-muted: #9a9ab0;
+  --color-text-muted: #d3d3e2;
   --color-border: #5d5d70;
   /* Цифры и строка состояния — как на жидкокристаллическом экранчике */
-  --color-accent: #00e04b;
+  --color-accent: #2bf06c;
   --color-accent-fill: linear-gradient(180deg, #ffcf4d, #e08a00);
   --color-on-accent: #1a1000;
   --color-accent-soft: rgb(0 224 75 / 12%);
   --color-focus: #ffcf4d;
   --color-personal: #e05a00;
+  --color-danger-text: #ffc4ba;
   --color-progress: #00e04b;
   --color-header: linear-gradient(180deg, #5a5a6c, #2a2a34);
   --color-on-header: #00e04b;
@@ -321,6 +330,7 @@
   --color-accent-soft: rgb(45 226 230 / 14%);
   --color-focus: #2de2e6;
   --color-personal: #f9a23b;
+  --color-danger-text: #ffa598;
   --color-on-personal: #1a0b2e;
   --color-progress: #2de2e6;
   --color-overlay: rgb(10 0 20 / 70%);
@@ -362,7 +372,8 @@
   --color-accent-soft: rgb(252 238 10 / 10%);
   --color-focus: #ff003c;
   --color-personal: #ff003c;
-  --color-danger: #ff003c;
+  --color-danger: #d90036;
+  --color-danger-text: #ff7088;
   --color-progress: #fcee0a;
   --color-overlay: rgb(0 0 0 / 75%);
   --color-scroll: rgb(0 240 255 / 35%);
@@ -425,6 +436,7 @@
   --color-focus: #205288;
   --color-personal: #395e82;
   --color-danger: #af3628;
+  --color-danger-text: #a63022;
   --color-header:
     repeating-linear-gradient(0deg, #fff2 0px, #ffffff10 1px, #00000008 2px),
     linear-gradient(116deg, #bac3cc, #f4f7fb 33%, #bec9d5 65%, #d3d9e1);
@@ -452,7 +464,8 @@
   --color-accent-soft: #413e55;
   --color-focus: #cebefb;
   --color-personal: #645190;
-  --color-danger: #ff958b;
+  --color-danger: #c2412d;
+  --color-danger-text: #ffb0a8;
   --color-overlay: rgb(0 0 0 / 55%);
   --color-scroll: rgb(255 255 255 / 20%);
   --color-header:
@@ -482,7 +495,8 @@
   --color-accent-soft: #3b3221;
   --color-focus: #f2c571;
   --color-personal: #865d24;
-  --color-danger: #ff9684;
+  --color-danger: #c2412d;
+  --color-danger-text: #ffb5a8;
   --color-overlay: rgb(0 0 0 / 55%);
   --color-scroll: rgb(255 255 255 / 20%);
   --color-header: linear-gradient(110deg, #201e19, #302b21, #1c1b18);
