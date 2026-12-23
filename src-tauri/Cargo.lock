@@ -3374,7 +3374,7 @@ dependencies = [
 
 [[package]]
 name = "sekret"
-version = "0.0.29"
+version = "0.0.30"
 dependencies = [
  "arboard",
  "getrandom 0.3.4",
