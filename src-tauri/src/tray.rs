@@ -6,6 +6,7 @@
 use crate::prefs::Prefs;
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::image::Image;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, Window};
@@ -25,11 +26,34 @@ pub fn start(app: &AppHandle, title: &str) {
     app.manage(Tray { on: AtomicBool::new(on), icon });
 }
 
+// Только встроенные значки. Старый или неизвестный скин получает «Бумагу».
+fn skin_icon(skin: &str) -> Image<'static> {
+    match skin {
+        "graphite" => tauri::include_image!("icons/tray/graphite.png"),
+        "forest" => tauri::include_image!("icons/tray/forest.png"),
+        "chest" => tauri::include_image!("icons/tray/chest.png"),
+        "nord" => tauri::include_image!("icons/tray/nord.png"),
+        "retro" => tauri::include_image!("icons/tray/retro.png"),
+        "terminal" => tauri::include_image!("icons/tray/terminal.png"),
+        "player" => tauri::include_image!("icons/tray/player.png"),
+        "synthwave" => tauri::include_image!("icons/tray/synthwave.png"),
+        "cyberpunk" => tauri::include_image!("icons/tray/cyberpunk.png"),
+        "wood" => tauri::include_image!("icons/tray/wood.png"),
+        "metal" => tauri::include_image!("icons/tray/metal.png"),
+        "stone" => tauri::include_image!("icons/tray/stone.png"),
+        "gold" => tauri::include_image!("icons/tray/gold.png"),
+        _ => tauri::include_image!("icons/tray/paper.png"),
+    }
+}
+
 fn build(app: &AppHandle, title: &str) -> tauri::Result<TrayIcon> {
     let open = MenuItemBuilder::with_id("open", "Открыть").build(app)?;
     let quit = MenuItemBuilder::with_id("quit", "Выход").build(app)?;
     let menu = MenuBuilder::new(app).item(&open).separator().item(&quit).build()?;
-    let mut tray = TrayIconBuilder::with_id("main")
+    // Трей появляется раньше окна, которое прочитает скин из localStorage.
+    let skin = app.state::<Prefs>().get("traySkin");
+    TrayIconBuilder::with_id("main")
+        .icon(skin_icon(skin.as_str().unwrap_or("paper")))
         .tooltip(title)
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -42,11 +66,8 @@ fn build(app: &AppHandle, title: &str) -> tauri::Result<TrayIcon> {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
                 show(tray.app_handle());
             }
-        });
-    if let Some(icon) = app.default_window_icon() {
-        tray = tray.icon(icon.clone());
-    }
-    tray.build(app)
+        })
+        .build(app)
 }
 
 // В Linux значок рисует библиотека appindicator. Без неё tray-icon роняет программу, поэтому сначала проверяем
@@ -103,6 +124,16 @@ pub fn leave_window(app: AppHandle, tray: State<'_, Tray>) -> Result<(), String>
 #[tauri::command]
 pub fn tray_status(tray: State<'_, Tray>) -> Value {
     json!({ "on": tray.on.load(Ordering::SeqCst), "can": tray.icon.is_some() })
+}
+
+#[tauri::command]
+pub fn tray_skin(tray: State<'_, Tray>, prefs: State<'_, Prefs>, skin: String) -> Result<(), String> {
+    let Some(icon) = &tray.icon else { return Ok(()) };
+    icon.set_icon(Some(skin_icon(&skin))).map_err(|e| e.to_string())?;
+    if prefs.get("traySkin") != skin {
+        prefs.set("traySkin", json!(skin))?;
+    }
+    Ok(())
 }
 
 #[tauri::command]

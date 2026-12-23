@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><defs><linearGradient id="g" x2=".25" y2="1"><stop offset="0" stop-color="#fff6ba"/><stop offset="0.3333333333333333" stop-color="#ffd668"/><stop offset="0.6666666666666666" stop-color="#f6af34"/><stop offset="1" stop-color="#ffd77b"/></linearGradient><linearGradient id="a" x2="1" y2=".27"><stop offset="0" stop-color="#b36c13"/><stop offset="0.25" stop-color="#fff1a5"/><stop offset="0.5" stop-color="#e39a20"/><stop offset="0.75" stop-color="#fff4ba"/><stop offset="1" stop-color="#e1a027"/></linearGradient><linearGradient id="v" x2="0" y2="1"><stop offset="0" stop-color="#fff5ae"/><stop offset="0.5" stop-color="#fed261"/><stop offset="1" stop-color="#e68d16"/></linearGradient></defs><path fill="#382005" d="M0 11Q0 3 8 3H24Q32 3 32 11V25Q32 29 28 29H4Q0 29 0 25Z"/>
+<path fill="url(#v)" d="M2 13V11Q2 5 8 5H24Q30 5 30 11V13Z"/>
+<path fill="url(#a)" d="M2 16H30V25Q30 27 28 27H4Q2 27 2 25Z"/>
+<path fill="#fff2a0" d="M4 7Q6 5 9 5H23Q26 5 28 7Z"/>
+<path d="M8 5.5V13M24 5.5V13M8 16V27M24 16V27" stroke="#9c560d" stroke-width="1.6"/>
+<path fill="#2d2118" d="M9 10H23V17Q23 22 16 25Q9 22 9 17Z"/>
+<g transform="translate(16 14.7) scale(1.18)" fill="url(#g)"><circle r="2.15"/><path d="M-1 1H1L1.8 5H-1.8Z"/></g></svg>

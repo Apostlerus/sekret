@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><defs><linearGradient id="g" x2=".25" y2="1"><stop offset="0" stop-color="#fff6ba"/><stop offset="0.3333333333333333" stop-color="#ffd668"/><stop offset="0.6666666666666666" stop-color="#f6af34"/><stop offset="1" stop-color="#ffd77b"/></linearGradient><linearGradient id="w" x2="0" y2="1"><stop offset="0" stop-color="#ffc777"/><stop offset="0.5" stop-color="#da792e"/><stop offset="1" stop-color="#a74917"/></linearGradient><linearGradient id="b" x2="0" y2="1"><stop offset="0" stop-color="#bc5520"/><stop offset="1" stop-color="#813614"/></linearGradient></defs><path fill="#442110" d="M0 12Q0 2 10 2H22Q32 2 32 12V16H31V26Q31 30 27 30H5Q1 30 1 26V16H0Z"/>
+<path fill="url(#w)" d="M2 14V12Q2 4 10 4H22Q30 4 30 12V14Z"/>
+<path fill="url(#b)" d="M3 16H29V26Q29 28 27 28H5Q3 28 3 26Z"/>
+<path stroke="#5e260e" opacity=".55" d="M2 10.5H30M3 21.5H29"/>
+<path stroke="#ffb459" opacity=".6" d="M3 16.5H29M4 22.5H28"/>
+<path fill="url(#g)" d="M5 5Q6 4 8 4V14H5ZM24 4Q26 4 27 5V14H24ZM5 16H8V28H5ZM24 16H27V28H24Z"/>
+<rect x="9" y="9" width="14" height="16" rx="4" fill="#48220e"/>
+<rect x="11" y="11" width="10" height="12" rx="2" fill="url(#g)"/><g transform="translate(16 15.5) scale(1)" fill="#28190f"><circle r="2.15"/><path d="M-1 1H1L1.8 5H-1.8Z"/></g></svg>

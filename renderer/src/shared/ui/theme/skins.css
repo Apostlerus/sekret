@@ -3,7 +3,8 @@
    Скины объявлены и для [data-skin] на любом элементе: витрина рисует образец каждого скина рядом.
 
    Шрифты только системные: окно не ходит в интернет, а у Windows, macOS и Linux свои наборы,
-   поэтому у каждого шрифта есть запасные. */
+   поэтому у каждого шрифта есть запасные.
+   Значки остаются отдельными файлами (?no-inline), так как CSP окна не разрешает data: для картинок. */
 
 /* ------------------------------------------------------------------ общее для всех скинов */
 
@@ -83,6 +84,7 @@
 /* ------------------------------------------------------------------ 1. Бумага: светлый и простой */
 
 [data-skin='paper'] {
+  --logo: url('../Logo/skins/paper.svg?no-inline');
   --color-bg: #fafaf9;
   --color-hover: #f3f3f1;
   --color-accent: #2563eb;
@@ -95,6 +97,7 @@
 /* ------------------------------------------------------------------ 2. Графит: тёмный и простой */
 
 [data-skin='graphite'] {
+  --logo: url('../Logo/skins/graphite.svg?no-inline');
   --color-bg: #18181b;
   --color-surface: #222226;
   --color-field: #1c1c20;
@@ -116,6 +119,7 @@
 /* ------------------------------------------------------------------ 3. Лес */
 
 [data-skin='forest'] {
+  --logo: url('../Logo/skins/forest.svg?no-inline');
   --color-bg: #eef3ec;
   --color-surface: #fbfdfa;
   --color-hover: #e4ece1;
@@ -137,6 +141,7 @@
 /* ------------------------------------------------------------------ 4. Сундук: дерево и латунь */
 
 [data-skin='chest'] {
+  --logo: url('../Logo/skins/chest.svg?no-inline');
   --font-heading: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
   --color-bg: #efe2c6;
   --color-surface: #fbf3e1;
@@ -165,6 +170,7 @@
 /* ------------------------------------------------------------------ 5. Север */
 
 [data-skin='nord'] {
+  --logo: url('../Logo/skins/nord.svg?no-inline');
   --color-bg: #2e3440;
   --color-surface: #3b4252;
   --color-field: #343a47;
@@ -191,6 +197,7 @@
 /* ------------------------------------------------------------------ 6. Ретро: объёмные кнопки */
 
 [data-skin='retro'] {
+  --logo: url('../Logo/skins/retro.svg?no-inline');
   --font-ui: Tahoma, 'MS Sans Serif', Verdana, 'DejaVu Sans', sans-serif;
   --font-size-m: 13px;
   --font-weight-medium: 700;
@@ -224,6 +231,7 @@
 /* ------------------------------------------------------------------ 7. Терминал */
 
 [data-skin='terminal'] {
+  --logo: url('../Logo/skins/terminal.svg?no-inline');
   --font-ui: var(--font-mono);
   --font-heading: var(--font-mono);
   --font-size-m: 13px;
@@ -259,6 +267,7 @@
 /* ------------------------------------------------------------------ 8. Плеер: металл и экранчик */
 
 [data-skin='player'] {
+  --logo: url('../Logo/skins/player.svg?no-inline');
   --font-ui: Verdana, Tahoma, 'DejaVu Sans', sans-serif;
   --font-size-m: 12px;
   --font-size-s: 11px;
@@ -294,6 +303,7 @@
 /* ------------------------------------------------------------------ 9. Синтвейв: неоновый закат */
 
 [data-skin='synthwave'] {
+  --logo: url('../Logo/skins/synthwave.svg?no-inline');
   --font-ui: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
   --font-heading: 'Trebuchet MS', 'Segoe UI', sans-serif;
   --heading-case: uppercase;
@@ -333,6 +343,7 @@
 /* ------------------------------------------------------------------ 10. Киберпанк */
 
 [data-skin='cyberpunk'] {
+  --logo: url('../Logo/skins/cyberpunk.svg?no-inline');
   --font-ui: Bahnschrift, 'DIN Alternate', 'Roboto Condensed', 'Arial Narrow', sans-serif;
   --font-heading: Bahnschrift, 'DIN Alternate', 'Arial Narrow', sans-serif;
   --font-size-m: 14px;
@@ -366,5 +377,118 @@
   --glow-text: 0 0 6px rgb(252 238 10 / 45%);
   --glow-box: 0 0 10px rgb(0 240 255 / 40%);
   --bg-pattern: repeating-linear-gradient(0deg, rgb(0 240 255 / 3%) 0 1px, transparent 1px 4px), linear-gradient(135deg, rgb(255 0 60 / 8%), transparent 40%);
+  color-scheme: dark;
+}
+
+/* ------------------------------------------------------------------ 11. Орех и латунь */
+
+[data-skin='wood'] {
+  --logo: url('../Logo/skins/wood.svg?no-inline');
+  --font-heading: Georgia, 'Palatino Linotype', serif;
+  --color-bg: #f4ece0;
+  --color-surface: #fffcf6;
+  --color-field: #fffaf2;
+  --color-hover: #f1e4d2;
+  --color-text: #34251d;
+  --color-text-muted: #756054;
+  --color-border: #e4d5c3;
+  --color-accent: #914410;
+  --color-accent-fill: linear-gradient(#ffdc91, #eeb560);
+  --color-on-accent: #3f230b;
+  --color-accent-soft: #fae5cb;
+  --color-focus: #914410;
+  --color-personal: #80562d;
+  --color-danger: #af3628;
+  --color-header:
+    repeating-radial-gradient(ellipse 60% 10px at 30% 110%, #411f0f26 0px, transparent 2px, #ffb76b15 3px, transparent 5px),
+    linear-gradient(110deg, #512e1c, #814829 48%, #4e2a19);
+  --color-on-header: #ffdfab;
+  --radius-s: 7px;
+  --radius-l: 10px;
+  --shadow-raised: inset 0 1px #ffffff40, 0 1px 2px #0002;
+}
+
+/* ------------------------------------------------------------------ 12. Стальной сейф */
+
+[data-skin='metal'] {
+  --logo: url('../Logo/skins/metal.svg?no-inline');
+  --color-bg: #e1e6eb;
+  --color-surface: #f9fbfd;
+  --color-field: #fff;
+  --color-hover: #eaf0f6;
+  --color-text: #192c40;
+  --color-text-muted: #546478;
+  --color-border: #cbd3dd;
+  --color-accent: #205288;
+  --color-accent-fill: linear-gradient(#40546c, #233952);
+  --color-accent-soft: #dceafa;
+  --color-focus: #205288;
+  --color-personal: #395e82;
+  --color-danger: #af3628;
+  --color-header:
+    repeating-linear-gradient(0deg, #fff2 0px, #ffffff10 1px, #00000008 2px),
+    linear-gradient(116deg, #bac3cc, #f4f7fb 33%, #bec9d5 65%, #d3d9e1);
+  --color-on-header: #25364b;
+  --radius-s: 5px;
+  --radius-l: 10px;
+  --shadow-raised: inset 0 1px #ffffff40, 0 1px 2px #0002;
+  --shadow-sunken: inset 0 1px 3px #19293622;
+}
+
+/* ------------------------------------------------------------------ 13. Гранит */
+
+[data-skin='stone'] {
+  --logo: url('../Logo/skins/stone.svg?no-inline');
+  --color-bg: #22232d;
+  --color-surface: #30313e;
+  --color-field: #232430;
+  --color-hover: #3b3c4b;
+  --color-text: #f6f5ff;
+  --color-text-muted: #b6b6cd;
+  --color-border: #444553;
+  --color-accent: #cebefb;
+  --color-accent-fill: #cdbdf6;
+  --color-on-accent: #251d35;
+  --color-accent-soft: #413e55;
+  --color-focus: #cebefb;
+  --color-personal: #645190;
+  --color-danger: #ff958b;
+  --color-overlay: rgb(0 0 0 / 55%);
+  --color-scroll: rgb(255 255 255 / 20%);
+  --color-header:
+    linear-gradient(135deg, #363644 10%, transparent 10% 84%, #414250 84% 94%, #373845 94%),
+    linear-gradient(35deg, #434453 45%, #383943 45%);
+  --color-on-header: #e2ddff;
+  --radius-s: 4px;
+  --radius-l: 10px;
+  color-scheme: dark;
+}
+
+/* ------------------------------------------------------------------ 14. Золото и эмаль */
+
+[data-skin='gold'] {
+  --logo: url('../Logo/skins/gold.svg?no-inline');
+  --font-heading: Georgia, 'Palatino Linotype', serif;
+  --color-bg: #171614;
+  --color-surface: #22211e;
+  --color-field: #191815;
+  --color-hover: #302c24;
+  --color-text: #fbf5e8;
+  --color-text-muted: #c0b8a9;
+  --color-border: #403c33;
+  --color-accent: #f2c571;
+  --color-accent-fill: linear-gradient(112deg, #e3aa50, #ffe5a5 58%, #e6b25b);
+  --color-on-accent: #2e210f;
+  --color-accent-soft: #3b3221;
+  --color-focus: #f2c571;
+  --color-personal: #865d24;
+  --color-danger: #ff9684;
+  --color-overlay: rgb(0 0 0 / 55%);
+  --color-scroll: rgb(255 255 255 / 20%);
+  --color-header: linear-gradient(110deg, #201e19, #302b21, #1c1b18);
+  --color-on-header: #f4d38a;
+  --radius-s: 7px;
+  --radius-l: 10px;
+  --shadow-raised: inset 0 1px #ffffff40, 0 1px 2px #0002;
   color-scheme: dark;
 }

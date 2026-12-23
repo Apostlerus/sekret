@@ -143,6 +143,7 @@ export const api = {
   // Крестик убирает окно в трей (on); can: false — трея в системе нет
   trayStatus: async () => (await current()).invoke<{ on: boolean; can: boolean }>('tray_status'),
   traySet: async (on: boolean) => (await current()).invoke<void>('tray_set', { on }),
+  traySkin: async (skin: string) => (await current()).invoke<void>('tray_skin', { skin }),
   // Уйти с экрана, не запирая сундук: вперёд выйдет программа, из которой окно позвали
   leaveWindow: async () => (await current()).invoke<void>('leave_window'),
   uptimeMs: async () => (await current()).invoke<number>('uptime_ms'),

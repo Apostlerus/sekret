@@ -1,14 +1,14 @@
 .grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
   gap: var(--space-2);
 }
 
 /* Образец рисуется токенами своего скина: data-skin стоит на самой кнопке */
 .swatch {
   display: grid;
-  gap: 5px;
-  padding: 8px;
+  gap: 3px;
+  padding: 6px;
   border: 2px solid transparent;
   border-radius: var(--radius-m);
   background-color: var(--color-bg);
@@ -36,7 +36,7 @@
   display: flex;
   gap: 5px;
   align-items: center;
-  padding: 6px;
+  padding: 4px;
   background: var(--color-surface);
   border: 1px var(--border-style) var(--color-border);
   border-radius: var(--radius-s);

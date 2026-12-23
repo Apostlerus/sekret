@@ -1,3 +1,5 @@
+import { api } from '@/shared/api'
+
 // Скины, как в Winamp: каждый меняет не только цвета, но и шрифт, углы, рамки, тени и фон.
 // Скин выбирает признак data-skin у корня страницы; значения токенов — в skins.css.
 // Выбор запоминается на этом устройстве, в хранилище страницы; в ядро и на другие устройства не попадает.
@@ -12,7 +14,11 @@ export const SKINS = [
   { id: 'terminal', title: 'Терминал', hint: 'Зелёный фосфор на чёрном' },
   { id: 'player', title: 'Плеер', hint: 'Металл и жидкокристаллический экран' },
   { id: 'synthwave', title: 'Синтвейв', hint: 'Неоновый закат' },
-  { id: 'cyberpunk', title: 'Киберпанк', hint: 'Жёлтый неон, срезанные углы' }
+  { id: 'cyberpunk', title: 'Киберпанк', hint: 'Жёлтый неон, срезанные углы' },
+  { id: 'wood', title: 'Орех и латунь', hint: 'Тёмное дерево, кремовая бумага и латунные кнопки' },
+  { id: 'metal', title: 'Стальной сейф', hint: 'Светлая сталь и синие акценты' },
+  { id: 'stone', title: 'Гранит', hint: 'Тёмный камень с лавандовыми акцентами' },
+  { id: 'gold', title: 'Золото и эмаль', hint: 'Чёрная эмаль и тёплое золото' }
 ] as const
 
 export type SkinId = (typeof SKINS)[number]['id']
@@ -33,6 +39,7 @@ export function currentSkin(): SkinId {
 
 export function applySkin(skin: SkinId) {
   document.documentElement.dataset.skin = skin
+  void api.traySkin(skin).catch((err) => console.warn('Не удалось сменить значок в трее', err))
 }
 
 export function saveSkin(skin: SkinId) {

@@ -1,6 +1,6 @@
-import icon from './chest.png'
+import s from './Logo.module.css'
 
-// Значок приложения: сундук с замком (рисует scripts/icon.py)
+// Значок меняется вместе с data-skin, даже если окно входа уже открыто.
 export function Logo({ size = 28 }: { size?: number }) {
-  return <img src={icon} width={size} height={size} alt="" style={{ display: 'block' }} />
+  return <span aria-hidden="true" className={s.logo} style={{ width: size, height: size }} />
 }

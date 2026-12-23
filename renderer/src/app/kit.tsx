@@ -9,10 +9,10 @@ import { applySkin, currentSkin, saveSkin, SKINS, type SkinId } from '@/shared/u
 import { App } from './App'
 
 const params = new URLSearchParams(location.search)
+setBackend(sampleBackend(params.has('noupdate') ? { state: 'none', current: '0.0.4' } : undefined))
+
 const skin = params.get('skin')
 if (SKINS.some((k) => k.id === skin)) saveSkin(skin as SkinId)
 else applySkin(currentSkin())
-
-setBackend(sampleBackend(params.has('noupdate') ? { state: 'none', current: '0.0.4' } : undefined))
 
 createRoot(document.getElementById('root')!).render(<StrictMode>{params.has('app') ? <App /> : <KitPage />}</StrictMode>)
