@@ -3,8 +3,18 @@ import { Card, Heading, Logo, Text } from '@/shared/ui'
 import { useCompactWindow } from '../model/useCompactWindow'
 import s from './StartWindow.module.css'
 
+interface StartWindowProps {
+  note: ReactNode
+  side?: ReactNode
+  role?: string
+  version?: string
+  // Слева в нижней строке, справа в ней версия
+  foot?: ReactNode
+  children: ReactNode
+}
+
 // Экран до сундука: первый запуск, пин-код, ожидание приёма. Само окно ужимается до этой формы
-export function StartWindow({ note, side, role, children }: { note: ReactNode; side?: ReactNode; role?: string; children: ReactNode }) {
+export function StartWindow({ note, side, role, version, foot, children }: StartWindowProps) {
   const root = useRef<HTMLDivElement>(null)
   const card = useRef<HTMLDivElement>(null)
   useCompactWindow(root, card)
@@ -20,6 +30,13 @@ export function StartWindow({ note, side, role, children }: { note: ReactNode; s
           {side && <span className={s.side}>{side}</span>}
         </div>
         {children}
+        <div className={s.foot}>
+          {foot}
+          {/* Место занято и до ответа программы: иначе окно подпрыгнет, когда версия придёт */}
+          <Text size="s" tone="muted" className={s.version} data-role="version">
+            {version ? 'версия ' + version : '\u00a0'}
+          </Text>
+        </div>
       </Card>
     </div>
   )

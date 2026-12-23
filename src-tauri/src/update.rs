@@ -42,8 +42,9 @@ fn current(app: &AppHandle) -> String {
 
 pub fn start(app: &AppHandle, enabled: bool) {
     app.manage(Updates::default());
+    // Свою версию окно узнаёт сразу: ответа GitHub можно и не дождаться
+    set(app, json!({ "state": if enabled { "none" } else { "off" }, "current": current(app) }));
     if !enabled {
-        set(app, json!({ "state": "off", "current": current(app) }));
         return;
     }
     let app = app.clone();

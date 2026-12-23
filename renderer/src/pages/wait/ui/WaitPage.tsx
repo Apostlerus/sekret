@@ -4,8 +4,15 @@ import { api, type VaultInfo } from '@/shared/api'
 import { Button, Text } from '@/shared/ui'
 import { StartWindow } from '@/widgets/start-window'
 
+interface WaitPageProps {
+  info: VaultInfo
+  version?: string
+  onOpen: (info: VaultInfo) => void
+  onRestart: (way: Way) => void
+}
+
 // Вход по приглашению: ждём, пока пригласивший нажмёт «Пустить». Окно можно закрыть — ожидание продолжится при запуске
-export function WaitPage({ info, onOpen, onRestart }: { info: VaultInfo; onOpen: (info: VaultInfo) => void; onRestart: (way: Way) => void }) {
+export function WaitPage({ info, version, onOpen, onRestart }: WaitPageProps) {
   useEffect(() => {
     let off: (() => void) | undefined
     let alive = true
@@ -30,6 +37,7 @@ export function WaitPage({ info, onOpen, onRestart }: { info: VaultInfo; onOpen:
   return (
     <StartWindow
       role="wait-page"
+      version={version}
       note={
         info.rejected ? 'Вход не удался' : info.recovering ? 'Ищем участников сундука' : info.own ? 'Подключаемся к вашему компьютеру' : 'Ждём, пока вас пустят'
       }

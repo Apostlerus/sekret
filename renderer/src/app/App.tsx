@@ -54,10 +54,10 @@ export function App() {
   return (
     <ToastProvider>
       <UpdateBanner onStatus={onStatus} />
-      {screen.kind === 'setup' && <SetupPage first={screen.way} onOpen={open} />}
-      {screen.kind === 'set-pin' && <LockPage mode="set" onOpen={open} onReset={start} />}
-      {screen.kind === 'locked' && <LockPage mode="unlock" wait={screen.wait} onOpen={open} onReset={start} />}
-      {screen.kind === 'waiting' && <WaitPage info={screen.info} onOpen={open} onRestart={start} />}
+      {screen.kind === 'setup' && <SetupPage first={screen.way} version={version} onOpen={open} />}
+      {screen.kind === 'set-pin' && <LockPage mode="set" version={version} onOpen={open} onReset={start} />}
+      {screen.kind === 'locked' && <LockPage mode="unlock" wait={screen.wait} version={version} onOpen={open} onReset={start} />}
+      {screen.kind === 'waiting' && <WaitPage info={screen.info} version={version} onOpen={open} onRestart={start} />}
       {screen.kind === 'vault' && <OpenVault info={screen.info} version={version} onLock={lock} />}
       {screen.kind === 'error' && (
         <Text tone="danger" style={{ display: 'block', padding: 24 }}>

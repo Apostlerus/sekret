@@ -7,10 +7,10 @@ import { StartWindow } from '@/widgets/start-window'
 const NOTE: Record<Way, string> = { invite: 'Вход по приглашению', create: 'Новый сундук', recover: 'Восстановление по листу' }
 
 // Первый запуск: сундука на устройстве ещё нет. first — ответ уже известен: вернулись с ожидания, чтобы ввести другой код
-export function SetupPage({ first = null, onOpen }: { first?: Way | null; onOpen: (info: VaultInfo) => void }) {
+export function SetupPage({ first = null, version, onOpen }: { first?: Way | null; version?: string; onOpen: (info: VaultInfo) => void }) {
   const [way, setWay] = useState<Way | null>(first)
   return (
-    <StartWindow note={way ? NOTE[way] : 'Пароли команды без сервера'} side={<SettingsButton />}>
+    <StartWindow note={way ? NOTE[way] : 'Пароли команды без сервера'} side={<SettingsButton />} version={version}>
       <OpenVault way={way} onWay={setWay} onOpen={onOpen} />
     </StartWindow>
   )

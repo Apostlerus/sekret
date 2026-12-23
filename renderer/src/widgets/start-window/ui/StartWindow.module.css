@@ -22,6 +22,17 @@
   align-self: flex-start;
 }
 
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.version {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
 /* Окно по размеру формы: оно само и есть карточка, рамка и тень внутри него лишние */
 @media (max-width: 480px) {
   .root {
