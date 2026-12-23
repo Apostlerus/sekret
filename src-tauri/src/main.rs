@@ -30,10 +30,14 @@ mod clip;
 mod device;
 mod fit;
 mod hotkey;
+#[cfg(windows)]
+mod icon_ids;
 mod prefs;
 mod save;
 mod tray;
 mod update;
+#[cfg(windows)]
+mod windows_icons;
 
 type Waiting = Arc<Mutex<HashMap<u64, Sender<Result<Value, String>>>>>;
 
@@ -315,13 +319,23 @@ fn main() {
             app.manage(prefs::Prefs::load(app.path().app_data_dir()?.join(format!("window-{}.json", name))));
             tray::start(app.handle(), &title);
             hotkey::start(app.handle(), name == "main");
-            tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
+            let builder = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
                 .title(title)
                 .general_autofill_enabled(false)
                 // Первым будет экран входа: окно сразу маленькое, точный размер даст compact_window
                 .inner_size(400.0, 214.0)
-                .center()
-                .build()?;
+                .center();
+            #[cfg(windows)]
+            {
+                let skin = app.state::<prefs::Prefs>().get("traySkin");
+                let skin = skin.as_str().unwrap_or("paper");
+                let window = builder.icon(tray::skin_icon(skin))?.build()?;
+                if let Err(err) = windows_icons::set_large(window.hwnd()?, skin) {
+                    eprintln!("Не удалось установить значок окна: {err}");
+                }
+            }
+            #[cfg(not(windows))]
+            builder.build()?;
             Ok(())
         })
         .on_window_event(|window, event| {

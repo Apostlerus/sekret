@@ -27,7 +27,7 @@ pub fn start(app: &AppHandle, title: &str) {
 }
 
 // Только встроенные значки. Старый или неизвестный скин получает «Бумагу».
-fn skin_icon(skin: &str) -> Image<'static> {
+pub fn skin_icon(skin: &str) -> Image<'static> {
     match skin {
         "graphite" => tauri::include_image!("icons/tray/graphite.png"),
         "forest" => tauri::include_image!("icons/tray/forest.png"),
@@ -127,11 +127,22 @@ pub fn tray_status(tray: State<'_, Tray>) -> Value {
 }
 
 #[tauri::command]
-pub fn tray_skin(tray: State<'_, Tray>, prefs: State<'_, Prefs>, skin: String) -> Result<(), String> {
-    let Some(icon) = &tray.icon else { return Ok(()) };
-    icon.set_icon(Some(skin_icon(&skin))).map_err(|e| e.to_string())?;
+pub fn tray_skin(_window: tauri::WebviewWindow, tray: State<'_, Tray>, prefs: State<'_, Prefs>, skin: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        _window.set_icon(skin_icon(&skin)).map_err(|e| e.to_string())?;
+        let hwnd = _window.hwnd().map_err(|e| e.to_string())?;
+        crate::windows_icons::set_large(hwnd, &skin).map_err(|e| e.to_string())?;
+    }
+    if let Some(icon) = &tray.icon {
+        icon.set_icon(Some(skin_icon(&skin))).map_err(|e| e.to_string())?;
+    }
     if prefs.get("traySkin") != skin {
         prefs.set("traySkin", json!(skin))?;
+    }
+    #[cfg(windows)]
+    if crate::instance_name() == "main" {
+        crate::windows_icons::update_shortcuts(&skin);
     }
     Ok(())
 }

@@ -1,6 +1,6 @@
 # Значок Секретницы: сундук с замком на зелёной плашке.
 # Рисуем в 4 раза крупнее и уменьшаем — так края гладкие.
-# Запуск: python scripts/icon.py, затем cargo tauri icon src-tauri/icons/source.png -o src-tauri/icons
+# После общей генерации через cargo tauri icon восстановить значки Windows: node scripts/windows-icons.mjs
 from PIL import Image, ImageDraw
 
 K = 4
