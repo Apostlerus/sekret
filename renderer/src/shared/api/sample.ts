@@ -216,7 +216,8 @@ export function sampleBackend(
     state: 'available',
     current: '0.0.4',
     version: '0.1.0',
-    notes: 'Окно теперь ровно под список, без пустоты внизу. Настройки разложены по вкладкам. В форме записи подписи видны и у заполненных полей. Кнопки «Отозвать доступ» больше не кричат красным.'
+    notes:
+      'Окно теперь ровно под список, без пустоты внизу. Настройки разложены по вкладкам. В форме записи подписи видны и у заполненных полей. Кнопки «Отозвать доступ» больше не кричат красным.'
   }
 ): Backend {
   return {
@@ -235,7 +236,8 @@ export function sampleBackend(
       if (command === 'tray_status') return { on: true, can: true } as T
       if (command === 'hotkey_status') return { key: 'CmdOrCtrl+Alt+KeyP', can: true, error: null } as T
       if (command === 'hotkey_set') return { key: String(args?.key), can: true, error: null } as T
-      if (command === 'update_now' || command === 'tray_set' || command === 'fit_window' || command === 'compact_window') return undefined as T
+      if (command === 'update_now' || command === 'tray_set' || command === 'leave_window' || command === 'fit_window' || command === 'compact_window')
+        return undefined as T
       if (command !== 'core_call') throw new Error('Нет такой команды: ' + command)
       const method = args?.method
       const params = args?.params as NewEntry | undefined

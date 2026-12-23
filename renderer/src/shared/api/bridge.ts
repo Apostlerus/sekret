@@ -143,6 +143,8 @@ export const api = {
   // Крестик убирает окно в трей (on); can: false — трея в системе нет
   trayStatus: async () => (await current()).invoke<{ on: boolean; can: boolean }>('tray_status'),
   traySet: async (on: boolean) => (await current()).invoke<void>('tray_set', { on }),
+  // Уйти с экрана, не запирая сундук: вперёд выйдет программа, из которой окно позвали
+  leaveWindow: async () => (await current()).invoke<void>('leave_window'),
   uptimeMs: async () => (await current()).invoke<number>('uptime_ms'),
   updateStatus: async () => (await current()).invoke<UpdateStatus>('update_status'),
   // Проверить сейчас, не дожидаясь таймера (раз в 15 минут)
@@ -152,7 +154,7 @@ export const api = {
   onCore: async (handler: (event: CoreEvent) => void) => (await current()).listen<CoreEvent>('core-event', handler),
   // Окно убрали в трей: сундук пора запереть
   onTrayHidden: async (handler: () => void) => (await current()).listen<null>('tray-hidden', handler),
-  // Окно открыли общими клавишами: курсор — в поиск
-  onHotkey: async (handler: () => void) => (await current()).listen<null>('hotkey', handler),
+  // Нажали общие клавиши. called: true — окно позвали из другой программы, false — оно и так было впереди
+  onHotkey: async (handler: (called: boolean) => void) => (await current()).listen<boolean>('hotkey', handler),
   onUpdate: async (handler: (status: UpdateStatus) => void) => (await current()).listen<UpdateStatus>('update', handler)
 }

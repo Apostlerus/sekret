@@ -9,7 +9,7 @@ import { useToast } from '@/shared/ui'
 export function useRowKeys(shown: Entry[], query: string) {
   const keyOf = (e: Entry) => e.scope + e.id
   const [picked, setPicked] = useState<string | null>(null)
-  const copy = useCopy()
+  const copy = useCopy({ entry: true })
   const copySecret = useCopySecret()
   const toast = useToast()
   // Ищут — выбрана лучшая находка; стёрли поиск — ничего

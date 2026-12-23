@@ -5,7 +5,7 @@ import { SetupPage } from '@/pages/setup'
 import { VaultPage } from '@/pages/vault'
 import { WaitPage } from '@/pages/wait'
 import { api, type UpdateStatus, type VaultInfo } from '@/shared/api'
-import { useIdle } from '@/shared/lib'
+import { useCalled, useIdle } from '@/shared/lib'
 import { Text, ToastProvider } from '@/shared/ui'
 
 type Screen =
@@ -21,6 +21,8 @@ type Screen =
 export function App() {
   const [screen, setScreen] = useState<Screen>({ kind: 'loading' })
   const [version, setVersion] = useState<string>()
+  // Здесь, а не в сундуке: клавишами зовут и запертое окно
+  useCalled()
 
   const start = useCallback(async () => {
     try {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type HotkeyStatus } from '@/shared/api'
-import { modKey } from '@/shared/lib'
-import { Select, Text } from '@/shared/ui'
+import { leaveAfterCopy, modKey, setLeaveAfterCopy } from '@/shared/lib'
+import { Checkbox, Select, Text } from '@/shared/ui'
 import s from './Settings.module.css'
 
 const KEYS = [
@@ -51,6 +51,7 @@ export function Hotkeys() {
           {problem}
         </Text>
       )}
+      {state?.can && state.key && <LeaveAfterCopy />}
       <dl className={s.keys} data-role="hotkey-list">
         {LIST.map(([key, what]) => (
           <div key={key}>
@@ -64,5 +65,25 @@ export function Hotkeys() {
         ))}
       </dl>
     </>
+  )
+}
+
+function LeaveAfterCopy() {
+  const [on, setOn] = useState(leaveAfterCopy)
+  return (
+    <div>
+      <Checkbox
+        name="leave"
+        checked={on}
+        onChange={(e) => {
+          setLeaveAfterCopy(e.target.checked)
+          setOn(e.target.checked)
+        }}
+        label="Скопировали — сразу убрать окно"
+      />
+      <Text tone="muted" size="s">
+        Только если окно открыли этими клавишами. Вперёд выйдет программа, в которой вы были: останется вставить. Сундук запрётся, как обычно, после простоя.
+      </Text>
+    </div>
   )
 }

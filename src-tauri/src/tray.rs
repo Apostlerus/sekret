@@ -63,6 +63,9 @@ fn supported() -> bool {
 }
 
 pub fn show(app: &AppHandle) {
+    // После leave_window скрыта вся программа, а не только окно
+    #[cfg(target_os = "macos")]
+    let _ = app.show();
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -78,6 +81,22 @@ pub fn hide(window: &Window) -> bool {
     }
     let _ = window.emit("tray-hidden", ());
     window.hide().is_ok()
+}
+
+// Скопировали то, за чем звали окно: оно уходит, и вперёд выходит программа, из которой его позвали. Сундук, в отличие от
+// крестика, не запирается: следом часто нужны логин или код 2FA. Запрёт его, как обычно, простой.
+// Трея нет или он выключен — окно сворачивается, чтобы осталось на панели задач
+#[tauri::command]
+pub fn leave_window(app: AppHandle, tray: State<'_, Tray>) -> Result<(), String> {
+    let window = app.get_webview_window("main").ok_or("Нет окна")?;
+    if tray.icon.is_none() || !tray.on.load(Ordering::SeqCst) {
+        return window.minimize().map_err(|e| e.to_string());
+    }
+    // В macOS спрятанное окно оставляет программу впереди: прячем её целиком
+    #[cfg(target_os = "macos")]
+    return app.hide().map_err(|e| e.to_string());
+    #[cfg(not(target_os = "macos"))]
+    window.hide().map_err(|e| e.to_string())
 }
 
 // on — убирать ли в трей; can — есть ли трей в системе

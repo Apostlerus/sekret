@@ -7,7 +7,7 @@ import s from './Secrets.module.css'
 
 // Открытое значение: щелчок копирует
 export function CopyText({ value, label }: { value: string; label: string }) {
-  const copy = useCopy()
+  const copy = useCopy({ entry: true })
   if (!value) return <Text tone="muted">—</Text>
   return (
     <button type="button" className={s.copy} title={'Скопировать: ' + label} onClick={() => copy(value, label)} data-role="copy">
@@ -59,7 +59,7 @@ export function CopyTotp({ link, label = 'Код 2FA' }: { link: string; label?:
 
 // Логин: щелчок копирует
 export function CopyLogin({ login }: { login: string }) {
-  const copy = useCopy()
+  const copy = useCopy({ entry: true })
   if (!login) return <Text tone="muted">—</Text>
   return (
     <button type="button" className={s.copy} title="Скопировать логин" onClick={() => copy(login, 'Логин')} data-role="login">

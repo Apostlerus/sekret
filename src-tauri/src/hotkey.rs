@@ -1,6 +1,9 @@
 // Общие клавиши: открывают окно из любой программы, даже когда оно в трее. По умолчанию Ctrl+Alt+P (на Mac — Cmd+Alt+P),
 // меняются и выключаются в «Настройках». Сундук они не отпирают: после них, как всегда, пин-код.
-// Экземпляры с --name клавиш не занимают
+// Экземпляры с --name клавиш не занимают.
+//
+// Окно узнаёт о них событием hotkey: true — его позвали из другой программы, false — оно и так было впереди.
+// Позвали и скопировали пароль — окно может сразу уйти (leave_window; выбор — renderer/src/shared/lib/leave.ts)
 use crate::{prefs::Prefs, tray};
 use serde_json::{json, Value};
 use std::sync::Mutex;
@@ -20,8 +23,9 @@ pub fn start(app: &AppHandle, main: bool) {
     let plugin = tauri_plugin_global_shortcut::Builder::new()
         .with_handler(|app, _, event| {
             if event.state == ShortcutState::Pressed {
+                let front = app.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false));
                 tray::show(app);
-                let _ = app.emit("hotkey", ());
+                let _ = app.emit("hotkey", !front);
             }
         })
         .build();
