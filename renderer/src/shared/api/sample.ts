@@ -235,7 +235,7 @@ export function sampleBackend(
       if (command === 'tray_status') return { on: true, can: true } as T
       if (command === 'hotkey_status') return { key: 'CmdOrCtrl+Alt+KeyP', can: true, error: null } as T
       if (command === 'hotkey_set') return { key: String(args?.key), can: true, error: null } as T
-      if (command === 'update_now' || command === 'tray_set' || command === 'fit_window') return undefined as T
+      if (command === 'update_now' || command === 'tray_set' || command === 'fit_window' || command === 'compact_window') return undefined as T
       if (command !== 'core_call') throw new Error('Нет такой команды: ' + command)
       const method = args?.method
       const params = args?.params as NewEntry | undefined

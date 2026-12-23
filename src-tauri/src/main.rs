@@ -298,14 +298,14 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, clip::copy_secret, fit::fit_window, hotkey::hotkey_status, hotkey::hotkey_set, save::save_copy, tray::tray_status, tray::tray_set, update::update_status, update::update_now, update::update_check])
+        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, clip::copy_secret, fit::compact_window, fit::fit_window, hotkey::hotkey_status, hotkey::hotkey_set, save::save_copy, tray::tray_status, tray::tray_set, update::update_status, update::update_now, update::update_check])
         .setup(move |app| {
             let data = app.path().app_data_dir()?.join(&name);
             std::fs::create_dir_all(&data)?;
             let core = start_core(app.handle(), data);
             app.manage(core);
             app.manage(clip::Clip::default());
-            app.manage(fit::Fit::default());
+            app.manage(fit::Fit::start());
             app.manage(device::DeviceKey::default());
             #[cfg(windows)]
             forget_forms(app.handle());
@@ -318,8 +318,9 @@ fn main() {
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
                 .title(title)
                 .general_autofill_enabled(false)
-                .inner_size(760.0, 620.0)
-                .min_inner_size(420.0, 400.0)
+                // Первым будет экран входа: окно сразу маленькое, точный размер даст compact_window
+                .inner_size(400.0, 214.0)
+                .center()
                 .build()?;
             Ok(())
         })

@@ -30,20 +30,26 @@ export function UnlockForm({ onUnlock, initialWait = 0 }: { onUnlock: (info: Vau
     setError('')
     try {
       const res = await api.unlock(value)
+      // Открыли: поле остаётся закрытым для ввода, пока не сменится экран
       if (res.ok) return onUnlock(res.info)
+      running.current = false
+      setBusy(false)
       setPin('')
       typed.current = ''
       if (res.wait) setUntil(Date.now() + res.wait)
       setError(wrongPinText(res))
     } catch (err) {
-      setError(String(err))
-    } finally {
       running.current = false
       setBusy(false)
+      setError(String(err))
     }
   }
 
-  const change = (value: string) => {
+  const change = (raw: string) => {
+    // Идёт проверка — больше не вводят; длина известна — лишние знаки не принимаем
+    if (running.current) return
+    const signs = [...raw.normalize('NFC')]
+    const value = size.current && signs.length > size.current ? signs.slice(0, size.current).join('') : raw
     // Стирают лишнее — не проверяем: только когда знаков прибавилось
     const full = value.length > pin.length && [...value.normalize('NFC')].length === size.current
     setPin(value)
@@ -56,7 +62,11 @@ export function UnlockForm({ onUnlock, initialWait = 0 }: { onUnlock: (info: Vau
       (st) => {
         size.current = st.size
         // Набрали раньше, чем узнали длину
-        if (st.size && [...typed.current.normalize('NFC')].length === st.size) void submit(typed.current)
+        const signs = [...typed.current.normalize('NFC')]
+        if (!st.size || signs.length < st.size) return
+        const value = signs.slice(0, st.size).join('')
+        setPin(value)
+        void submit(value)
       },
       () => {}
     )
@@ -72,7 +82,7 @@ export function UnlockForm({ onUnlock, initialWait = 0 }: { onUnlock: (info: Vau
         void submit(pin)
       }}
     >
-      <PasswordInput autoFocus name="pin" placeholder="Пин-код" autoComplete="off" value={pin} onChange={(e) => change(e.target.value)} />
+      <PasswordInput autoFocus name="pin" placeholder="Пин-код" autoComplete="off" value={pin} readOnly={busy} onChange={(e) => change(e.target.value)} />
       <Button type="submit" variant="primary" icon={<LockIcon />} disabled={busy || !!wait || pin.length === 0} data-role="unlock">
         {wait ? `Подождите ${pauseText(wait)}` : busy ? 'Проверяем…' : 'Открыть'}
       </Button>

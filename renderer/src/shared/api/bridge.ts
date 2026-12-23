@@ -134,6 +134,7 @@ export const api = {
   // Пароль в буфер: помечен секретным, стирается сам через seconds секунд
   copySecret: async (text: string, seconds: number) => (await current()).invoke<void>('copy_secret', { text, seconds }),
   // Вырастить окно под содержимое: точки страницы, не больше экрана
+  compactWindow: async (width: number, height: number) => (await current()).invoke<void>('compact_window', { width, height }),
   fitWindow: async (width: number, height: number) => (await current()).invoke<void>('fit_window', { width, height }),
   // Клавиши, которые открывают окно из любого места: key пусто — выключено; error — их заняла другая программа;
   // can: false — система такого не даёт (Wayland)

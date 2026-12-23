@@ -12,6 +12,10 @@ const height = () => document.documentElement.scrollHeight
 // Сундук открылся — окно вырастает под записи, чтобы не было полос прокрутки (границы — в src-tauri/src/fit.rs).
 // Дальше размер не трогаем: добавили запись или сменили вкладку — окно не прыгает
 export function useFitWindow(ready: boolean) {
+  // Окно было ужато до формы пин-кода: возвращаем ему размер сразу, не дожидаясь записей
+  useEffect(() => {
+    api.fitWindow(WIDTH, 0).catch(() => {})
+  }, [])
   useEffect(() => {
     if (!ready) return
     let live = true

@@ -1,0 +1,37 @@
+.root {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+
+.card {
+  width: min(460px, 100%);
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.side {
+  margin-left: auto;
+  align-self: flex-start;
+}
+
+/* Окно по размеру формы: оно само и есть карточка, рамка и тень внутри него лишние */
+@media (max-width: 480px) {
+  .root {
+    background: var(--color-surface);
+  }
+  .card {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    clip-path: none;
+  }
+}
