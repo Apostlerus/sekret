@@ -1,4 +1,5 @@
 import type { Label } from '@/shared/api'
+import { t } from '@/shared/i18n'
 import { cx, Text } from '@/shared/ui'
 import s from './LabelChips.module.css'
 
@@ -9,7 +10,7 @@ export function LabelChips({ labels, value, onChange }: { labels: Label[]; value
   return (
     <div className={s.root} data-role="label-chips">
       <Text tone="muted" size="s">
-        Метки:
+        {t('Метки:')}
       </Text>
       {labels.map((l) => (
         <button

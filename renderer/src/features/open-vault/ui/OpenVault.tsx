@@ -2,11 +2,12 @@ import { useState, type FormEvent } from 'react'
 import { InviteField } from '@/entities/invite'
 import { PinFields, pinProblem } from '@/entities/pin'
 import { api, type VaultInfo } from '@/shared/api'
+import { msg, t } from '@/shared/i18n'
 import { Button, Choice, Input, InviteIcon, LockIcon, RestoreIcon, Text, TextArea } from '@/shared/ui'
 import type { Way } from '../model/way'
 import s from './OpenVault.module.css'
 
-const SUBMIT: Record<Way, string> = { invite: 'Войти', create: 'Создать сундук', recover: 'Восстановить' }
+const SUBMIT: Record<Way, string> = { invite: msg('Войти'), create: msg('Создать сундук'), recover: msg('Восстановить') }
 const ROLE: Record<Way, string> = { invite: 'join', create: 'create', recover: 'recover' }
 
 // Первый запуск. Сначала один вопрос — как начать, потом только поля для этого ответа.
@@ -31,17 +32,23 @@ export function OpenVault({ way, onWay, onOpen }: { way: Way | null; onWay: (way
       <div className={s.root} data-role="ways">
         <Choice
           icon={<InviteIcon />}
-          title="Есть приглашение"
-          note="Код от коллеги или с вашего компьютера"
+          title={t('Есть приглашение')}
+          note={t('Код от коллеги или с вашего компьютера')}
           onClick={() => go('invite')}
           data-role="way-invite"
         />
-        <Choice icon={<LockIcon />} title="Создать сундук" note="Вы первый, остальных пригласите потом" onClick={() => go('create')} data-role="way-create" />
+        <Choice
+          icon={<LockIcon />}
+          title={t('Создать сундук')}
+          note={t('Вы первый, остальных пригласите потом')}
+          onClick={() => go('create')}
+          data-role="way-create"
+        />
         {/* Название печатается на самом листе восстановления (features/recovery-sheet): менять только вместе с ним */}
         <Choice
           icon={<RestoreIcon />}
-          title="Восстановить по листу"
-          note="24 слова, если прежний компьютер потерян"
+          title={t('Восстановить по листу')}
+          note={t('24 слова, если прежний компьютер потерян')}
           onClick={() => go('recover')}
           data-role="way-recover"
         />
@@ -55,7 +62,7 @@ export function OpenVault({ way, onWay, onOpen }: { way: Way | null; onWay: (way
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (way !== 'create' && !name.trim())
-      return setError(way === 'invite' ? 'Напишите имя: по нему пригласивший поймёт, что пускает вас' : 'Напишите имя: так вас увидят участники')
+      return setError(way === 'invite' ? t('Напишите имя: по нему пригласивший поймёт, что пускает вас') : t('Напишите имя: так вас увидят участники'))
     const problem = pinProblem(pin, repeat)
     if (problem) return setError(problem)
     setBusy(true)
@@ -72,9 +79,9 @@ export function OpenVault({ way, onWay, onOpen }: { way: Way | null; onWay: (way
     <form className={s.root} onSubmit={submit} data-role={'form-' + way}>
       {way === 'invite' && (
         <>
-          <InviteField placeholder="Код приглашения" value={invite} onChange={setInvite} name="invite" autoFocus />
+          <InviteField placeholder={t('Код приглашения')} value={invite} onChange={setInvite} name="invite" autoFocus />
           <Text tone="muted" size="s">
-            Вместо кода подойдёт QR: снимок (Ctrl+V в поле) или камера.
+            {t('Вместо кода подойдёт QR: снимок (Ctrl+V в поле) или камера.')}
           </Text>
         </>
       )}
@@ -83,7 +90,7 @@ export function OpenVault({ way, onWay, onOpen }: { way: Way | null; onWay: (way
           <TextArea
             name="words"
             rows={4}
-            placeholder="24 слова с листа по порядку, через пробел"
+            placeholder={t('24 слова с листа по порядку, через пробел')}
             spellCheck={false}
             autoComplete="off"
             value={words}
@@ -91,13 +98,13 @@ export function OpenVault({ way, onWay, onOpen }: { way: Way | null; onWay: (way
             autoFocus
           />
           <Text tone="muted" size="s">
-            Кто-нибудь из участников должен быть в сети: сундук придёт от него.
+            {t('Кто-нибудь из участников должен быть в сети: сундук придёт от него.')}
           </Text>
         </>
       )}
       <Input
         name="name"
-        placeholder="Ваше имя и устройство: «Мария, ноутбук»"
+        placeholder={t('Ваше имя и устройство: «Мария, ноутбук»')}
         value={name}
         onChange={(e) => setName(e.target.value)}
         autoFocus={way === 'create'}
@@ -110,10 +117,10 @@ export function OpenVault({ way, onWay, onOpen }: { way: Way | null; onWay: (way
       )}
       <div className={s.actions}>
         <Button variant="ghost" disabled={busy} onClick={() => go(null)} data-role="way-back">
-          Назад
+          {t('Назад')}
         </Button>
         <Button type="submit" variant="primary" icon={<LockIcon />} disabled={busy || empty} data-role={ROLE[way]}>
-          {SUBMIT[way]}
+          {t(SUBMIT[way])}
         </Button>
       </div>
     </form>

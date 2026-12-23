@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { PinFields, pinProblem, wrongPinText } from '@/entities/pin'
 import { api } from '@/shared/api'
+import { t } from '@/shared/i18n'
 import { Button, PasswordInput, Text, useToast } from '@/shared/ui'
 import s from './ChangePin.module.css'
 
@@ -15,7 +16,7 @@ export function ChangePin() {
   const [busy, setBusy] = useState(false)
 
   const submit = async () => {
-    const problem = old.length === 0 ? 'Введите нынешний пин-код' : pinProblem(pin, repeat)
+    const problem = old.length === 0 ? t('Введите нынешний пин-код') : pinProblem(pin, repeat)
     if (problem) return setError(problem)
     setBusy(true)
     setError('')
@@ -25,7 +26,7 @@ export function ChangePin() {
         setOld('')
         setPin('')
         setRepeat('')
-        toast('Пин-код сменён')
+        toast(t('Пин-код сменён'))
       } else {
         setError(wrongPinText(res))
       }
@@ -45,7 +46,7 @@ export function ChangePin() {
         void submit()
       }}
     >
-      <PasswordInput name="oldPin" placeholder="Нынешний пин-код" autoComplete="off" value={old} onChange={(e) => setOld(e.target.value)} />
+      <PasswordInput name="oldPin" placeholder={t('Нынешний пин-код')} autoComplete="off" value={old} onChange={(e) => setOld(e.target.value)} />
       <PinFields pin={pin} repeat={repeat} onPin={setPin} onRepeat={setRepeat} />
       {error && (
         <Text tone="danger" data-role="change-pin-error">
@@ -54,7 +55,7 @@ export function ChangePin() {
       )}
       <div>
         <Button type="submit" disabled={busy} data-role="change-pin-save">
-          {busy ? 'Меняем…' : 'Сменить пин-код'}
+          {busy ? t('Меняем…') : t('Сменить пин-код')}
         </Button>
       </div>
     </form>

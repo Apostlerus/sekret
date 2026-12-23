@@ -22,6 +22,7 @@ import type {
   UpdateStatus,
   VaultInfo
 } from './types'
+import { tr } from '@/shared/i18n'
 
 export interface Backend {
   invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>
@@ -38,7 +39,11 @@ async function current(): Promise<Backend> {
   if (backend) return backend
   const [{ invoke }, { listen }] = await Promise.all([import('@tauri-apps/api/core'), import('@tauri-apps/api/event')])
   backend = {
-    invoke: (command, args) => invoke(command, args),
+    // Ошибки ядра и программы — по-русски: здесь они становятся текстом на языке окна
+    invoke: (command, args) =>
+      invoke<never>(command, args).catch((e) => {
+        throw tr(String(e).replace(/^Error: /, ''))
+      }),
     listen: (event, handler) => listen(event, (e) => handler(e.payload as never))
   }
   return backend
@@ -140,6 +145,8 @@ export const api = {
   // Крестик убирает окно в трей (on); can: false — трея в системе нет
   trayStatus: async () => (await current()).invoke<{ on: boolean; can: boolean }>('tray_status'),
   traySet: async (on: boolean) => (await current()).invoke<void>('tray_set', { on }),
+  // Язык меню значка и заголовка окна
+  setLang: async (lang: 'ru' | 'en') => (await current()).invoke<void>('set_lang', { lang }),
   traySkin: async (skin: string) => (await current()).invoke<void>('tray_skin', { skin }),
   // Уйти с экрана, не запирая сундук: вперёд выйдет программа, из которой окно позвали
   leaveWindow: async () => (await current()).invoke<void>('leave_window'),

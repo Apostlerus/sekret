@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useVault } from '@/entities/vault'
 import { api, type Elsewhere, type Member, type Scope } from '@/shared/api'
+import { plural, t } from '@/shared/i18n'
 import { Button, Checkbox, Dialog, DialogActions, Text, useToast } from '@/shared/ui'
-import { plural } from '../lib/plural'
 import s from './Members.module.css'
 
 interface Props {
@@ -36,7 +36,7 @@ export function RevokeDialog({ scope, member, devices, many, onClose, onRevoke }
       })
       .catch((e) => {
         setThere(NOBODY)
-        toast('Поискать в остальных сундуках не вышло: ' + e)
+        toast(t('Поискать в остальных сундуках не вышло: ') + e)
       })
   }, [])
 
@@ -48,24 +48,25 @@ export function RevokeDialog({ scope, member, devices, many, onClose, onRevoke }
   const seen = entries.filter((e) => scopes.has(e.scope)).length
 
   return (
-    <Dialog title={'Отозвать доступ: ' + (member.name || 'устройство ' + member.key.slice(0, 8))} onClose={onClose}>
+    <Dialog title={t('Отозвать доступ: ') + (member.name || t('устройство ') + member.key.slice(0, 8))} onClose={onClose}>
       <Text data-role="revoke-warning">
-        Этот человек мог видеть {seen} {plural(seen, 'пароль', 'пароля', 'паролей')}. Стереть их у него нельзя — их надо сменить: список появится во вкладке
-        «Что сменить».
+        {t('Этот человек мог видеть {count}. Стереть их у него нельзя — их надо сменить: список появится во вкладке «Что сменить».', {
+          count: plural(seen, 'пароль', 'пароля', 'паролей')
+        })}
       </Text>
       {!there && (
         <Text tone="muted" size="s">
-          Ищем его в остальных сундуках…
+          {t('Ищем его в остальных сундуках…')}
         </Text>
       )}
       {mine.length > 0 && (
         <div className={s.elsewhere} data-role="elsewhere">
-          <Text>Отозвать и из других сундуков:</Text>
+          <Text>{t('Отозвать и из других сундуков:')}</Text>
           {mine.map((f) => (
             <Checkbox
               key={f.key}
               name={f.scope}
-              label={f.sure ? f.title : `${f.title}: там есть «${f.name}». Похож по имени, проверьте, что это он`}
+              label={f.sure ? f.title : t('{title}: там есть «{name}». Похож по имени, проверьте, что это он', { title: f.title, name: f.name })}
               checked={take.includes(f.key)}
               onChange={(e) => setTake(e.target.checked ? [...take, f.key] : take.filter((k) => k !== f.key))}
             />
@@ -74,21 +75,23 @@ export function RevokeDialog({ scope, member, devices, many, onClose, onRevoke }
       )}
       {titles('role') && (
         <Text tone="muted" size="s" data-role="elsewhere-role">
-          Есть он и там, где отозвать его может только админ сундука: {titles('role')}.
+          {t('Есть он и там, где отозвать его может только админ сундука: {vaults}.', { vaults: titles('role') })}
         </Text>
       )}
       {there && there.unsure.length > 0 && (
         <Text tone="muted" size="s" data-role="elsewhere-unsure">
-          Проверьте сами: {there.unsure.map((t) => `«${t}»`).join(', ')}. Узнать его там нельзя, пока не у всех стоит новая Секретница.
+          {t('Проверьте сами: {unsure}. Узнать его там нельзя, пока не у всех стоит новая Секретница.', {
+            unsure: there.unsure.map((t) => `«${t}»`).join(', ')
+          })}
         </Text>
       )}
       <DialogActions>
         <Button variant="ghost" onClick={onClose}>
-          Отмена
+          {t('Отмена')}
         </Button>
         {devices > 1 && (
           <Button onClick={() => onRevoke(false, [])} data-role="revoke-one">
-            Только это устройство
+            {t('Только это устройство')}
           </Button>
         )}
         <Button
@@ -102,7 +105,11 @@ export function RevokeDialog({ scope, member, devices, many, onClose, onRevoke }
             )
           }
         >
-          {chosen.length > 0 ? `Отозвать из ${scopes.size} сундуков` : devices > 1 ? `Все устройства: ${devices}` : 'Отозвать'}
+          {chosen.length > 0
+            ? t('Отозвать из {count}', { count: plural(scopes.size, 'сундука', 'сундуков', 'сундуков') })
+            : devices > 1
+              ? t('Все устройства: {devices}', { devices })
+              : t('Отозвать')}
         </Button>
       </DialogActions>
     </Dialog>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type UpdateStatus } from '@/shared/api'
+import { currentLang, t, tr } from '@/shared/i18n'
 import { mb } from '@/shared/lib'
 import { Banner, Button, DownloadIcon, Progress, Text, useToast } from '@/shared/ui'
 import s from './UpdateBanner.module.css'
@@ -12,7 +13,7 @@ function Notes({ text }: { text: string }) {
       type="button"
       className={s.notes}
       aria-expanded={open}
-      title={open ? 'Свернуть' : 'Что нового'}
+      title={open ? t('Свернуть') : t('Что нового')}
       onClick={() => setOpen(!open)}
       data-role="update-notes"
     >
@@ -44,17 +45,19 @@ export function UpdateBanner({ onStatus }: { onStatus?: (status: UpdateStatus) =
   }, [onStatus])
 
   if (!u) return null
-  const notes = u.notes ? <Notes text={u.notes} /> : null
+  // У старых выпусков английского описания нет: тогда показываем то, что есть
+  const text = (currentLang() === 'en' && u.notesEn) || u.notes
+  const notes = text ? <Notes text={text} /> : null
   const start = () => api.updateNow().catch((e) => toast(String(e)))
 
   switch (u.state) {
     case 'available':
       return (
         <Banner
-          title={`Есть новая версия ${u.version} (у вас ${u.current})`}
+          title={t('Есть новая версия {version} (у вас {current})', { version: u.version, current: u.current })}
           action={
             <Button variant="primary" icon={<DownloadIcon />} onClick={start} data-role="update">
-              Обновить
+              {t('Обновить')}
             </Button>
           }
         >
@@ -66,8 +69,13 @@ export function UpdateBanner({ onStatus }: { onStatus?: (status: UpdateStatus) =
         <Banner
           title={
             u.total
-              ? `Скачиваю версию ${u.version}: ${mb(u.done ?? 0)} из ${mb(u.total)} МБ, ${Math.floor(((u.done ?? 0) / u.total) * 100)} %`
-              : `Скачиваю версию ${u.version}: ${mb(u.done ?? 0)} МБ`
+              ? t('Скачиваю версию {version}: {size} из {size2} МБ, {percent} %', {
+                  version: u.version,
+                  size: mb(u.done ?? 0),
+                  size2: mb(u.total),
+                  percent: Math.floor(((u.done ?? 0) / u.total) * 100)
+                })
+              : t('Скачиваю версию {version}: {size} МБ', { version: u.version, size: mb(u.done ?? 0) })
           }
         >
           {notes}
@@ -75,10 +83,14 @@ export function UpdateBanner({ onStatus }: { onStatus?: (status: UpdateStatus) =
         </Banner>
       )
     case 'installing':
-      return <Banner title={`Ставлю версию ${u.version}. Программа закроется и откроется снова`} />
+      return <Banner title={t('Ставлю версию {version}. Программа закроется и откроется снова', { version: u.version })} />
     case 'error':
       return (
-        <Banner tone="danger" title={`Версия ${u.version} не скачалась: ${u.error}`} action={<Button onClick={start}>Повторить</Button>}>
+        <Banner
+          tone="danger"
+          title={t('Версия {version} не скачалась: {error}', { version: u.version, error: u.error && tr(u.error) })}
+          action={<Button onClick={start}>{t('Повторить')}</Button>}
+        >
           {notes}
         </Banner>
       )

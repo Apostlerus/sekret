@@ -1,4 +1,5 @@
-import { ROLE_LABEL } from '@/entities/member'
+import { roleLabel } from '@/entities/member'
+import { t } from '@/shared/i18n'
 import { Text } from '@/shared/ui'
 import { useVault } from '../model/vault'
 
@@ -8,7 +9,7 @@ export function VaultStatus() {
   if (stopped)
     return (
       <Text tone="danger" size="s">
-        ядро остановилось
+        {t('ядро остановилось')}
       </Text>
     )
   if (!info) return null
@@ -16,13 +17,13 @@ export function VaultStatus() {
   if (!vault && vaults.length > 1)
     return (
       <Text size="s" data-role="status">
-        на связи: {vaults.reduce((n, v) => n + v.peers, 0)}
+        {t('на связи: {n}', { n: vaults.reduce((n, v) => n + v.peers, 0) })}
       </Text>
     )
   const now = vault ?? info
   return (
-    <Text size="s" title={`Записей в журнале: ${now.length}`} data-role="status">
-      {now.role ? 'вы: ' + ROLE_LABEL[now.role] : 'ждёт приёма'} · на связи: {now.peers}
+    <Text size="s" title={t('Записей в журнале: {count}', { count: now.length })} data-role="status">
+      {t('{text} · на связи: {peers}', { text: now.role ? t('вы: ') + roleLabel(now.role) : t('ждёт приёма'), peers: now.peers })}
     </Text>
   )
 }

@@ -3,27 +3,50 @@
 // Вернуть окно — щелчок по значку, «Открыть» в его меню или повторный запуск программы; закрыть совсем — «Выход» в меню.
 //
 // Выключается в «Настройках» (src/prefs.rs)
+use crate::lang;
 use crate::prefs::Prefs;
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::image::Image;
-use tauri::menu::{MenuBuilder, MenuItemBuilder};
+use tauri::menu::{MenuBuilder, MenuItem, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State, Window};
+use tauri::{AppHandle, Emitter, Manager, State, Window, Wry};
 
 pub struct Tray {
     on: AtomicBool,
     // None — система без трея: тогда крестик закрывает программу, иначе окно было бы не вернуть
     icon: Option<TrayIcon>,
+    // Пункты меню: название меняется вместе с языком окна
+    open: Option<MenuItem<Wry>>,
+    quit: Option<MenuItem<Wry>>,
 }
 
 pub fn start(app: &AppHandle, title: &str) {
     let on = app.state::<Prefs>().get("tray").as_bool().unwrap_or(true);
-    let icon = if supported() { build(app, title).ok() } else { None };
+    let built = if supported() { build(app, title).ok() } else { None };
+    let (icon, open, quit) = match built {
+        Some((icon, open, quit)) => (Some(icon), Some(open), Some(quit)),
+        None => (None, None, None),
+    };
     if let Some(icon) = &icon {
         let _ = icon.set_visible(on);
     }
-    app.manage(Tray { on: AtomicBool::new(on), icon });
+    app.manage(Tray { on: AtomicBool::new(on), icon, open, quit });
+}
+
+// Язык сменили: подсказка и меню значка — на нём (src/lang.rs)
+pub fn rename(app: &AppHandle) -> tauri::Result<()> {
+    let tray = app.state::<Tray>();
+    if let Some(icon) = &tray.icon {
+        icon.set_tooltip(Some(lang::title(app)))?;
+    }
+    if let Some(open) = &tray.open {
+        open.set_text(lang::pick(app, OPEN.0, OPEN.1))?;
+    }
+    if let Some(quit) = &tray.quit {
+        quit.set_text(lang::pick(app, QUIT.0, QUIT.1))?;
+    }
+    Ok(())
 }
 
 // Только встроенные значки. Старый или неизвестный скин получает «Бумагу».
@@ -46,13 +69,16 @@ pub fn skin_icon(skin: &str) -> Image<'static> {
     }
 }
 
-fn build(app: &AppHandle, title: &str) -> tauri::Result<TrayIcon> {
-    let open = MenuItemBuilder::with_id("open", "Открыть").build(app)?;
-    let quit = MenuItemBuilder::with_id("quit", "Выход").build(app)?;
+const OPEN: (&str, &str) = ("Открыть", "Open");
+const QUIT: (&str, &str) = ("Выход", "Quit");
+
+fn build(app: &AppHandle, title: &str) -> tauri::Result<(TrayIcon, MenuItem<Wry>, MenuItem<Wry>)> {
+    let open = MenuItemBuilder::with_id("open", lang::pick(app, OPEN.0, OPEN.1)).build(app)?;
+    let quit = MenuItemBuilder::with_id("quit", lang::pick(app, QUIT.0, QUIT.1)).build(app)?;
     let menu = MenuBuilder::new(app).item(&open).separator().item(&quit).build()?;
     // Трей появляется раньше окна, которое прочитает скин из localStorage.
     let skin = app.state::<Prefs>().get("traySkin");
-    TrayIconBuilder::with_id("main")
+    let icon = TrayIconBuilder::with_id("main")
         .icon(skin_icon(skin.as_str().unwrap_or("paper")))
         .tooltip(title)
         .menu(&menu)
@@ -67,7 +93,8 @@ fn build(app: &AppHandle, title: &str) -> tauri::Result<TrayIcon> {
                 show(tray.app_handle());
             }
         })
-        .build(app)
+        .build(app)?;
+    Ok((icon, open, quit))
 }
 
 // В Linux значок рисует библиотека appindicator. Без неё tray-icon роняет программу, поэтому сначала проверяем

@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
-import { ROLE_LABEL } from '@/entities/member'
+import { roleLabel } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { api, type JoinRequest } from '@/shared/api'
+import { t } from '@/shared/i18n'
 import { Banner, Button, useToast } from '@/shared/ui'
 import s from './JoinRequests.module.css'
 
 // «Мария, ноутбук просит войти — пустить?» Чужих видят админ и помощник, своё новое устройство — каждый (решает ядро)
 export function JoinRequests() {
   const { refresh, vaults } = useVault()
-  const where = (r: JoinRequest) => (vaults.length > 1 ? `«${vaults.find((v) => v.scope === r.scope)?.label ?? 'Общее'}»` : 'сундук')
+  const where = (r: JoinRequest) => (vaults.length > 1 ? `«${vaults.find((v) => v.scope === r.scope)?.label ?? t('Общее')}»` : t('сундук'))
   const toast = useToast()
   const [requests, setRequests] = useState<JoinRequest[]>([])
 
@@ -36,7 +37,7 @@ export function JoinRequests() {
     try {
       await (admit ? api.admit(r.key) : api.refuse(r.key))
       setRequests((list) => list.filter((x) => x.key !== r.key))
-      toast(admit ? (r.own ? 'Подключаем: ' : 'Пустили: ') + (r.name || 'новое устройство') : 'Отказали')
+      toast(admit ? (r.own ? t('Подключаем: ') : t('Пустили: ')) + (r.name || t('новое устройство')) : t('Отказали'))
       await refresh()
     } catch (e) {
       toast(String(e))
@@ -50,23 +51,23 @@ export function JoinRequests() {
           key={r.key}
           title={
             r.own
-              ? `${r.name || 'Новое устройство'} просит подключиться как ваш компьютер`
-              : `${r.name || 'Новое устройство'} просит войти в ${where(r)} как «${ROLE_LABEL[r.role]}»`
+              ? t('{name} просит подключиться как ваш компьютер', { name: r.name || t('Новое устройство') })
+              : t('{name} просит войти в {vault} как «{role}»', { name: r.name || t('Новое устройство'), vault: where(r), role: roleLabel(r.role) })
           }
           action={
             <span className={s.actions}>
               <Button variant="ghost" onClick={() => decide(r, false)} data-role="refuse">
-                Отказать
+                {t('Отказать')}
               </Button>
               <Button variant="primary" onClick={() => decide(r, true)} data-role="admit">
-                {r.own ? 'Подключить' : 'Пустить'}
+                {r.own ? t('Подключить') : t('Пустить')}
               </Button>
             </span>
           }
         >
           {r.own
-            ? 'Он увидит все ваши личные записи. Подключайте, только если сами ввели там код.'
-            : `Пускайте, только если ждёте этого человека: имя он написал сам. Устройство ${r.key.slice(0, 8)}.`}
+            ? t('Он увидит все ваши личные записи. Подключайте, только если сами ввели там код.')
+            : t('Пускайте, только если ждёте этого человека: имя он написал сам. Устройство {key}.', { key: r.key.slice(0, 8) })}
         </Banner>
       ))}
     </div>

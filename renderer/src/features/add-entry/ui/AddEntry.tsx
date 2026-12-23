@@ -3,6 +3,7 @@ import { canWrite } from '@/entities/member'
 import { FieldsEditor, filledFields, isVaultTab, labelKey, LabelChips, PasswordField, type ScopeFilter } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
 import { api, type Field as EntryField, type Scope } from '@/shared/api'
+import { t } from '@/shared/i18n'
 import { Button, Dialog, DialogActions, Field, Input, PlusIcon, Select, useToast } from '@/shared/ui'
 import s from './AddEntry.module.css'
 
@@ -13,7 +14,7 @@ const empty = { site: '', login: '', password: '', note: '' }
 // mark — метка, до которой сужен список: новая запись получает её. Сразу видно главное, остальное — под «Ещё»
 export function AddEntry({ tab, mark = '', onClose }: { tab: ScopeFilter; mark?: string; onClose: () => void }) {
   const { refresh, labels, vaults } = useVault()
-  const places = [...vaults.filter((v) => canWrite(v.role)).map((v) => ({ value: v.scope, label: v.label })), { value: 'personal', label: 'Личное' }]
+  const places = [...vaults.filter((v) => canWrite(v.role)).map((v) => ({ value: v.scope, label: v.label })), { value: 'personal', label: t('Личное') }]
   const toast = useToast()
   const [form, setForm] = useState(empty)
   // Свои поля сверх логина и пароля: токен, ключ API
@@ -38,7 +39,7 @@ export function AddEntry({ tab, mark = '', onClose }: { tab: ScopeFilter; mark?:
   const set = (key: keyof typeof empty) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
 
   return (
-    <Dialog title="Новая запись" onClose={onClose}>
+    <Dialog title={t('Новая запись')} onClose={onClose}>
       <form
         className={s.root}
         data-role="add"
@@ -47,33 +48,33 @@ export function AddEntry({ tab, mark = '', onClose }: { tab: ScopeFilter; mark?:
           try {
             await api.put({ scope, ...form, fields: filledFields(fields), tabs: picked })
             await refresh()
-            toast('Добавлено: ' + form.site)
+            toast(t('Добавлено: ') + form.site)
             onClose()
           } catch (err) {
             toast(String(err))
           }
         }}
       >
-        <Field label="Сайт">
+        <Field label={t('Сайт')}>
           <Input autoFocus name="site" placeholder="example.com, host:22, Wi-Fi" required value={form.site} onChange={set('site')} />
         </Field>
-        <Field label="Логин">
+        <Field label={t('Логин')}>
           <Input name="login" value={form.login} onChange={set('login')} />
         </Field>
-        <Field label="Пароль">
+        <Field label={t('Пароль')}>
           <PasswordField onPick={(password) => setForm({ ...form, password })} name="password" value={form.password} onChange={set('password')} />
         </Field>
-        <Field label="Кто увидит">
+        <Field label={t('Кто увидит')}>
           <Select
             name="scope"
             value={scope}
             onChange={(e) => setScope(e.target.value as Scope)}
-            options={places.map((p) => ({ ...p, label: p.value === 'personal' ? 'Только я' : `Участники «${p.label}»` }))}
+            options={places.map((p) => ({ ...p, label: p.value === 'personal' ? t('Только я') : t('Участники «{label}»', { label: p.label }) }))}
           />
         </Field>
         {more ? (
           <>
-            <Field label="Комментарий">
+            <Field label={t('Комментарий')}>
               <Input name="note" value={form.note} onChange={set('note')} />
             </Field>
             <FieldsEditor fields={fields} onChange={setFields} />
@@ -81,15 +82,15 @@ export function AddEntry({ tab, mark = '', onClose }: { tab: ScopeFilter; mark?:
           </>
         ) : (
           <Button variant="ghost" size="s" className={s.more} onClick={() => setMore(true)} data-role="add-more">
-            Ещё: комментарий, код 2FA, свои поля, метки
+            {t('Ещё: комментарий, код 2FA, свои поля, метки')}
           </Button>
         )}
         <DialogActions>
           <Button variant="ghost" onClick={onClose}>
-            Отмена
+            {t('Отмена')}
           </Button>
           <Button type="submit" variant="primary" icon={<PlusIcon />} disabled={!form.site.trim()}>
-            Добавить
+            {t('Добавить')}
           </Button>
         </DialogActions>
       </form>

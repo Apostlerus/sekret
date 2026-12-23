@@ -13,9 +13,9 @@ pub async fn save_copy(app: AppHandle, name: String, text: String) -> Result<Opt
             .dialog()
             .file()
             .set_parent(&window)
-            .set_title("Куда сохранить копию")
+            .set_title(crate::lang::pick(&app, "Куда сохранить копию", "Where to save the backup"))
             .set_file_name(name)
-            .add_filter("Копия Секретницы", &["sekret"])
+            .add_filter(crate::lang::pick(&app, "Копия Секретницы", "Sekret backup"), &["sekret"])
             .blocking_save_file();
         let Some(picked) = picked else { return Ok(None) };
         let path = picked.into_path().map_err(|e| e.to_string())?;

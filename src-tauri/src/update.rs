@@ -21,7 +21,7 @@ const EVERY: Duration = Duration::from_secs(15 * 60);
 pub struct Updates {
     // Найденная версия: ждёт кнопки «Обновить»
     found: Mutex<Option<Update>>,
-    // Что показать в окне: { state, current, version, notes, done, total, error }
+    // Что показать в окне: { state, current, version, notes, notesEn, done, total, error }
     //   off         обновления выключены (разработка, второй экземпляр)
     //   none        новее ничего нет
     //   available   есть новая версия, ждём кнопки
@@ -66,7 +66,7 @@ async fn check(app: &AppHandle) -> bool {
     };
     match found {
         Ok(Some(update)) => {
-            let status = json!({ "state": "available", "current": current(app), "version": update.version, "notes": update.body.clone().unwrap_or_default() });
+            let status = json!({ "state": "available", "current": current(app), "version": update.version, "notes": update.body.clone().unwrap_or_default(), "notesEn": update.raw_json.get("notes_en") });
             *app.state::<Updates>().found.lock().unwrap() = Some(update);
             set(app, status);
             true
@@ -107,7 +107,7 @@ pub fn update_now(app: AppHandle) -> Result<(), String> {
         return Err("Новой версии нет".into());
     };
     tauri::async_runtime::spawn(async move {
-        let base = json!({ "current": current(&app), "version": update.version, "notes": update.body.clone().unwrap_or_default() });
+        let base = json!({ "current": current(&app), "version": update.version, "notes": update.body.clone().unwrap_or_default(), "notesEn": update.raw_json.get("notes_en") });
         let with = |extra: Value| {
             let mut v = base.clone();
             v.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());

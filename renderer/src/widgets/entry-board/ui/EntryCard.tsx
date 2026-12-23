@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { entryName, entryNote, isTotp } from '@/entities/entry'
+import { entryName, entryNote, fieldName, isTotp } from '@/entities/entry'
 import { CopyLogin, CopyPassword, CopyTotp, FieldList } from '@/features/copy-secret'
 import { EditEntry } from '@/features/edit-entry'
 import { MoveButton } from '@/features/move-entry'
@@ -7,6 +7,7 @@ import { SiteLink } from '@/features/open-site'
 import { StarButton } from '@/features/star-entry'
 import { TrashButton } from '@/features/trash-entry'
 import type { Entry } from '@/shared/api'
+import { t } from '@/shared/i18n'
 import { Dialog, Text } from '@/shared/ui'
 import s from './EntryCard.module.css'
 
@@ -36,16 +37,16 @@ export function EntryCard({
   return (
     <Dialog title={entryName(entry)} onClose={onClose}>
       <div className={s.root} data-role="entry-card">
-        {entry.site && line('Сайт', <SiteLink entry={entry} />)}
-        {line('Логин', <CopyLogin login={entry.login} />)}
-        {line('Пароль', <CopyPassword password={entry.password} />)}
+        {entry.site && line(t('Сайт'), <SiteLink entry={entry} />)}
+        {line(t('Логин'), <CopyLogin login={entry.login} />)}
+        {line(t('Пароль'), <CopyPassword password={entry.password} />)}
         {entry.fields.filter(isTotp).map((f, i) => (
-          <div key={i}>{line(f.name || 'Код 2FA', <CopyTotp link={f.value} label={f.name || undefined} />)}</div>
+          <div key={i}>{line(fieldName(f) || t('Код 2FA'), <CopyTotp link={f.value} label={fieldName(f) || undefined} />)}</div>
         ))}
         <FieldList fields={entry.fields.filter((f) => !isTotp(f))} />
-        {note && line('Комментарий', <Text>{note}</Text>)}
-        {line('Метки', <span className={s.tags}>{tags}</span>)}
-        {line('История', <Text size="s">{history}</Text>)}
+        {note && line(t('Комментарий'), <Text>{note}</Text>)}
+        {line(t('Метки'), <span className={s.tags}>{tags}</span>)}
+        {line(t('История'), <Text size="s">{history}</Text>)}
       </div>
       <div className={s.actions}>
         {mayWrite && <EditEntry entry={entry} />}

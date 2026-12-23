@@ -1,3 +1,4 @@
+export { fieldName } from './model/field'
 export { countBy, inTab, isVaultTab, type ScopeFilter } from './model/filter'
 export { hasLabel, labelKey, labelsIn, labelsOf, labelTone } from './model/label'
 export { LabelChips } from './ui/LabelChips'

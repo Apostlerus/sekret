@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t } from '@/shared/i18n'
 import { currentSkin, saveSkin, SKINS, type SkinId } from '@/shared/ui'
 import { SkinSwatch } from './SkinSwatch'
 import s from './SkinPicker.module.css'
@@ -12,8 +13,8 @@ export function SkinPicker() {
         <SkinSwatch
           key={k.id}
           skin={k.id}
-          title={k.title}
-          hint={k.hint}
+          title={t(k.title)}
+          hint={t(k.hint)}
           selected={k.id === skin}
           onClick={() => {
             saveSkin(k.id)

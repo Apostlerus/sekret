@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type HotkeyStatus } from '@/shared/api'
+import { msg, t } from '@/shared/i18n'
 import { leaveAfterCopy, modKey, setLeaveAfterCopy, shortcutLabel, shortcutOf } from '@/shared/lib'
 import { Checkbox, Input, Select, Text } from '@/shared/ui'
 import s from './Settings.module.css'
@@ -9,15 +10,15 @@ const LEFT = 'CmdOrCtrl+Alt+KeyX'
 const KEYS = ['CmdOrCtrl+Alt+KeyP', LEFT, 'CmdOrCtrl+Shift+Space', 'CmdOrCtrl+Alt+Space']
 const OWN = 'own'
 const LIST = [
-  [`${modKey}+F`, 'поиск'],
-  ['↑ ↓', 'выбрать запись'],
-  ['Enter', 'скопировать пароль'],
-  ['Shift+Enter', 'скопировать логин'],
-  ['Alt+Enter', 'скопировать код 2FA'],
-  [`${modKey}+Enter`, 'открыть сайт'],
-  [`${modKey}+N`, 'новая запись'],
-  [`${modKey}+L`, 'запереть'],
-  ['Esc', 'очистить поиск']
+  [`${modKey}+F`, msg('поиск')],
+  ['↑ ↓', msg('выбрать запись')],
+  ['Enter', msg('скопировать пароль')],
+  ['Shift+Enter', msg('скопировать логин')],
+  ['Alt+Enter', msg('скопировать код 2FA')],
+  [`${modKey}+Enter`, msg('открыть сайт')],
+  [`${modKey}+N`, msg('новая запись')],
+  [`${modKey}+L`, msg('запереть')],
+  ['Esc', msg('очистить поиск')]
 ]
 
 // Клавиши: чем открыть окно из любой программы и что работает в самом окне
@@ -44,15 +45,15 @@ export function Hotkeys() {
     <>
       {state?.can && (
         <div className={s.row}>
-          <Text>Открыть из любой программы</Text>
+          <Text>{t('Открыть из любой программы')}</Text>
           <Select
             name="hotkey"
             value={own ? OWN : state.key}
             onChange={(e) => change(e.target.value)}
             options={[
-              ...keys.map((k) => ({ value: k, label: shortcutLabel(k) + (k === LEFT ? ' (левой рукой)' : '') })),
-              { value: OWN, label: 'Свои…' },
-              { value: '', label: 'Выключено' }
+              ...keys.map((k) => ({ value: k, label: shortcutLabel(k) + (k === LEFT ? t(' (левой рукой)') : '') })),
+              { value: OWN, label: t('Свои…') },
+              { value: '', label: t('Выключено') }
             ]}
           />
           {own && (
@@ -80,7 +81,7 @@ export function Hotkeys() {
               <kbd>{key}</kbd>
             </dt>
             <dd>
-              <Text size="s">{what}</Text>
+              <Text size="s">{t(what)}</Text>
             </dd>
           </div>
         ))}
@@ -96,7 +97,7 @@ function OwnShortcut({ onPick, onError, onCancel }: { onPick: (key: string) => v
       autoFocus
       readOnly
       name="hotkey-own"
-      placeholder="Нажмите клавиши"
+      placeholder={t('Нажмите клавиши')}
       onKeyDown={(e) => {
         if (e.key === 'Tab') return
         e.preventDefault()
@@ -122,10 +123,12 @@ function LeaveAfterCopy() {
           setLeaveAfterCopy(e.target.checked)
           setOn(e.target.checked)
         }}
-        label="Скопировали — сразу убрать окно"
+        label={t('Скопировали — сразу убрать окно')}
       />
       <Text tone="muted" size="s">
-        Только если окно открыли этими клавишами. Вперёд выйдет программа, в которой вы были: останется вставить. Сундук запрётся, как обычно, после простоя.
+        {t(
+          'Только если окно открыли этими клавишами. Вперёд выйдет программа, в которой вы были: останется вставить. Сундук запрётся, как обычно, после простоя.'
+        )}
       </Text>
     </div>
   )

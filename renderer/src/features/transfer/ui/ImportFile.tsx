@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { canWrite } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { api, type ImportFile, type ImportItem, type Scope } from '@/shared/api'
-import { plural, useHoldLock } from '@/shared/lib'
+import { locale, plural, t } from '@/shared/i18n'
+import { useHoldLock } from '@/shared/lib'
 import { Button, Checkbox, Dialog, DialogActions, PasswordInput, RestoreIcon, Select, Text, useToast } from '@/shared/ui'
 import s from './Transfer.module.css'
 
@@ -25,7 +26,7 @@ export function ImportFileButton() {
   return (
     <>
       <Button icon={<RestoreIcon />} onClick={() => setOpen(true)} data-role="import">
-        Загрузить из файла
+        {t('Загрузить из файла')}
       </Button>
       {open && (
         <ImportDialog
@@ -67,13 +68,14 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
   if (file) return <ChooseEntries file={file} onClose={onClose} />
 
   return (
-    <Dialog title="Загрузить из файла" onClose={onClose}>
+    <Dialog title={t('Загрузить из файла')} onClose={onClose}>
       {locked === null ? (
         <>
-          <Text>Подойдёт копия Секретницы (.sekret) или CSV с паролями из другой программы:</Text>
+          <Text>{t('Подойдёт копия Секретницы (.sekret) или CSV с паролями из другой программы:')}</Text>
           <Text size="s" tone="muted">
-            Chrome, Яндекс Браузер, Edge, Firefox — «Экспорт паролей» в настройках паролей. Bitwarden — формат .csv. KeePass — KeePass CSV (1.x), KeePassXC —
-            CSV. 1Password — CSV.
+            {t(
+              'Chrome, Яндекс Браузер, Edge, Firefox — «Экспорт паролей» в настройках паролей. Bitwarden — формат .csv. KeePass — KeePass CSV (1.x), KeePassXC — CSV. 1Password — CSV.'
+            )}
           </Text>
           <input
             ref={picker}
@@ -85,7 +87,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
               const f = e.target.files?.[0]
               e.target.value = ''
               if (!f) return
-              if (f.size > MAX_BYTES) return setError('Файл больше 20 МБ: это не похоже на пароли')
+              if (f.size > MAX_BYTES) return setError(t('Файл больше 20 МБ: это не похоже на пароли'))
               await read(await readText(f))
             }}
           />
@@ -99,8 +101,8 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
             void read(locked, password)
           }}
         >
-          <Text>Это копия Секретницы. Введите пароль, с которым её сохраняли.</Text>
-          <PasswordInput autoFocus name="copyPassword" placeholder="Пароль копии" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Text>{t('Это копия Секретницы. Введите пароль, с которым её сохраняли.')}</Text>
+          <PasswordInput autoFocus name="copyPassword" placeholder={t('Пароль копии')} value={password} onChange={(e) => setPassword(e.target.value)} />
           <button type="submit" hidden disabled={busy || !password} />
         </form>
       )}
@@ -111,15 +113,15 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
       )}
       <DialogActions>
         <Button variant="ghost" onClick={onClose}>
-          Отмена
+          {t('Отмена')}
         </Button>
         {locked === null ? (
           <Button variant="primary" disabled={busy} onClick={() => picker.current?.click()} data-role="import-pick">
-            {busy ? 'Читаем…' : 'Выбрать файл'}
+            {busy ? t('Читаем…') : t('Выбрать файл')}
           </Button>
         ) : (
           <Button variant="primary" disabled={busy || !password} onClick={() => void read(locked, password)} data-role="import-open">
-            {busy ? 'Открываем…' : 'Открыть'}
+            {busy ? t('Открываем…') : t('Открыть')}
           </Button>
         )}
       </DialogActions>
@@ -147,8 +149,8 @@ function ChooseEntries({ file, onClose }: { file: ImportFile; onClose: () => voi
   const picked = items.filter((x) => chosen.has(x.i))
   const dups = file.items.length - items.length
   const cut = picked.filter((x) => x.cut).length
-  const partTitle = (p: ImportFile['parts'][number]) => (p.scope === 'personal' ? 'Личные' : p.title || 'Общие')
-  const groups = copy ? file.parts.map((p, part) => ({ part: part as number | null, title: partTitle(p) })) : [{ part: null, title: 'Все' }]
+  const partTitle = (p: ImportFile['parts'][number]) => (p.scope === 'personal' ? t('Личные') : p.title || t('Общие'))
+  const groups = copy ? file.parts.map((p, part) => ({ part: part as number | null, title: partTitle(p) })) : [{ part: null, title: t('Все') }]
   // Сундука из копии здесь нет (или это CSV): куда класть, выбирает человек
   const homeless = items.some((x) => x.part === null || file.parts[x.part].scope === null)
 
@@ -170,7 +172,7 @@ function ChooseEntries({ file, onClose }: { file: ImportFile; onClose: () => voi
         scope
       )
       await refresh()
-      toast(`Загружено: ${records(count)}`)
+      toast(t('Загружено: {count}', { count: records(count) }))
       onClose()
     } catch (e) {
       setError(String(e))
@@ -180,17 +182,20 @@ function ChooseEntries({ file, onClose }: { file: ImportFile; onClose: () => voi
 
   return (
     <Dialog
-      title={copy ? `Копия от ${new Date(file.at ?? 0).toLocaleDateString('ru-RU')}` : `Из файла: ${file.source}`}
+      title={copy ? t('Копия от {date}', { date: new Date(file.at ?? 0).toLocaleDateString(locale()) }) : t('Из файла: {source}', { source: file.source })}
       onClose={() => !busy && onClose()}
       wide
     >
       <Text size="s" tone="muted" data-role="import-summary">
-        В файле {records(file.items.length)}.{dups > 0 && ` Уже есть: ${dups}, их не предлагаем.`}
-        {file.empty > 0 && ` Пустых строк пропущено: ${file.empty}.`}
+        {t('В файле {count}.{dups}{empty}', {
+          count: records(file.items.length),
+          dups: dups > 0 && t(' Уже есть: {dups}, их не предлагаем.', { dups }),
+          empty: file.empty > 0 && t(' Пустых строк пропущено: {empty}.', { empty: file.empty })
+        })}
       </Text>
       {homeless && (
         <div className={s.row}>
-          <Text>{copy ? 'Сундуки, которых здесь нет, — куда' : 'Куда'}</Text>
+          <Text>{copy ? t('Сундуки, которых здесь нет, — куда') : t('Куда')}</Text>
           <Select
             name="importScope"
             value={scope}
@@ -201,8 +206,11 @@ function ChooseEntries({ file, onClose }: { file: ImportFile; onClose: () => voi
               if (!copy) setChosen(new Set(next === 'personal' ? file.items.map((x) => x.i) : []))
             }}
             options={[
-              { value: 'personal', label: 'Личное, видно только вам' },
-              ...places.map((v) => ({ value: v.scope, label: vaults.length > 1 ? `«${v.label}», увидят его участники` : 'Общее, увидит вся команда' }))
+              { value: 'personal', label: t('Личное, видно только вам') },
+              ...places.map((v) => ({
+                value: v.scope,
+                label: vaults.length > 1 ? t('«{label}», увидят его участники', { label: v.label }) : t('Общее, увидит вся команда')
+              }))
             ]}
           />
         </div>
@@ -217,7 +225,7 @@ function ChooseEntries({ file, onClose }: { file: ImportFile; onClose: () => voi
               return (
                 <Checkbox
                   key={g.part ?? 'csv'}
-                  label={`${g.title}: ${n} из ${list.length}`}
+                  label={t('{title}: {n} из {count}', { title: g.title, n, count: list.length })}
                   data-role={'import-all-' + (g.part === null ? 'csv' : (file.parts[g.part].scope ?? 'part' + g.part))}
                   checked={n === list.length}
                   onChange={(e) => toggle(list, e.target.checked)}
@@ -233,7 +241,7 @@ function ChooseEntries({ file, onClose }: { file: ImportFile; onClose: () => voi
                 onChange={(e) => toggle([x], e.target.checked)}
                 label={
                   <span className={s.item}>
-                    {x.site || 'без сайта'}{' '}
+                    {x.site || t('без сайта')}{' '}
                     <Text size="s" tone="muted">
                       {[x.login, x.note, x.part !== null && file.parts[x.part].scope !== 'personal' && partTitle(file.parts[x.part]).toLowerCase()]
                         .filter(Boolean)
@@ -246,16 +254,16 @@ function ChooseEntries({ file, onClose }: { file: ImportFile; onClose: () => voi
           </div>
         </>
       ) : (
-        <Text data-role="import-nothing">Новых записей в файле нет.</Text>
+        <Text data-role="import-nothing">{t('Новых записей в файле нет.')}</Text>
       )}
       {cut > 0 && (
         <Text size="s" tone="danger">
-          Слишком длинные, обрежутся до 10 000 знаков в поле и 32 полей: {cut}.
+          {t('Слишком длинные, обрежутся до 10 000 знаков в поле и 32 полей: {cut}.', { cut })}
         </Text>
       )}
       {!copy && (
         <Text size="s" tone="danger">
-          После загрузки удалите файл CSV, и из корзины тоже: пароли в нём открытым текстом.
+          {t('После загрузки удалите файл CSV, и из корзины тоже: пароли в нём открытым текстом.')}
         </Text>
       )}
       {error && (
@@ -265,10 +273,10 @@ function ChooseEntries({ file, onClose }: { file: ImportFile; onClose: () => voi
       )}
       <DialogActions>
         <Button variant="ghost" disabled={busy} onClick={onClose}>
-          Отмена
+          {t('Отмена')}
         </Button>
         <Button variant="primary" disabled={busy || picked.length === 0} onClick={load} data-role="import-load">
-          {busy ? 'Загружаем…' : `Загрузить ${picked.length}`}
+          {busy ? t('Загружаем…') : t('Загрузить {count}', { count: picked.length })}
         </Button>
       </DialogActions>
     </Dialog>

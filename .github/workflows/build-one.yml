@@ -51,6 +51,7 @@ jobs:
       - name: Окно
         run: |
           npx tsc -p renderer/tsconfig.json
+          node scripts/i18n.mjs
           npx vite build
       - name: Ядро и Bare
         run: node scripts/prepare.js

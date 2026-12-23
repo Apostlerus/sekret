@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { isTotp, parseTotp, siteUrl, totpCode } from '@/entities/entry'
 import { api, type Entry } from '@/shared/api'
+import { t } from '@/shared/i18n'
 import { mod, useCopy, useCopySecret } from '@/shared/lib'
 import { useToast } from '@/shared/ui'
 
@@ -20,15 +21,15 @@ export function useRowKeys(shown: Entry[], query: string) {
   const act = (e: Entry, ev: KeyboardEvent) => {
     if (mod(ev)) {
       const url = siteUrl(e.site)
-      return url ? void api.openSite(url).catch((err) => toast(String(err))) : toast('У записи не адрес сайта')
+      return url ? void api.openSite(url).catch((err) => toast(String(err))) : toast(t('У записи не адрес сайта'))
     }
-    if (ev.shiftKey) return e.login ? void copy(e.login, 'Логин') : toast('У записи нет логина')
+    if (ev.shiftKey) return e.login ? void copy(e.login, t('Логин')) : toast(t('У записи нет логина'))
     if (ev.altKey) {
       const field = e.fields.find(isTotp)
       const totp = field && parseTotp(field.value)
-      return totp ? void copySecret(totpCode(totp, Date.now()), 'Код 2FA') : toast('У записи нет кода 2FA')
+      return totp ? void copySecret(totpCode(totp, Date.now()), t('Код 2FA')) : toast(t('У записи нет кода 2FA'))
     }
-    return e.password ? void copySecret(e.password, 'Пароль') : toast('У записи нет пароля')
+    return e.password ? void copySecret(e.password, t('Пароль')) : toast(t('У записи нет пароля'))
   }
 
   const run = (ev: KeyboardEvent) => {

@@ -41,6 +41,8 @@ for (const { platform, suffix, optional } of KINDS) {
   platforms[platform] = { signature, url: `https://github.com/${repo}/releases/download/${tag}/${encodeURIComponent(file.name)}` }
 }
 
-const latest = { version: tag.slice(1), notes: release.body || '', pub_date: new Date().toISOString(), platforms }
+// Описание — на двух языках через черту (scripts/release.js). notes читают все версии, notes_en — с 0.0.35
+const [notes, notesEn = ''] = (release.body || '').split(/\r?\n-{3,}\r?\n\s*\*\*English\*\*\s*/).map((s) => s.trim())
+const latest = { version: tag.slice(1), notes, ...(notesEn && { notes_en: notesEn }), pub_date: new Date().toISOString(), platforms }
 fs.writeFileSync('latest.json', JSON.stringify(latest, null, 2))
 console.log('latest.json: ' + Object.keys(platforms).join(', '))

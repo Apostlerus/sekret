@@ -1,8 +1,8 @@
 import type { EntryVersion } from '@/shared/api'
+import { dateTime, t } from '@/shared/i18n'
 import { isTotp } from './totp'
 
-export const when = (at?: number) =>
-  at ? new Date(at).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 'дата неизвестна'
+export const when = (at?: number) => (at ? dateTime(at) : t('дата неизвестна'))
 
 // Чем версия отличается от предыдущей: «пароль», «логин и комментарий». prev нет — запись только создана
 export function changes(now: EntryVersion, prev?: EntryVersion) {
@@ -15,11 +15,11 @@ export function changes(now: EntryVersion, prev?: EntryVersion) {
       .join()
   const where = (v: EntryVersion) => v.site || v.title
   return [
-    now.password !== prev.password && 'пароль',
-    now.login !== prev.login && 'логин',
-    where(now) !== where(prev) && 'сайт',
-    now.note !== prev.note && 'комментарий',
-    codes(now) !== codes(prev) && 'код 2FA',
-    fields(now) !== fields(prev) && 'свои поля'
+    now.password !== prev.password && t('пароль'),
+    now.login !== prev.login && t('логин'),
+    where(now) !== where(prev) && t('сайт'),
+    now.note !== prev.note && t('комментарий'),
+    codes(now) !== codes(prev) && t('код 2FA'),
+    fields(now) !== fields(prev) && t('свои поля')
   ].filter((x): x is string => !!x)
 }

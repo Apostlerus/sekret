@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '@/shared/api'
+import { t } from '@/shared/i18n'
 import { readQrFrame } from '@/shared/lib'
 import { Button, Dialog, DialogActions, Text } from '@/shared/ui'
 import { inviteFrom } from '../model/code'
@@ -7,10 +8,10 @@ import s from './Invite.module.css'
 
 const why = (e: unknown) => {
   const name = e instanceof DOMException ? e.name : ''
-  if (name === 'NotAllowedError') return 'Нет разрешения на камеру. Его можно дать в настройках системы или вставить снимок QR-кода'
-  if (name === 'NotFoundError') return 'Камеры на этом компьютере не нашлось. Вставьте снимок QR-кода или сам код'
-  if (name === 'NotReadableError') return 'Камеру занимает другая программа'
-  return 'Камера не открылась. Вставьте снимок QR-кода или сам код'
+  if (name === 'NotAllowedError') return t('Нет разрешения на камеру. Его можно дать в настройках системы или вставить снимок QR-кода')
+  if (name === 'NotFoundError') return t('Камеры на этом компьютере не нашлось. Вставьте снимок QR-кода или сам код')
+  if (name === 'NotReadableError') return t('Камеру занимает другая программа')
+  return t('Камера не открылась. Вставьте снимок QR-кода или сам код')
 }
 
 // Камера смотрит на QR-код на соседнем экране. Кадры разбираются здесь и нигде не хранятся; закрыли окошко или убрали
@@ -56,7 +57,7 @@ export function CameraDialog({ onCode, onClose }: { onCode: (code: string) => vo
   }, [])
 
   return (
-    <Dialog title="QR-код с другого экрана" onClose={onClose}>
+    <Dialog title={t('QR-код с другого экрана')} onClose={onClose}>
       {error ? (
         <Text tone="danger" data-role="camera-error">
           {error}
@@ -65,13 +66,13 @@ export function CameraDialog({ onCode, onClose }: { onCode: (code: string) => vo
         <>
           <video ref={video} className={s.video} muted playsInline data-role="camera" />
           <Text tone="muted" size="s">
-            {foreign ? 'Это другой QR-код, не приглашение.' : 'Поднесите экран с QR-кодом к камере: код прочтётся сам.'}
+            {foreign ? t('Это другой QR-код, не приглашение.') : t('Поднесите экран с QR-кодом к камере: код прочтётся сам.')}
           </Text>
         </>
       )}
       <DialogActions>
         <Button variant="ghost" onClick={onClose}>
-          Закрыть
+          {t('Закрыть')}
         </Button>
       </DialogActions>
     </Dialog>

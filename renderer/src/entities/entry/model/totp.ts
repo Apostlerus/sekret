@@ -5,6 +5,7 @@ import { hmac } from '@noble/hashes/hmac.js'
 import { sha1 } from '@noble/hashes/legacy.js'
 import { sha256, sha512 } from '@noble/hashes/sha2.js'
 import type { Field } from '@/shared/api'
+import { t } from '@/shared/i18n'
 
 const HASHES = { SHA1: sha1, SHA256: sha256, SHA512: sha512 }
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
@@ -53,10 +54,10 @@ export function parseTotp(link: string): Totp | null {
 export function toTotpLink(text: string): string {
   const value = text.trim()
   if (/^otpauth-migration:/i.test(value))
-    throw 'Это перенос сразу нескольких кодов из Google Authenticator. Нужен QR-код или ключ одного сайта: его показывает сам сайт в настройках входа'
-  if (/^otpauth:\/\/hotp\//i.test(value)) throw 'Это коды по счётчику (HOTP), а Секретница умеет только коды по времени'
+    throw t('Это перенос сразу нескольких кодов из Google Authenticator. Нужен QR-код или ключ одного сайта: его показывает сам сайт в настройках входа')
+  if (/^otpauth:\/\/hotp\//i.test(value)) throw t('Это коды по счётчику (HOTP), а Секретница умеет только коды по времени')
   const link = LINK.test(value) ? value : 'otpauth://totp/?secret=' + value.replace(/[\s-]/g, '').replace(/=+$/, '').toUpperCase()
-  if (!parseTotp(link)) throw 'Ключ 2FA не распознан: нужен ключ из букв и цифр 2–7, ссылка otpauth:// или снимок QR-кода'
+  if (!parseTotp(link)) throw t('Ключ 2FA не распознан: нужен ключ из букв и цифр 2–7, ссылка otpauth:// или снимок QR-кода')
   return link
 }
 

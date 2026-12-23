@@ -8,6 +8,7 @@ import { SkinPicker } from '@/features/switch-skin'
 import { isAdmin } from '@/entities/member'
 import { usePickVault } from '@/entities/vault'
 import { api } from '@/shared/api'
+import { currentLang, LANGS, plural, t, setLang, type Lang } from '@/shared/i18n'
 import { CLEAR_AFTER_OPTIONS, clearAfterSeconds, LOCK_AFTER_OPTIONS, lockAfterMinutes, setClearAfterSeconds, setLockAfterMinutes } from '@/shared/lib'
 import { Button, Checkbox, Dialog, Heading, IconButton, Select, SettingsIcon, Tabs, Text } from '@/shared/ui'
 import { Hotkeys } from './Hotkeys'
@@ -23,10 +24,10 @@ export function SettingsButton({ labeled = false, unlocked = false, admin = fals
     <>
       {labeled ? (
         <Button icon={<SettingsIcon />} onClick={() => setOpen(true)} data-role="settings">
-          Настройки
+          {t('Настройки')}
         </Button>
       ) : (
-        <IconButton label="Настройки" onClick={() => setOpen(true)} data-role="settings">
+        <IconButton label={t('Настройки')} onClick={() => setOpen(true)} data-role="settings">
           <SettingsIcon />
         </IconButton>
       )}
@@ -40,12 +41,12 @@ type SettingsTab = 'look' | 'safety' | 'keys' | 'devices' | 'admin' | 'about'
 function SettingsDialog({ unlocked, admin, onClose }: { unlocked: boolean; admin: boolean; onClose: () => void }) {
   const [tab, setTab] = useState<SettingsTab>('look')
   const tabs: { value: SettingsTab; label: string }[] = [
-    { value: 'look', label: 'Вид' },
-    { value: 'safety', label: 'Безопасность' },
-    { value: 'keys', label: 'Клавиши' },
-    ...(unlocked ? [{ value: 'devices' as const, label: 'Устройства' }] : []),
-    ...(admin ? [{ value: 'admin' as const, label: 'Админ' }] : []),
-    { value: 'about', label: 'О программе' }
+    { value: 'look', label: t('Вид') },
+    { value: 'safety', label: t('Безопасность') },
+    { value: 'keys', label: t('Клавиши') },
+    ...(unlocked ? [{ value: 'devices' as const, label: t('Устройства') }] : []),
+    ...(admin ? [{ value: 'admin' as const, label: t('Админ') }] : []),
+    { value: 'about', label: t('О программе') }
   ]
   const [version, setVersion] = useState<string>()
   useEffect(() => {
@@ -55,12 +56,13 @@ function SettingsDialog({ unlocked, admin, onClose }: { unlocked: boolean; admin
     )
   }, [])
   return (
-    <Dialog title="Настройки" onClose={onClose} wide>
-      <Tabs label="Разделы настроек" value={tab} onChange={setTab} tabs={tabs} />
+    <Dialog title={t('Настройки')} onClose={onClose} wide>
+      <Tabs label={t('Разделы настроек')} value={tab} onChange={setTab} tabs={tabs} />
       <div className={s.panel}>
         {tab === 'look' && (
           <>
-            <Section title="Скин">
+            <Language />
+            <Section title={t('Скин')}>
               <SkinPicker />
             </Section>
             <CloseToTray />
@@ -68,14 +70,14 @@ function SettingsDialog({ unlocked, admin, onClose }: { unlocked: boolean; admin
         )}
         {tab === 'safety' && (
           <>
-            <Section title="Блокировка" hint="После простоя сундук запирается, нужен пин-код">
+            <Section title={t('Блокировка')} hint={t('После простоя сундук запирается, нужен пин-код')}>
               <LockAfter />
             </Section>
-            <Section title="Буфер обмена" hint="Скопированный пароль стирается сам">
+            <Section title={t('Буфер обмена')} hint={t('Скопированный пароль стирается сам')}>
               <ClearAfter />
             </Section>
             {unlocked && (
-              <Section title="Пин-код" hint="Только для этого устройства">
+              <Section title={t('Пин-код')} hint={t('Только для этого устройства')}>
                 <ChangePin />
                 <DeviceNote />
               </Section>
@@ -83,19 +85,20 @@ function SettingsDialog({ unlocked, admin, onClose }: { unlocked: boolean; admin
           </>
         )}
         {tab === 'keys' && (
-          <Section title="Клавиши">
+          <Section title={t('Клавиши')}>
             <Hotkeys />
           </Section>
         )}
         {tab === 'devices' && (
           <>
-            <Section title="Мои устройства" hint="Личные записи на всех ваших компьютерах">
+            <Section title={t('Мои устройства')} hint={t('Личные записи на всех ваших компьютерах')}>
               <OwnDevices />
             </Section>
-            <Section title="Копия и перенос" hint="На случай, если компьютер сломается">
+            <Section title={t('Копия и перенос')} hint={t('На случай, если компьютер сломается')}>
               <Text tone="muted" size="s">
-                Копия — зашифрованный файл с записями, она открывается на любом компьютере. Личные записи есть только на ваших устройствах: если устройство
-                одно, без копии их не вернуть.
+                {t(
+                  'Копия — зашифрованный файл с записями, она открывается на любом компьютере. Личные записи есть только на ваших устройствах: если устройство одно, без копии их не вернуть.'
+                )}
               </Text>
               <div className={s.row}>
                 <ExportCopy />
@@ -106,9 +109,9 @@ function SettingsDialog({ unlocked, admin, onClose }: { unlocked: boolean; admin
         )}
         {tab === 'admin' && <AdminSections />}
         {tab === 'about' && (
-          <Section title="Секретница" hint={version && `версия ${version}`}>
+          <Section title={t('Секретница')} hint={version && t('версия {version}', { version })}>
             <Text tone="muted" size="s">
-              Обновления приходят с GitHub: программа проверяет их раз в 15 минут, ставятся по кнопке «Обновить» над списком.
+              {t('Обновления приходят с GitHub: программа проверяет их раз в 15 минут, ставятся по кнопке «Обновить» над списком.')}
             </Text>
             <CheckUpdates />
           </Section>
@@ -125,14 +128,14 @@ function AdminSections() {
   return (
     <>
       {pick && (
-        <Section title="Права админа" hint="У каждого сундука свои лист и срок">
+        <Section title={t('Права админа')} hint={t('У каждого сундука свои лист и срок')}>
           {pick}
         </Section>
       )}
-      <Section title="Лист восстановления" hint="На случай, если компьютер сломается">
+      <Section title={t('Лист восстановления')} hint={t('На случай, если компьютер сломается')}>
         <RecoverySheet key={vault.scope} vault={vault} />
       </Section>
-      <Section title="Передача прав админа" hint="На случай, если вы пропадёте">
+      <Section title={t('Передача прав админа')} hint={t('На случай, если вы пропадёте')}>
         <HandoverTerm vault={vault} />
       </Section>
     </>
@@ -150,14 +153,14 @@ function CheckUpdates() {
       const u = await api.updateCheck()
       setResult(
         u.state === 'available'
-          ? `Есть версия ${u.version}: кнопка «Обновить» над списком`
+          ? t('Есть версия {version}: кнопка «Обновить» над списком', { version: u.version })
           : u.state === 'off'
-            ? 'В этом экземпляре обновления выключены'
+            ? t('В этом экземпляре обновления выключены')
             : u.state === 'loading' || u.state === 'installing'
-              ? 'Обновление уже ставится'
+              ? t('Обновление уже ставится')
               : u.checkError
-                ? 'Не получилось проверить: нет связи с GitHub'
-                : 'Новее версии нет'
+                ? t('Не получилось проверить: нет связи с GitHub')
+                : t('Новее версии нет')
       )
     } catch (e) {
       setResult(String(e))
@@ -168,7 +171,7 @@ function CheckUpdates() {
   return (
     <div className={s.row}>
       <Button disabled={busy} onClick={check} data-role="check-updates">
-        {busy ? 'Проверяем…' : 'Проверить обновления'}
+        {busy ? t('Проверяем…') : t('Проверить обновления')}
       </Button>
       {result && (
         <Text size="s" data-role="check-result">
@@ -179,13 +182,27 @@ function CheckUpdates() {
   )
 }
 
-const minutes = (n: number) => (n === 1 ? '1 минуту' : `${n} минут`)
+const minutes = (n: number) => plural(n, 'минуту', 'минуты', 'минут')
+
+function Language() {
+  return (
+    <div className={s.row}>
+      <Heading level={3}>{t('Язык · Language')}</Heading>
+      <Select
+        name="lang"
+        value={currentLang()}
+        onChange={(e) => setLang(e.target.value as Lang)}
+        options={LANGS.map((l) => ({ value: l.id, label: l.title }))}
+      />
+    </div>
+  )
+}
 
 function LockAfter() {
   const [value, setValue] = useState(lockAfterMinutes())
   return (
     <div className={s.row}>
-      <Text>Блокировать через</Text>
+      <Text>{t('Блокировать через')}</Text>
       <Select
         name="lockAfter"
         value={String(value)}
@@ -222,12 +239,12 @@ function CloseToTray() {
     }
   }
   return (
-    <Section title="Закрытие окна">
-      <Checkbox name="tray" checked={on} onChange={(e) => change(e.target.checked)} label="Крестик убирает в трей" />
+    <Section title={t('Закрытие окна')}>
+      <Checkbox name="tray" checked={on} onChange={(e) => change(e.target.checked)} label={t('Крестик убирает в трей')} />
       <Text tone="muted" size="s" data-role="tray-note">
         {on
-          ? 'Секретница запирается и остаётся у часов, записи продолжают приходить. Вернуть окно — щелчок по значку, закрыть совсем — «Выход» в его меню.'
-          : 'Крестик закрывает программу совсем.'}
+          ? t('Секретница запирается и остаётся у часов, записи продолжают приходить. Вернуть окно — щелчок по значку, закрыть совсем — «Выход» в его меню.')
+          : t('Крестик закрывает программу совсем.')}
       </Text>
       {error && (
         <Text tone="danger" size="s">
@@ -242,7 +259,7 @@ function ClearAfter() {
   const [value, setValue] = useState(clearAfterSeconds())
   return (
     <div className={s.row}>
-      <Text>Стирать через</Text>
+      <Text>{t('Стирать через')}</Text>
       <Select
         name="clearAfter"
         value={String(value)}
@@ -251,7 +268,7 @@ function ClearAfter() {
           setClearAfterSeconds(n)
           setValue(n)
         }}
-        options={CLEAR_AFTER_OPTIONS.map((o) => ({ value: String(o.seconds), label: o.label }))}
+        options={CLEAR_AFTER_OPTIONS.map((o) => ({ value: String(o.seconds), label: t(o.label) }))}
       />
     </div>
   )
@@ -270,8 +287,8 @@ function DeviceNote() {
   return (
     <Text tone="muted" size="s" data-role="device-note">
       {bound
-        ? 'Второй ключ лежит в хранилище ключей системы: скопированную папку без этого компьютера не открыть, даже зная пин-код.'
-        : 'Хранилища ключей в системе не нашлось, от подбора по копии файлов защищает только пин-код. Возьмите не меньше 8 случайных букв и цифр.'}
+        ? t('Второй ключ лежит в хранилище ключей системы: скопированную папку без этого компьютера не открыть, даже зная пин-код.')
+        : t('Хранилища ключей в системе не нашлось, от подбора по копии файлов защищает только пин-код. Возьмите не меньше 8 случайных букв и цифр.')}
     </Text>
   )
 }

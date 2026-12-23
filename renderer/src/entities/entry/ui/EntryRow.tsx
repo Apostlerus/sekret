@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { Entry } from '@/shared/api'
+import { t } from '@/shared/i18n'
 import { ChevronIcon, IconButton, StarIcon, Text } from '@/shared/ui'
 import { entryNote } from '../model/site'
 import { when } from '../model/version'
@@ -36,7 +37,7 @@ export function EntryRow({
   useEffect(() => {
     if (selected) row.current?.scrollIntoView({ block: 'nearest' })
   }, [selected])
-  const note = entry.trashed ? `удалено ${when(entry.trashed.at)}` : entryNote(entry)
+  const note = entry.trashed ? t('удалено {when}', { when: when(entry.trashed.at) }) : entryNote(entry)
   const under = [where, note].filter(Boolean).join(' · ')
   return (
     <div
@@ -54,7 +55,7 @@ export function EntryRow({
         <div className={s.name}>
           {site}
           {entry.star && (
-            <span className={s.star} title="В избранном">
+            <span className={s.star} title={t('В избранном')}>
               <StarIcon filled />
             </span>
           )}
@@ -71,7 +72,7 @@ export function EntryRow({
       <div className={s.actions}>
         {actions ?? (
           <span className={s.open}>
-            <IconButton label="Открыть запись" size="s" onClick={onOpen} data-role="entry-open">
+            <IconButton label={t('Открыть запись')} size="s" onClick={onOpen} data-role="entry-open">
               <ChevronIcon />
             </IconButton>
           </span>

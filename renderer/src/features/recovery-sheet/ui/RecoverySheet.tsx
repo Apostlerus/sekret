@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useVault, type Vault } from '@/entities/vault'
 import { api } from '@/shared/api'
+import { locale, t } from '@/shared/i18n'
 import { useHoldLock } from '@/shared/lib'
 import { Button, Dialog, DialogActions, KeyIcon, Text, useToast } from '@/shared/ui'
 import s from './RecoverySheet.module.css'
@@ -26,26 +27,27 @@ export function RecoverySheet({ vault }: { vault: Vault }) {
   return (
     <>
       <Text tone="muted" size="s">
-        24 слова на бумаге. Если этот компьютер сломается или забудется пин-код, по ним вы снова станете админом на другом компьютере. Нужно, чтобы в этот
-        момент был в сети хотя бы один участник: записи придут от него. Личные записи лист не возвращает.
+        {t(
+          '24 слова на бумаге. Если этот компьютер сломается или забудется пин-код, по ним вы снова станете админом на другом компьютере. Нужно, чтобы в этот момент был в сети хотя бы один участник: записи придут от него. Личные записи лист не возвращает.'
+        )}
       </Text>
       <div className={s.row}>
         <Button icon={<KeyIcon />} onClick={() => (has ? setAsking(true) : void create())} data-role="sheet-create">
-          {has ? 'Сделать новый лист' : 'Сделать лист'}
+          {has ? t('Сделать новый лист') : t('Сделать лист')}
         </Button>
         <Text size="s" tone={has ? 'muted' : 'danger'} data-role="sheet-state">
-          {has ? 'лист сделан' : 'листа ещё нет'}
+          {has ? t('лист сделан') : t('листа ещё нет')}
         </Text>
       </div>
       {asking && (
-        <Dialog title="Сделать новый лист?" onClose={() => setAsking(false)}>
-          <Text>Прежний лист перестанет действовать: его можно будет выбросить.</Text>
+        <Dialog title={t('Сделать новый лист?')} onClose={() => setAsking(false)}>
+          <Text>{t('Прежний лист перестанет действовать: его можно будет выбросить.')}</Text>
           <DialogActions>
             <Button variant="ghost" onClick={() => setAsking(false)}>
-              Отмена
+              {t('Отмена')}
             </Button>
             <Button variant="primary" onClick={create} data-role="sheet-replace">
-              Сделать новый
+              {t('Сделать новый')}
             </Button>
           </DialogActions>
         </Dialog>
@@ -59,10 +61,10 @@ function Sheet({ words, of, onClose }: { words: string[]; of: string; onClose: (
   useHoldLock()
   // Щелчок мимо и Esc лист не закрывают: второй раз эти слова не показать
   return (
-    <Dialog title={of ? `Лист восстановления: «${of}»` : 'Лист восстановления Секретницы'} onClose={() => {}} wide>
+    <Dialog title={of ? t('Лист восстановления: «{of}»', { of }) : t('Лист восстановления Секретницы')} onClose={() => {}} wide>
       <div className={s.sheet} data-role="sheet">
         <Text className={s.printTitle}>
-          Лист восстановления Секретницы{of && `, сундук «${of}»`}, {new Date().toLocaleDateString('ru-RU')}
+          {t('Лист восстановления Секретницы{of}, {date}', { of: of && t(', сундук «{of}»', { of }), date: new Date().toLocaleDateString(locale()) })}
         </Text>
         <ol className={s.words} data-role="sheet-words">
           {words.map((w, i) => (
@@ -70,19 +72,23 @@ function Sheet({ words, of, onClose }: { words: string[]; of: string; onClose: (
           ))}
         </ol>
         <Text size="s">
-          Как пользоваться: установите Секретницу на новый компьютер и на первом экране выберите «Восстановить по листу»
-          {of && ' (если она там уже есть — меню «⋯», «Сундуки»)'}. Кто-то из участников должен быть в сети.
+          {t(
+            'Как пользоваться: установите Секретницу на новый компьютер и на первом экране выберите «Восстановить по листу»{of}. Кто-то из участников должен быть в сети.',
+            { of: of && t(' (если она там уже есть — меню «⋯», «Сундуки»)') }
+          )}
         </Text>
       </div>
       <Text size="s" tone="danger">
-        Кто прочитает лист, тот сможет стать админом. Храните его там же, где важные бумаги, не фотографируйте и не пересылайте. Слова показываются один раз.
+        {t(
+          'Кто прочитает лист, тот сможет стать админом. Храните его там же, где важные бумаги, не фотографируйте и не пересылайте. Слова показываются один раз.'
+        )}
       </Text>
       <DialogActions>
         <Button onClick={() => window.print()} data-role="sheet-print">
-          Напечатать
+          {t('Напечатать')}
         </Button>
         <Button variant="primary" onClick={onClose} data-role="sheet-done">
-          Слова на бумаге, закрыть
+          {t('Слова на бумаге, закрыть')}
         </Button>
       </DialogActions>
     </Dialog>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { InviteField } from '@/entities/invite'
 import { isOpen, useVault, type Vault } from '@/entities/vault'
 import { api } from '@/shared/api'
+import { t, tr } from '@/shared/i18n'
 import { Banner, Button, Input, Text, useToast } from '@/shared/ui'
 import s from './RevokedBanner.module.css'
 
@@ -34,7 +35,7 @@ function VaultNotice({ vault, where }: { vault: Vault; where: string }) {
   // Первый сундук не убирают: без него Секретницы на компьютере нет
   const remove = (label: string) =>
     vault.scope !== 'shared' && (
-      <Button variant="ghost" disabled={busy} onClick={() => act(() => api.vaultRemove(vault.scope), 'Сундук убран')} data-role="vault-drop">
+      <Button variant="ghost" disabled={busy} onClick={() => act(() => api.vaultRemove(vault.scope), t('Сундук убран'))} data-role="vault-drop">
         {label}
       </Button>
     )
@@ -42,8 +43,8 @@ function VaultNotice({ vault, where }: { vault: Vault; where: string }) {
   if (vault.broken)
     return (
       <div data-role="vault-notice">
-        <Banner tone="danger" title={`Сундук${where} не открылся`}>
-          <Text size="s">Остальное работает. Перезапустите Секретницу.</Text>
+        <Banner tone="danger" title={t('Сундук{where} не открылся', { where })}>
+          <Text size="s">{t('Остальное работает. Перезапустите Секретницу.')}</Text>
         </Banner>
       </div>
     )
@@ -53,22 +54,22 @@ function VaultNotice({ vault, where }: { vault: Vault; where: string }) {
         <Banner
           title={
             vault.rejected
-              ? 'Вход не удался'
+              ? t('Вход не удался')
               : vault.own
-                ? `Сундук${where} едет с другого вашего компьютера`
+                ? t('Сундук{where} едет с другого вашего компьютера', { where })
                 : vault.recovering
-                  ? 'Ищем участников сундука'
-                  : 'Ждём, пока вас пустят'
+                  ? t('Ищем участников сундука')
+                  : t('Ждём, пока вас пустят')
           }
-          action={!vault.own && remove(vault.rejected ? 'Понятно' : 'Отменить')}
+          action={!vault.own && remove(vault.rejected ? t('Понятно') : t('Отменить'))}
         >
           <Text size="s" tone={vault.rejected ? 'danger' : 'default'}>
-            {vault.rejected ||
+            {(vault.rejected && tr(vault.rejected)) ||
               (vault.own
-                ? 'Подтверждать ничего не нужно: откройте Секретницу на том компьютере, где он уже есть.'
+                ? t('Подтверждать ничего не нужно: откройте Секретницу на том компьютере, где он уже есть.')
                 : vault.recovering
-                  ? 'Слова приняты. Осталось, чтобы кто-нибудь из участников открыл Секретницу.'
-                  : `Попросите пригласившего нажать «Пустить» у «${vault.name || 'новое устройство'}».`)}
+                  ? t('Слова приняты. Осталось, чтобы кто-нибудь из участников открыл Секретницу.')
+                  : t('Попросите пригласившего нажать «Пустить» у «{name}».', { name: vault.name || t('новое устройство') }))}
           </Text>
         </Banner>
       </div>
@@ -81,31 +82,32 @@ function VaultNotice({ vault, where }: { vault: Vault; where: string }) {
         title={
           vault.revoked
             ? where
-              ? `Доступ к сундуку${where} отозван`
-              : 'Доступ к общему сундуку отозван'
+              ? t('Доступ к сундуку{where} отозван', { where })
+              : t('Доступ к общему сундуку отозван')
             : where
-              ? `Сундук${where} переехал без вас`
-              : 'Общий сундук переехал без вас'
+              ? t('Сундук{where} переехал без вас', { where })
+              : t('Общий сундук переехал без вас')
         }
-        action={remove('Убрать')}
+        action={remove(t('Убрать'))}
       >
         <Text size="s">
-          {vault.revoked
-            ? 'Его записи стёрты с этого устройства. Личные записи на месте.'
-            : 'Пока устройство было не в сети, сундук переехал в новую базу, а ключа для этого устройства там нет. Личные записи на месте.'}{' '}
-          Чтобы вернуться, попросите новое приглашение.
+          {t('{text} Чтобы вернуться, попросите новое приглашение.', {
+            text: vault.revoked
+              ? t('Его записи стёрты с этого устройства. Личные записи на месте.')
+              : t('Пока устройство было не в сети, сундук переехал в новую базу, а ключа для этого устройства там нет. Личные записи на месте.')
+          })}
         </Text>
         <form
           className={s.form}
           onSubmit={(e) => {
             e.preventDefault()
-            void act(() => api.rejoin(vault.scope, code.trim(), name.trim()), 'Заявка отправлена: ждём, пока вас пустят')
+            void act(() => api.rejoin(vault.scope, code.trim(), name.trim()), t('Заявка отправлена: ждём, пока вас пустят'))
           }}
         >
-          <InviteField name="rejoinCode" placeholder="Код приглашения" value={code} onChange={setCode} />
-          <Input name="rejoinName" placeholder="Ваше имя: «Мария, ноутбук»" value={name} onChange={(e) => setName(e.target.value)} />
+          <InviteField name="rejoinCode" placeholder={t('Код приглашения')} value={code} onChange={setCode} />
+          <Input name="rejoinName" placeholder={t('Ваше имя: «Мария, ноутбук»')} value={name} onChange={(e) => setName(e.target.value)} />
           <Button type="submit" variant="primary" disabled={busy || !code.trim()} data-role="rejoin">
-            Войти
+            {t('Войти')}
           </Button>
         </form>
       </Banner>

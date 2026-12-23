@@ -2,10 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { changes, entryName, when } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
 import { api, type Entry, type EntryVersion } from '@/shared/api'
+import { t } from '@/shared/i18n'
 import { Banner, Button, Dialog, RestoreIcon, Text, useToast } from '@/shared/ui'
 import s from './EntryHistory.module.css'
 
-const author = (v: Pick<Entry, 'who' | 'by'>) => v.who || 'устройство ' + v.by
+const author = (v: Pick<Entry, 'who' | 'by'>) => v.who || t('устройство ') + v.by
 
 // «версия 7 · Иван» в строке записи: по щелчку открывает историю. show — содержимое версии (пароль под точками,
 // копирование щелчком), его собирает доска; mayWrite — можно ли возвращать версии
@@ -13,8 +14,8 @@ export function HistoryButton({ entry, mayWrite, show }: { entry: Entry; mayWrit
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" className={s.link} title="История записи" onClick={() => setOpen(true)} data-role="history">
-        версия {entry.version} · {entry.who || entry.by}
+      <button type="button" className={s.link} title={t('История записи')} onClick={() => setOpen(true)} data-role="history">
+        {t('версия {version} · {who}', { version: entry.version, who: entry.who || entry.by })}
       </button>
       {open && <HistoryDialog entry={entry} mayWrite={mayWrite} show={show} onClose={() => setOpen(false)} />}
     </>
@@ -29,8 +30,8 @@ export function ClashMark({ entry, mayWrite, show }: { entry: Entry; mayWrite: b
   return (
     <>
       {!!entry.lost?.length && (
-        <button type="button" className={s.clash} title="Одна правка перекрыла другую. Посмотреть обе" onClick={() => setOpen(true)} data-role="clash">
-          две правки сразу
+        <button type="button" className={s.clash} title={t('Одна правка перекрыла другую. Посмотреть обе')} onClick={() => setOpen(true)} data-role="clash">
+          {t('две правки сразу')}
         </button>
       )}
       {open && <HistoryDialog entry={entry} mayWrite={mayWrite} show={show} onClose={() => setOpen(false)} />}
@@ -59,7 +60,7 @@ function HistoryDialog({ entry, mayWrite, show, onClose }: { entry: Entry; mayWr
         lost.map((x) => x.edit)
       )
       await refresh()
-      toast('Отметка снята')
+      toast(t('Отметка снята'))
     } catch (e) {
       toast(String(e))
     } finally {
@@ -72,7 +73,7 @@ function HistoryDialog({ entry, mayWrite, show, onClose }: { entry: Entry; mayWr
       await api.putBack(entry, v.version)
       await refresh()
       setOpened(null)
-      toast('Вернули версию ' + v.version)
+      toast(t('Вернули версию ') + v.version)
     } catch (e) {
       toast(String(e))
     } finally {
@@ -82,22 +83,28 @@ function HistoryDialog({ entry, mayWrite, show, onClose }: { entry: Entry; mayWr
 
   const first = versions?.at(-1)
   return (
-    <Dialog title={'История: ' + entryName(entry)} onClose={onClose} wide>
+    <Dialog title={t('История: ') + entryName(entry)} onClose={onClose} wide>
       {lost.length > 0 && (
         <Banner
           tone="danger"
-          title="Запись меняли одновременно"
+          title={t('Запись меняли одновременно')}
           action={
             mayWrite && (
               <Button disabled={busy} onClick={keep} data-role="clash-keep">
-                Оставить как есть
+                {t('Оставить как есть')}
               </Button>
             )
           }
         >
           <Text size="s" data-role="clash-note">
-            Действует версия {entry.version} ({author(entry)}). Она перекрыла {lost.map((x) => `версию ${x.version} (${x.who})`).join(', ')}. Откройте обе и
-            сравните: нужную верните, а если важны обе правки, перенесите недостающее через «Изменить» и снимите отметку здесь.
+            {t(
+              'Действует версия {version} ({who}). Она перекрыла {lost}. Откройте обе и сравните: нужную верните, а если важны обе правки, перенесите недостающее через «Изменить» и снимите отметку здесь.',
+              {
+                version: entry.version,
+                who: author(entry),
+                lost: lost.map((x) => t('версию {version} ({who})', { version: x.version, who: x.who })).join(', ')
+              }
+            )}
           </Text>
         </Banner>
       )}
@@ -110,22 +117,27 @@ function HistoryDialog({ entry, mayWrite, show, onClose }: { entry: Entry; mayWr
               <div className={s.head}>
                 <div className={s.what}>
                   <Text>
-                    Версия {v.version}
-                    {i === 0 ? ', нынешняя' : ''}
-                    {lost.some((x) => x.version === v.version) && <Text tone="danger"> · перекрыта</Text>}
+                    {i === 0 ? t('Версия {version}, нынешняя', { version: v.version }) : t('Версия {version}', { version: v.version })}
+                    {lost.some((x) => x.version === v.version) && <Text tone="danger">{t(' · перекрыта')}</Text>}
                   </Text>
                   <Text tone="muted" size="s" data-role="history-what">
                     {author(v)}, {when(v.at)}
-                    {v.back ? ` · возврат версии ${v.back}` : what.length > 0 ? ' · ' + what.join(', ') : created && v.version === 1 ? ' · создана' : ''}
+                    {v.back
+                      ? t(' · возврат версии {back}', { back: v.back })
+                      : what.length > 0
+                        ? ' · ' + what.join(', ')
+                        : created && v.version === 1
+                          ? t(' · создана')
+                          : ''}
                   </Text>
                 </div>
                 <div className={s.actions}>
                   <Button size="s" variant="ghost" onClick={() => setOpened(opened === v.version ? null : v.version)} data-role="history-show">
-                    {opened === v.version ? 'Свернуть' : 'Открыть'}
+                    {opened === v.version ? t('Свернуть') : t('Открыть')}
                   </Button>
                   {i > 0 && mayWrite && (
                     <Button size="s" icon={<RestoreIcon />} disabled={busy} onClick={() => back(v)} data-role="history-back">
-                      Вернуть эту версию
+                      {t('Вернуть эту версию')}
                     </Button>
                   )}
                 </div>
@@ -136,8 +148,9 @@ function HistoryDialog({ entry, mayWrite, show, onClose }: { entry: Entry; mayWr
         })}
       </div>
       <Text tone="muted" size="s">
-        {first && first.version > 1 ? 'Более ранних версий нет: история хранится с версии Секретницы 0.0.20. ' : ''}
-        Возврат создаёт новую версию, остальные остаются на месте. Историю видят все, кто видит запись.
+        {t('{text}Возврат создаёт новую версию, остальные остаются на месте. Историю видят все, кто видит запись.', {
+          text: first && first.version > 1 ? t('Более ранних версий нет: история хранится с версии Секретницы 0.0.20. ') : ''
+        })}
       </Text>
     </Dialog>
   )

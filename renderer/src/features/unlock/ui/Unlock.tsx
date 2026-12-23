@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { pauseText, PinFields, pinProblem, wrongPinText } from '@/entities/pin'
 import { api, type VaultInfo } from '@/shared/api'
+import { t } from '@/shared/i18n'
 import { Button, Dialog, DialogActions, LockIcon, PasswordInput, Text, useToast } from '@/shared/ui'
 import s from './Unlock.module.css'
 
@@ -82,9 +83,9 @@ export function UnlockForm({ onUnlock, initialWait = 0 }: { onUnlock: (info: Vau
         void submit(pin)
       }}
     >
-      <PasswordInput autoFocus name="pin" placeholder="Пин-код" autoComplete="off" value={pin} readOnly={busy} onChange={(e) => change(e.target.value)} />
+      <PasswordInput autoFocus name="pin" placeholder={t('Пин-код')} autoComplete="off" value={pin} readOnly={busy} onChange={(e) => change(e.target.value)} />
       <Button type="submit" variant="primary" icon={<LockIcon />} disabled={busy || !!wait || pin.length === 0} data-role="unlock">
-        {wait ? `Подождите ${pauseText(wait)}` : busy ? 'Проверяем…' : 'Открыть'}
+        {wait ? t('Подождите {time}', { time: pauseText(wait) }) : busy ? t('Проверяем…') : t('Открыть')}
       </Button>
       {error && (
         <Text tone="danger" size="s" className={s.wide} data-role="pin-error">
@@ -121,7 +122,7 @@ export function SetPinForm({ onDone }: { onDone: (info: VaultInfo) => void }) {
     >
       <PinFields pin={pin} repeat={repeat} onPin={setPin} onRepeat={setRepeat} />
       <Button type="submit" variant="primary" icon={<LockIcon />} disabled={busy} data-role="set-pin">
-        Задать пин-код
+        {t('Задать пин-код')}
       </Button>
       {error && (
         <Text tone="danger" size="s" data-role="pin-error">
@@ -139,18 +140,19 @@ export function ForgotPin({ onReset }: { onReset: () => void }) {
   return (
     <>
       <Button size="s" variant="ghost" onClick={() => setOpen(true)} data-role="forgot">
-        Забыли пин-код?
+        {t('Забыли пин-код?')}
       </Button>
       {open && (
-        <Dialog title="Забыли пин-код" onClose={() => setOpen(false)}>
+        <Dialog title={t('Забыли пин-код')} onClose={() => setOpen(false)}>
           <Text>
-            Пин-код не восстановить: им зашифрован сундук на этом устройстве. Можно стереть сундук отсюда и войти заново по приглашению — общие записи вернутся
-            от команды.
+            {t(
+              'Пин-код не восстановить: им зашифрован сундук на этом устройстве. Можно стереть сундук отсюда и войти заново по приглашению — общие записи вернутся от команды.'
+            )}
           </Text>
-          <Text tone="danger">Личные записи этого устройства пропадут насовсем.</Text>
+          <Text tone="danger">{t('Личные записи этого устройства пропадут насовсем.')}</Text>
           <DialogActions>
             <Button variant="ghost" onClick={() => setOpen(false)}>
-              Отмена
+              {t('Отмена')}
             </Button>
             <Button
               variant="primary"
@@ -165,7 +167,7 @@ export function ForgotPin({ onReset }: { onReset: () => void }) {
                 }
               }}
             >
-              Стереть с этого устройства
+              {t('Стереть с этого устройства')}
             </Button>
           </DialogActions>
         </Dialog>

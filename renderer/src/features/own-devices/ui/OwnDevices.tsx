@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { InviteField, InviteQr } from '@/entities/invite'
 import { useVault } from '@/entities/vault'
 import { api, type OwnDevice } from '@/shared/api'
+import { dateTime, t, tr } from '@/shared/i18n'
 import { useCopy } from '@/shared/lib'
 import { Button, CopyIcon, Dialog, DialogActions, Input, PlusIcon, Text, useToast } from '@/shared/ui'
 import s from './OwnDevices.module.css'
@@ -40,12 +41,12 @@ export function OwnDevices() {
       <div className={s.column} data-role="device-joining">
         <Text tone={mine.joining.rejected ? 'danger' : 'default'}>
           {mine.joining.rejected
-            ? 'Подключиться не удалось. ' + mine.joining.rejected
-            : `Ждём другой компьютер: откройте на нём Секретницу и нажмите «Подключить» у «${mine.joining.name || 'новое устройство'}».`}
+            ? t('Подключиться не удалось. ') + tr(mine.joining.rejected)
+            : t('Ждём другой компьютер: откройте на нём Секретницу и нажмите «Подключить» у «{name}».', { name: mine.joining.name || t('новое устройство') })}
         </Text>
         <div className={s.actions}>
           <Button disabled={busy} onClick={() => act(api.deviceJoinCancel)} data-role="device-join-cancel">
-            {mine.joining.rejected ? 'Понятно' : 'Отменить'}
+            {mine.joining.rejected ? t('Понятно') : t('Отменить')}
           </Button>
         </div>
       </div>
@@ -54,23 +55,25 @@ export function OwnDevices() {
   return (
     <div className={s.column}>
       <Text tone="muted" size="s">
-        Личные записи видны на всех ваших компьютерах и больше нигде: у команды их нет. К вашим сундукам новый компьютер подключится сам, с вашими ролями.
+        {t(
+          'Личные записи видны на всех ваших компьютерах и больше нигде: у команды их нет. К вашим сундукам новый компьютер подключится сам, с вашими ролями.'
+        )}
       </Text>
       <div data-role="device-list">
         {devices.map((d) => (
           <div key={d.key} className={s.row} data-device={d.key}>
             <div className={s.who}>
               <Text truncate>
-                {d.name || 'без имени'}
-                {d.me ? ' (этот компьютер)' : ''}
+                {d.name || t('без имени')}
+                {d.me ? t(' (этот компьютер)') : ''}
               </Text>
               {(d.moving || !d.inShared || d.missing.length > 0) && (
                 <Text tone="muted" size="s">
                   {d.moving
-                    ? 'получит новый ключ, когда появится в сети'
+                    ? t('получит новый ключ, когда появится в сети')
                     : !d.inShared
-                      ? 'первого сундука этого компьютера на нём нет'
-                      : 'ещё не дошли сундуки: ' + d.missing.map((t) => `«${t || 'без названия'}»`).join(', ')}
+                      ? t('первого сундука этого компьютера на нём нет')
+                      : t('ещё не дошли сундуки: ') + d.missing.map((title) => `«${title || t('без названия')}»`).join(', ')}
                 </Text>
               )}
             </div>
@@ -78,7 +81,7 @@ export function OwnDevices() {
               <span />
             ) : (
               <Button variant="risky" onClick={() => setRemoving(d)} data-role="device-remove">
-                Отключить
+                {t('Отключить')}
               </Button>
             )}
           </div>
@@ -91,25 +94,26 @@ export function OwnDevices() {
           onClick={() => act(async () => setCode(await api.deviceInvite()))}
           data-role="device-add"
         >
-          Добавить компьютер
+          {t('Добавить компьютер')}
         </Button>
         {devices.length < 2 && (
           <Button variant="ghost" onClick={() => setJoining(true)} data-role="device-join-show">
-            У меня есть код
+            {t('У меня есть код')}
           </Button>
         )}
       </div>
       {code && <CodeDialog code={code} onClose={() => setCode(null)} />}
       {joining && <JoinDialog onClose={() => setJoining(false)} />}
       {removing && (
-        <Dialog title={'Отключить: ' + (removing.name || 'без имени')} onClose={() => setRemoving(null)}>
+        <Dialog title={t('Отключить: ') + (removing.name || t('без имени'))} onClose={() => setRemoving(null)}>
           <Text data-role="device-remove-warning">
-            Записи на нём сотрутся, как только он выйдет в сеть. Если компьютер украли, смените и сами пароли: всё, что на нём было, появится во вкладке «Что
-            сменить».
+            {t(
+              'Записи на нём сотрутся, как только он выйдет в сеть. Если компьютер украли, смените и сами пароли: всё, что на нём было, появится во вкладке «Что сменить».'
+            )}
           </Text>
           <DialogActions>
             <Button variant="ghost" onClick={() => setRemoving(null)}>
-              Отмена
+              {t('Отмена')}
             </Button>
             <Button
               variant="danger"
@@ -121,13 +125,15 @@ export function OwnDevices() {
                   const { ask } = await api.deviceRevoke(d.key)
                   toast(
                     ask.length > 0
-                      ? `От личных записей отключён. Из сундуков его отзовёт админ или помощник, скажите им: ${ask.map((t) => `«${t}»`).join(', ')}`
-                      : 'Компьютер отключён'
+                      ? t('От личных записей отключён. Из сундуков его отзовёт админ или помощник, скажите им: {ask}', {
+                          ask: ask.map((t) => `«${t}»`).join(', ')
+                        })
+                      : t('Компьютер отключён')
                   )
                 })
               }}
             >
-              Отключить
+              {t('Отключить')}
             </Button>
           </DialogActions>
         </Dialog>
@@ -139,28 +145,29 @@ export function OwnDevices() {
 function CodeDialog({ code, onClose }: { code: { code: string; expires: number }; onClose: () => void }) {
   const copy = useCopy()
   return (
-    <Dialog title="Добавить свой компьютер" onClose={onClose}>
+    <Dialog title={t('Добавить свой компьютер')} onClose={onClose}>
       <Text>
-        Поставьте Секретницу на новый компьютер, выберите «Есть приглашение» и введите этот код или наведите камеру на QR-код. Потом закройте здесь настройки и
-        нажмите «Подключить» над списком записей.
+        {t(
+          'Поставьте Секретницу на новый компьютер, выберите «Есть приглашение» и введите этот код или наведите камеру на QR-код. Потом закройте здесь настройки и нажмите «Подключить» над списком записей.'
+        )}
       </Text>
       <InviteQr code={code.code} />
       <Input mono readOnly value={code.code} name="deviceCode" onFocus={(e) => e.target.select()} />
       <Text tone="danger" size="s">
-        Код и QR только для вас: никому их не отправляйте и не показывайте, они ведут к личным записям.
+        {t('Код и QR только для вас: никому их не отправляйте и не показывайте, они ведут к личным записям.')}
       </Text>
       <Text tone="muted" size="s">
-        Если Секретница на том компьютере уже стоит, введите код в её «Настройках», на вкладке «Устройства», по кнопке «У меня есть код».
+        {t('Если Секретница на том компьютере уже стоит, введите код в её «Настройках», на вкладке «Устройства», по кнопке «У меня есть код».')}
       </Text>
       <Text tone="muted" size="s">
-        Действует до {new Date(code.expires).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}, один раз.
+        {t('Действует до {dateTime}, один раз.', { dateTime: dateTime(code.expires) })}
       </Text>
       <DialogActions>
         <Button variant="ghost" onClick={onClose} data-role="device-code-close">
-          Закрыть
+          {t('Закрыть')}
         </Button>
-        <Button variant="primary" icon={<CopyIcon />} onClick={() => copy(code.code, 'Код')} data-role="device-code-copy">
-          Скопировать
+        <Button variant="primary" icon={<CopyIcon />} onClick={() => copy(code.code, t('Код'))} data-role="device-code-copy">
+          {t('Скопировать')}
         </Button>
       </DialogActions>
     </Dialog>
@@ -186,7 +193,7 @@ function JoinDialog({ onClose }: { onClose: () => void }) {
     }
   }
   return (
-    <Dialog title="Подключить этот компьютер" onClose={onClose}>
+    <Dialog title={t('Подключить этот компьютер')} onClose={onClose}>
       <form
         className={s.column}
         onSubmit={(e) => {
@@ -194,10 +201,10 @@ function JoinDialog({ onClose }: { onClose: () => void }) {
           void join()
         }}
       >
-        <Text>На другом своём компьютере откройте «Настройки», вкладку «Устройства», и нажмите «Добавить компьютер». Код введите сюда.</Text>
-        <InviteField name="deviceJoinCode" placeholder="my-… или снимок QR (Ctrl+V)" value={code} onChange={setCode} autoFocus />
+        <Text>{t('На другом своём компьютере откройте «Настройки», вкладку «Устройства», и нажмите «Добавить компьютер». Код введите сюда.')}</Text>
+        <InviteField name="deviceJoinCode" placeholder={t('my-… или снимок QR (Ctrl+V)')} value={code} onChange={setCode} autoFocus />
         <Text tone="muted" size="s">
-          Личные записи двух компьютеров сложатся вместе, повторов не будет. Сундуки обоих компьютеров появятся на обоих.
+          {t('Личные записи двух компьютеров сложатся вместе, повторов не будет. Сундуки обоих компьютеров появятся на обоих.')}
         </Text>
         {error && (
           <Text tone="danger" size="s" data-role="device-join-error">
@@ -206,10 +213,10 @@ function JoinDialog({ onClose }: { onClose: () => void }) {
         )}
         <DialogActions>
           <Button variant="ghost" onClick={onClose}>
-            Отмена
+            {t('Отмена')}
           </Button>
           <Button type="submit" variant="primary" disabled={busy || !code.trim()} data-role="device-join">
-            Подключить
+            {t('Подключить')}
           </Button>
         </DialogActions>
       </form>

@@ -1,4 +1,5 @@
 import { useRef, useState, type ClipboardEvent } from 'react'
+import { t } from '@/shared/i18n'
 import { readQr } from '@/shared/lib'
 import { CameraIcon, IconButton, Input, QrIcon, useToast, type InputProps } from '@/shared/ui'
 import { CameraDialog } from './CameraDialog'
@@ -19,13 +20,13 @@ export function InviteField({
   const read = async (image: Blob) => {
     try {
       const text = await readQr(image)
-      if (!text) return toast('На картинке нет QR-кода или он слишком мелкий')
+      if (!text) return toast(t('На картинке нет QR-кода или он слишком мелкий'))
       const code = inviteFrom(text)
-      if (!code) return toast('В этом QR-коде не приглашение')
+      if (!code) return toast(t('В этом QR-коде не приглашение'))
       onChange(code)
-      toast('Код с картинки в поле')
+      toast(t('Код с картинки в поле'))
     } catch {
-      toast('Картинка не открылась')
+      toast(t('Картинка не открылась'))
     }
   }
   const paste = (e: ClipboardEvent) => {
@@ -40,11 +41,11 @@ export function InviteField({
       <Input mono {...rest} value={value} onChange={(e) => onChange(e.target.value)} />
       {/* Камеры у окна нет в Linux: там её не даёт встроенный браузер */}
       {!!navigator.mediaDevices?.getUserMedia && (
-        <IconButton label="Прочитать QR-код камерой" onClick={() => setCamera(true)} data-role="invite-camera">
+        <IconButton label={t('Прочитать QR-код камерой')} onClick={() => setCamera(true)} data-role="invite-camera">
           <CameraIcon />
         </IconButton>
       )}
-      <IconButton label="Картинка с QR-кодом (или Ctrl+V в поле)" onClick={() => file.current?.click()} data-role="invite-file">
+      <IconButton label={t('Картинка с QR-кодом (или Ctrl+V в поле)')} onClick={() => file.current?.click()} data-role="invite-file">
         <QrIcon />
       </IconButton>
       <input
@@ -64,7 +65,7 @@ export function InviteField({
           onCode={(code) => {
             setCamera(false)
             onChange(code)
-            toast('Код с экрана в поле')
+            toast(t('Код с экрана в поле'))
           }}
         />
       )}

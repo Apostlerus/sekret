@@ -30,6 +30,7 @@ mod clip;
 mod device;
 mod fit;
 mod hotkey;
+mod lang;
 #[cfg(windows)]
 mod icon_ids;
 mod prefs;
@@ -302,7 +303,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, clip::copy_secret, fit::compact_window, fit::fit_window, hotkey::hotkey_status, hotkey::hotkey_set, save::save_copy, tray::leave_window, tray::tray_status, tray::tray_set, tray::tray_skin, update::update_status, update::update_now, update::update_check])
+        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, clip::copy_secret, fit::compact_window, fit::fit_window, hotkey::hotkey_status, hotkey::hotkey_set, lang::set_lang, save::save_copy, tray::leave_window, tray::tray_status, tray::tray_set, tray::tray_skin, update::update_status, update::update_now, update::update_check])
         .setup(move |app| {
             let data = app.path().app_data_dir()?.join(&name);
             std::fs::create_dir_all(&data)?;
@@ -315,8 +316,8 @@ fn main() {
             forget_forms(app.handle());
             // Обновления — только у основного экземпляра собранной программы
             update::start(app.handle(), !cfg!(debug_assertions) && name == "main");
-            let title = if name == "main" { "Секретница".to_string() } else { format!("Секретница — {}", name) };
             app.manage(prefs::Prefs::load(app.path().app_data_dir()?.join(format!("window-{}.json", name))));
+            let title = lang::title(app.handle());
             tray::start(app.handle(), &title);
             hotkey::start(app.handle(), name == "main");
             let builder = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))

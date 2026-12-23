@@ -1,5 +1,6 @@
 import { ForgotPin, SetPinForm, UnlockForm } from '@/features/unlock'
 import type { VaultInfo } from '@/shared/api'
+import { t } from '@/shared/i18n'
 import { Text } from '@/shared/ui'
 import { SettingsButton } from '@/widgets/settings'
 import { StartWindow } from '@/widgets/start-window'
@@ -17,7 +18,7 @@ export function LockPage({ mode, wait, version, onOpen, onReset }: LockPageProps
   return (
     <StartWindow
       role={mode === 'set' ? 'set-pin-page' : 'lock-page'}
-      note={mode === 'set' ? 'Задайте пин-код для этого устройства' : 'Заблокировано'}
+      note={mode === 'set' ? t('Задайте пин-код для этого устройства') : t('Заблокировано')}
       side={<SettingsButton />}
       version={version}
       foot={mode === 'unlock' && <ForgotPin onReset={onReset} />}
@@ -25,7 +26,9 @@ export function LockPage({ mode, wait, version, onOpen, onReset }: LockPageProps
       {mode === 'set' ? (
         <>
           <Text tone="muted" size="s">
-            С версии 0.0.9 сундук на устройстве зашифрован пин-кодом, а окно закрывается после простоя. Задайте пин-код один раз — записи останутся на месте.
+            {t(
+              'С версии 0.0.9 сундук на устройстве зашифрован пин-кодом, а окно закрывается после простоя. Задайте пин-код один раз — записи останутся на месте.'
+            )}
           </Text>
           <SetPinForm onDone={onOpen} />
         </>

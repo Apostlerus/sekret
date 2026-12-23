@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type { Way } from '@/features/open-vault'
 import { api, type VaultInfo } from '@/shared/api'
+import { t, tr } from '@/shared/i18n'
 import { Button, Text } from '@/shared/ui'
 import { StartWindow } from '@/widgets/start-window'
 
@@ -39,37 +40,45 @@ export function WaitPage({ info, version, onOpen, onRestart }: WaitPageProps) {
       role="wait-page"
       version={version}
       note={
-        info.rejected ? 'Вход не удался' : info.recovering ? 'Ищем участников сундука' : info.own ? 'Подключаемся к вашему компьютеру' : 'Ждём, пока вас пустят'
+        info.rejected
+          ? t('Вход не удался')
+          : info.recovering
+            ? t('Ищем участников сундука')
+            : info.own
+              ? t('Подключаемся к вашему компьютеру')
+              : t('Ждём, пока вас пустят')
       }
     >
       {info.rejected ? (
         <Text tone="danger" data-role="rejected">
-          {info.rejected}
+          {tr(info.rejected)}
         </Text>
       ) : info.recovering ? (
         <Text data-role="recovering">
-          Слова приняты. Осталось, чтобы кто-нибудь из участников открыл Секретницу: сундук придёт от него, подтверждать ничего не нужно. Если все в сети, а
-          сундук не открывается, проверьте, что лист последний: новый лист отменяет прежний.
+          {t(
+            'Слова приняты. Осталось, чтобы кто-нибудь из участников открыл Секретницу: сундук придёт от него, подтверждать ничего не нужно. Если все в сети, а сундук не открывается, проверьте, что лист последний: новый лист отменяет прежний.'
+          )}
         </Text>
       ) : info.own ? (
         <Text data-role="own-waiting">
           {info.mine?.waiting
-            ? `Откройте Секретницу на другом своём компьютере и нажмите «Подключить» у «${info.name || 'новое устройство'}».`
-            : 'Личные записи уже здесь. Осталось получить общий сундук, подтверждать ничего не нужно: оставьте другой компьютер включённым.'}
+            ? t('Откройте Секретницу на другом своём компьютере и нажмите «Подключить» у «{name}».', { name: info.name || t('новое устройство') })
+            : t('Личные записи уже здесь. Осталось получить общий сундук, подтверждать ничего не нужно: оставьте другой компьютер включённым.')}
         </Text>
       ) : (
         <Text>
-          Попросите пригласившего открыть Секретницу и нажать «Пустить» у «{info.name || 'новое устройство'}». Окно можно закрыть: ожидание продолжится при
-          следующем запуске.
+          {t('Попросите пригласившего открыть Секретницу и нажать «Пустить» у «{name}». Окно можно закрыть: ожидание продолжится при следующем запуске.', {
+            name: info.name || t('новое устройство')
+          })}
         </Text>
       )}
       {!info.own && (
         <Text tone="muted" size="s">
-          в сети: {info.peers}
+          {t('в сети: {peers}', { peers: info.peers })}
         </Text>
       )}
       <Button variant={info.rejected ? 'primary' : 'ghost'} onClick={restart} data-role="restart">
-        {info.recovering ? 'Начать заново' : 'Ввести другой код'}
+        {info.recovering ? t('Начать заново') : t('Ввести другой код')}
       </Button>
     </StartWindow>
   )

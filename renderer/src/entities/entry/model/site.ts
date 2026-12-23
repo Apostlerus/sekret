@@ -1,4 +1,5 @@
 import type { Entry } from '@/shared/api'
+import { t } from '@/shared/i18n'
 
 // Подпись сайта: без https:// и www., без косой черты в конце
 export const siteLabel = (site: string) =>
@@ -21,7 +22,7 @@ export function siteUrl(site: string): string | null {
 }
 
 // Как запись видна в списке: по сайту; у старых записей без сайта — по названию, дальше по логину
-export const entryName = (e: Pick<Entry, 'site' | 'title' | 'login'>) => siteLabel(e.site) || e.title || e.login || 'без адреса'
+export const entryName = (e: Pick<Entry, 'site' | 'title' | 'login'>) => siteLabel(e.site) || e.title || e.login || t('без адреса')
 
 // Комментарий; у старых записей его место занимает название, если оно не стало подписью
 export const entryNote = (e: Pick<Entry, 'site' | 'title' | 'note'>) => e.note || (e.site ? e.title : '')

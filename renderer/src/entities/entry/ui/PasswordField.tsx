@@ -1,4 +1,5 @@
 import { useState, type ComponentProps } from 'react'
+import { t } from '@/shared/i18n'
 import { Button, Checkbox, Dialog, DialogActions, DiceIcon, IconButton, PasswordInput, Range, Text } from '@/shared/ui'
 import { generatePassword, loadRules, MAX_LENGTH, MIN_LENGTH, saveRules, type PasswordRules } from '../model/generate'
 import s from './PasswordField.module.css'
@@ -11,7 +12,7 @@ export function PasswordField({ onPick, ...rest }: Omit<ComponentProps<typeof Pa
       <PasswordInput
         {...rest}
         extra={
-          <IconButton size="s" label="Придумать пароль" onClick={() => setOpen(true)} data-role="generate">
+          <IconButton size="s" label={t('Придумать пароль')} onClick={() => setOpen(true)} data-role="generate">
             <DiceIcon />
           </IconButton>
         }
@@ -39,7 +40,7 @@ function Generator({ onClose, onPick }: { onClose: () => void; onPick: (password
     setPassword(generatePassword(next))
   }
   return (
-    <Dialog title="Придумать пароль" onClose={onClose}>
+    <Dialog title={t('Придумать пароль')} onClose={onClose}>
       <div
         className={s.root}
         data-role="generator"
@@ -54,25 +55,25 @@ function Generator({ onClose, onPick }: { onClose: () => void; onPick: (password
           {password}
         </Text>
         <label className={s.length}>
-          <Text>Длина: {rules.length}</Text>
-          <Range min={MIN_LENGTH} max={MAX_LENGTH} value={rules.length} onChange={(e) => change({ length: Number(e.target.value) })} aria-label="Длина" />
+          <Text>{t('Длина: {count}', { count: rules.length })}</Text>
+          <Range min={MIN_LENGTH} max={MAX_LENGTH} value={rules.length} onChange={(e) => change({ length: Number(e.target.value) })} aria-label={t('Длина')} />
         </label>
         <div className={s.checks}>
-          <Checkbox label="Заглавные" checked={rules.upper} onChange={(e) => change({ upper: e.target.checked })} />
-          <Checkbox label="Цифры" checked={rules.digits} onChange={(e) => change({ digits: e.target.checked })} />
-          <Checkbox label="Знаки: ! @ #" checked={rules.symbols} onChange={(e) => change({ symbols: e.target.checked })} />
-          <Checkbox label="Без похожих l 1 O 0" checked={rules.clear} onChange={(e) => change({ clear: e.target.checked })} />
+          <Checkbox label={t('Заглавные')} checked={rules.upper} onChange={(e) => change({ upper: e.target.checked })} />
+          <Checkbox label={t('Цифры')} checked={rules.digits} onChange={(e) => change({ digits: e.target.checked })} />
+          <Checkbox label={t('Знаки: ! @ #')} checked={rules.symbols} onChange={(e) => change({ symbols: e.target.checked })} />
+          <Checkbox label={t('Без похожих l 1 O 0')} checked={rules.clear} onChange={(e) => change({ clear: e.target.checked })} />
         </div>
       </div>
       <DialogActions>
         <Button variant="ghost" onClick={onClose}>
-          Отмена
+          {t('Отмена')}
         </Button>
         <Button icon={<DiceIcon />} onClick={() => setPassword(generatePassword(rules))} data-role="another">
-          Другой
+          {t('Другой')}
         </Button>
         <Button variant="primary" onClick={() => onPick(password)} data-role="use-password">
-          Подставить
+          {t('Подставить')}
         </Button>
       </DialogActions>
     </Dialog>

@@ -1,7 +1,8 @@
 // Выпуск новой версии. Как в Kot: одна команда, текст «что нового» — по желанию.
 //
-//   npm run release                    выпустить версию из package.json
-//   npm run release -- "Что нового"    то же, с текстом для людей (его покажет плашка в программе)
+//   npm run release                                   выпустить версию из package.json
+//   npm run release -- "Что нового" "What's new"      то же, с текстом для людей по-русски и по-английски:
+//                                                     плашка в программе покажет его на языке окна
 //
 // Собирает не этот компьютер, а GitHub Actions (.github/workflows/build.yml): Windows, macOS и Ubuntu сразу.
 // Скрипт только проверяет, что всё готово, и ставит метку v<версия> на текущий коммит main
@@ -16,7 +17,7 @@ const path = require('path')
 
 const ROOT = path.join(__dirname, '..')
 const REPO = 'Apostlerus/sekret'
-const notes = process.argv.slice(2).join(' ').trim()
+const [ru = '', en = '', ...extra] = process.argv.slice(2).map((s) => s.trim())
 
 const fail = (text) => {
   console.error('Не выпущено: ' + text)
@@ -38,6 +39,9 @@ function gh(args, opts = {}) {
 }
 
 // 1. Проверки
+if (extra.length > 0) fail('текстов больше двух: каждый возьмите в кавычки')
+if (!ru !== !en) fail('нужны оба текста, по-русски и по-английски: "Что нового" "What\'s new"')
+if (/[а-яё]/i.test(en)) fail('второй текст — по-английски')
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 const version = pkg.version
 const tag = 'v' + version
@@ -62,8 +66,9 @@ if (confNext !== confText || cargoNext !== cargoText) {
   fail(`версия ${version} перенесена в tauri.conf.json и Cargo.toml — закоммитьте, залейте и запустите выпуск снова`)
 }
 
-// 3. Метка с текстом «что нового» — она и запускает сборку
-if (run('git', ['tag', '-a', tag, '-m', notes || `Версия ${version}`]).status !== 0) fail('метка не поставилась')
+// 3. Метка с текстом «что нового» — она и запускает сборку. Английский — после черты: по ней его найдёт scripts/latest-json.mjs
+if (run('git', ['tag', '-a', tag, '-m', `${ru || 'Версия ' + version}\n\n---\n\n**English**\n\n${en || 'Version ' + version}`]).status !== 0)
+  fail('метка не поставилась')
 // Заливаем тем же путём, что и gh: на этой машине доступ к GitHub настроен только в WSL
 const pushed = hasGh
   ? run('git', ['push', 'origin', tag], { stdio: 'inherit' })

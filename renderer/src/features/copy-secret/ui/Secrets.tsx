@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { isTotp, spaced, useTotp } from '@/entities/entry'
+import { fieldName, isTotp, spaced, useTotp } from '@/entities/entry'
 import type { Field } from '@/shared/api'
+import { t } from '@/shared/i18n'
 import { useCopy, useCopySecret } from '@/shared/lib'
 import { EyeIcon, EyeOffIcon, IconButton, Text } from '@/shared/ui'
 import s from './Secrets.module.css'
@@ -10,7 +11,7 @@ export function CopyText({ value, label }: { value: string; label: string }) {
   const copy = useCopy({ entry: true })
   if (!value) return <Text tone="muted">—</Text>
   return (
-    <button type="button" className={s.copy} title={'Скопировать: ' + label} onClick={() => copy(value, label)} data-role="copy">
+    <button type="button" className={s.copy} title={t('Скопировать: ') + label} onClick={() => copy(value, label)} data-role="copy">
       <Text truncate>{value}</Text>
     </button>
   )
@@ -23,12 +24,12 @@ export function CopySecret({ value, label, role = 'secret' }: { value: string; l
   if (!value) return <Text tone="muted">—</Text>
   return (
     <span className={s.password}>
-      <button type="button" className={s.copy} title={'Скопировать: ' + label} onClick={() => copy(value, label)} data-role={role}>
+      <button type="button" className={s.copy} title={t('Скопировать: ') + label} onClick={() => copy(value, label)} data-role={role}>
         <Text truncate mono={shown} className={shown ? undefined : s.dots}>
           {shown ? value : '••••••••'}
         </Text>
       </button>
-      <IconButton size="s" label={shown ? 'Скрыть' : 'Показать'} aria-pressed={shown} onClick={() => setShown(!shown)}>
+      <IconButton size="s" label={shown ? t('Скрыть') : t('Показать')} aria-pressed={shown} onClick={() => setShown(!shown)}>
         {shown ? <EyeOffIcon /> : <EyeIcon />}
       </IconButton>
     </span>
@@ -36,22 +37,22 @@ export function CopySecret({ value, label, role = 'secret' }: { value: string; l
 }
 
 // Код 2FA: нынешние цифры и сколько секунд им осталось, щелчок копирует
-export function CopyTotp({ link, label = 'Код 2FA' }: { link: string; label?: string }) {
+export function CopyTotp({ link, label = t('Код 2FA') }: { link: string; label?: string }) {
   const copy = useCopySecret()
   const now = useTotp(link)
   if (!now)
     return (
       <Text tone="danger" size="s">
-        ключ 2FA не распознан
+        {t('ключ 2FA не распознан')}
       </Text>
     )
   return (
     <span className={s.password} data-role="totp">
-      <button type="button" className={s.copy} title={'Скопировать: ' + label} onClick={() => copy(now.code, label)} data-role="totp-copy">
+      <button type="button" className={s.copy} title={t('Скопировать: ') + label} onClick={() => copy(now.code, label)} data-role="totp-copy">
         <Text mono>{spaced(now.code)}</Text>
       </button>
       <Text size="s" tone={now.left <= 5 ? 'danger' : 'muted'} className={s.left}>
-        {now.left} с
+        {t('{left} с', { left: now.left })}
       </Text>
     </span>
   )
@@ -62,14 +63,14 @@ export function CopyLogin({ login }: { login: string }) {
   const copy = useCopy({ entry: true })
   if (!login) return <Text tone="muted">—</Text>
   return (
-    <button type="button" className={s.copy} title="Скопировать логин" onClick={() => copy(login, 'Логин')} data-role="login">
+    <button type="button" className={s.copy} title={t('Скопировать логин')} onClick={() => copy(login, t('Логин'))} data-role="login">
       <Text truncate>{login}</Text>
     </button>
   )
 }
 
 // Пароль: точками, щелчок копирует; глаз показывает сам пароль
-export const CopyPassword = ({ password }: { password: string }) => <CopySecret value={password} label="Пароль" role="password" />
+export const CopyPassword = ({ password }: { password: string }) => <CopySecret value={password} label={t('Пароль')} role="password" />
 
 // Свои поля записи под строкой: название слева, значение справа
 export function FieldList({ fields }: { fields: Field[] }) {
@@ -80,16 +81,16 @@ export function FieldList({ fields }: { fields: Field[] }) {
         <div key={i} className={s.field}>
           <dt>
             <Text tone="muted" size="s" truncate>
-              {f.name || 'без названия'}
+              {fieldName(f) || t('без названия')}
             </Text>
           </dt>
           <dd>
             {isTotp(f) ? (
-              <CopyTotp link={f.value} label={f.name || undefined} />
+              <CopyTotp link={f.value} label={fieldName(f) || undefined} />
             ) : f.secret ? (
-              <CopySecret value={f.value} label={f.name || 'Поле'} />
+              <CopySecret value={f.value} label={fieldName(f) || t('Поле')} />
             ) : (
-              <CopyText value={f.value} label={f.name || 'Поле'} />
+              <CopyText value={f.value} label={fieldName(f) || t('Поле')} />
             )}
           </dd>
         </div>

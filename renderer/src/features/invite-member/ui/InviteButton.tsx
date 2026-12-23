@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { canInvite, grantable, ROLE_LABEL } from '@/entities/member'
+import { canInvite, grantable, roleLabel } from '@/entities/member'
 import { InviteQr } from '@/entities/invite'
 import { usePickVault } from '@/entities/vault'
 import { api, type InviteCode, type Role } from '@/shared/api'
+import { dateTime, t } from '@/shared/i18n'
 import { useCopy } from '@/shared/lib'
 import { Button, CopyIcon, Dialog, DialogActions, Input, InviteIcon, Select, Text, useToast } from '@/shared/ui'
 import s from './InviteButton.module.css'
@@ -41,56 +42,58 @@ export function InviteButton() {
         }}
         data-role="invite"
       >
-        Пригласить
+        {t('Пригласить')}
       </Button>
       {open && (
-        <Dialog title={pick ? `Пригласить в «${vault.label}»` : 'Пригласить в сундук'} onClose={() => setOpen(false)}>
+        <Dialog title={pick ? t('Пригласить в «{label}»', { label: vault.label }) : t('Пригласить в сундук')} onClose={() => setOpen(false)}>
           {invite === null ? (
             <>
               {pick}
               <div className={s.row}>
-                <Text>Роль</Text>
+                <Text>{t('Роль')}</Text>
                 <Select
                   name="inviteRole"
                   value={roles.includes(role) ? role : 'member'}
                   onChange={(e) => setRole(e.target.value as Role)}
-                  options={roles.map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
+                  options={roles.map((r) => ({ value: r, label: roleLabel(r) }))}
                 />
               </div>
               <Text tone="muted" size="s">
-                Код одноразовый и действует 24 часа. Когда человек введёт его, у вас появится «Пустить?» — ключ сундука он получит только после этого.
+                {t('Код одноразовый и действует 24 часа. Когда человек введёт его, у вас появится «Пустить?» — ключ сундука он получит только после этого.')}
               </Text>
               <DialogActions>
                 <Button variant="ghost" onClick={() => setOpen(false)}>
-                  Отмена
+                  {t('Отмена')}
                 </Button>
                 <Button variant="primary" disabled={busy} onClick={create} data-role="invite-create">
-                  Создать код
+                  {t('Создать код')}
                 </Button>
               </DialogActions>
             </>
           ) : (
             <>
               <Text>
-                Код для роли «{ROLE_LABEL[invite.role]}». Передайте его человеку: при первом запуске Секретницы он выбирает «Есть приглашение» и вводит код, а
-                если она у него уже есть — в меню «⋯», «Сундуки».
+                {t(
+                  'Код для роли «{role}». Передайте его человеку: при первом запуске Секретницы он выбирает «Есть приглашение» и вводит код, а если она у него уже есть — в меню «⋯», «Сундуки».',
+                  { role: roleLabel(invite.role) }
+                )}
               </Text>
               <InviteQr code={invite.code} />
               <Text tone="muted" size="s">
-                Человек рядом — пусть наведёт на QR-код камеру своего компьютера: значок камеры в поле для кода. На расстоянии — отправьте код или снимок этого
-                окна.
+                {t(
+                  'Человек рядом — пусть наведёт на QR-код камеру своего компьютера: значок камеры в поле для кода. На расстоянии — отправьте код или снимок этого окна.'
+                )}
               </Text>
               <Input mono readOnly value={invite.code} name="inviteCode" onFocus={(e) => e.target.select()} />
               <Text tone="muted" size="s">
-                Действует до {new Date(invite.expires).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}, войти по
-                нему можно один раз.
+                {t('Действует до {dateTime}, войти по нему можно один раз.', { dateTime: dateTime(invite.expires) })}
               </Text>
               <DialogActions>
                 <Button variant="ghost" onClick={() => setOpen(false)}>
-                  Закрыть
+                  {t('Закрыть')}
                 </Button>
-                <Button variant="primary" icon={<CopyIcon />} onClick={() => copy(invite.code, 'Код приглашения')} data-role="invite-copy">
-                  Скопировать
+                <Button variant="primary" icon={<CopyIcon />} onClick={() => copy(invite.code, t('Код приглашения'))} data-role="invite-copy">
+                  {t('Скопировать')}
                 </Button>
               </DialogActions>
             </>

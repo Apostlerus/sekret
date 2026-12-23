@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { assignable, canInvite, isAdmin, ROLE_LABEL } from '@/entities/member'
+import { assignable, canInvite, isAdmin, roleLabel } from '@/entities/member'
 import { usePickVault, useVault } from '@/entities/vault'
 import { api, type Member, type Role, type Scope } from '@/shared/api'
+import { t } from '@/shared/i18n'
 import { Button, Dialog, Input, Select, Text, UsersIcon, useToast } from '@/shared/ui'
 import s from './Members.module.css'
 import { RevokeDialog } from './RevokeDialog'
@@ -12,7 +13,7 @@ export function MembersButton() {
   return (
     <>
       <Button icon={<UsersIcon />} onClick={() => setOpen(true)} data-role="members">
-        Участники
+        {t('Участники')}
       </Button>
       {open && <MembersDialog onClose={() => setOpen(false)} />}
     </>
@@ -61,43 +62,43 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
     void act(
       async () => {
         const r = await api.revoke(scope, m.key, all, also)
-        if (r.left.length > 0) toast('Без нового ключа остались: ' + r.left.join(', ') + '. Им нужно новое приглашение')
-        if (r.failed.length > 0) toast('Не вышло отозвать из: ' + r.failed.join(', ') + '. Попробуйте там ещё раз')
+        if (r.left.length > 0) toast(t('Без нового ключа остались: ') + r.left.join(', ') + t('. Им нужно новое приглашение'))
+        if (r.failed.length > 0) toast(t('Не вышло отозвать из: ') + r.failed.join(', ') + t('. Попробуйте там ещё раз'))
       },
-      also.length > 0 ? 'Доступ отозван, сундуки переехали' : 'Доступ отозван, сундук переехал'
+      also.length > 0 ? t('Доступ отозван, сундуки переехали') : t('Доступ отозван, сундук переехал')
     )
   }
 
   return (
-    <Dialog title={pick ? `Участники: ${vault?.label}` : 'Участники сундука'} onClose={onClose} wide>
+    <Dialog title={pick ? t('Участники: {label}', { label: vault?.label }) : t('Участники сундука')} onClose={onClose} wide>
       {pick}
       <div className={s.list} data-role="member-list">
         {members?.map((m) => (
           <div key={m.key} className={s.row} data-member={m.key}>
             <div className={s.who}>
               <Text truncate>
-                {m.name || 'без имени'}
-                {m.me ? ' (вы)' : ''}
+                {m.name || t('без имени')}
+                {m.me ? t(' (вы)') : ''}
               </Text>
               <Text tone="muted" size="s">
                 {m.moving
-                  ? 'переезжает в новую базу: примут, когда появится в сети'
-                  : (own(m) ? 'ваш второй компьютер, ' : devicesOf(m)[0] !== m ? 'тот же человек, ' : '') + 'устройство ' + m.key.slice(0, 8)}
+                  ? t('переезжает в новую базу: примут, когда появится в сети')
+                  : (own(m) ? t('ваш второй компьютер, ') : devicesOf(m)[0] !== m ? t('тот же человек, ') : '') + t('устройство ') + m.key.slice(0, 8)}
               </Text>
             </div>
             {admin && !m.me && m.role !== 'admin' && devicesOf(m)[0] === m ? (
               <Select
                 name="memberRole"
                 value={m.role}
-                onChange={(e) => act(() => api.setRole(scope, m.key, e.target.value as Role), 'Роль изменена')}
-                options={assignable(vault?.role).map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
+                onChange={(e) => act(() => api.setRole(scope, m.key, e.target.value as Role), t('Роль изменена'))}
+                options={assignable(vault?.role).map((r) => ({ value: r, label: roleLabel(r) }))}
               />
             ) : (
-              <Text data-role="role">{ROLE_LABEL[m.role]}</Text>
+              <Text data-role="role">{roleLabel(m.role)}</Text>
             )}
             {mayRevoke(m) ? (
               <Button variant="risky" onClick={() => setRevoking(m)} data-role="revoke">
-                Отозвать доступ
+                {t('Отозвать доступ')}
               </Button>
             ) : (
               <span />
@@ -106,8 +107,9 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       <Text tone="muted" size="s">
-        Помощник и второй помощник — по одному: новый сменяет прежнего. Второй помощник пишет записи, как участник, и может принять права админа, когда молчат и
-        админ, и помощник. После отзыва сундук переезжает в новую базу с новым ключом, остальные переезжают сами.
+        {t(
+          'Помощник и второй помощник — по одному: новый сменяет прежнего. Второй помощник пишет записи, как участник, и может принять права админа, когда молчат и админ, и помощник. После отзыва сундук переезжает в новую базу с новым ключом, остальные переезжают сами.'
+        )}
       </Text>
       {revoking && (
         <RevokeDialog
@@ -123,12 +125,12 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
         className={s.name}
         onSubmit={(e) => {
           e.preventDefault()
-          void act(() => api.setName(name), 'Имя сохранено')
+          void act(() => api.setName(name), t('Имя сохранено'))
         }}
       >
-        <Input name="myName" placeholder="Ваше имя и устройство: «Мария, ноутбук»" value={name} onChange={(e) => setName(e.target.value)} />
+        <Input name="myName" placeholder={t('Ваше имя и устройство: «Мария, ноутбук»')} value={name} onChange={(e) => setName(e.target.value)} />
         <Button type="submit" data-role="save-name">
-          Сохранить имя
+          {t('Сохранить имя')}
         </Button>
       </form>
     </Dialog>

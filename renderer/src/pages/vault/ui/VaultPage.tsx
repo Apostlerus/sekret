@@ -6,6 +6,7 @@ import { HandoverBanners } from '@/features/handover'
 import { PersonalBanner } from '@/features/own-devices'
 import { RevokedBanner } from '@/features/rejoin-vault'
 import { api, type VaultInfo } from '@/shared/api'
+import { decimal, t } from '@/shared/i18n'
 import { Text } from '@/shared/ui'
 import { EntryBoard } from '@/widgets/entry-board'
 import { VaultHeader } from '@/widgets/vault-header'
@@ -54,10 +55,10 @@ function Footer({ version, main }: { version?: string; main: RefObject<HTMLEleme
       <Text
         size="s"
         tone="muted"
-        title={uptime !== null ? `от запуска до списка: ${(uptime / 1000).toFixed(2).replace('.', ',')} с` : undefined}
+        title={uptime !== null ? t('от запуска до списка: {decimal} с', { decimal: decimal(uptime / 1000, 2) }) : undefined}
         data-role="version"
       >
-        {version ? 'версия ' + version : ''}
+        {version ? t('версия ') + version : ''}
       </Text>
     </footer>
   )

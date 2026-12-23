@@ -1,4 +1,5 @@
 import { useRef, type ClipboardEvent } from 'react'
+import { t } from '@/shared/i18n'
 import { readQr } from '@/shared/lib'
 import { IconButton, PasswordInput, QrIcon, Text, useToast } from '@/shared/ui'
 import { spaced, totpLink, toTotpLink } from '../model/totp'
@@ -15,10 +16,10 @@ export function TotpField({ value, onChange }: { value: string; onChange: (value
   const read = async (image: Blob) => {
     try {
       const text = await readQr(image)
-      if (!text) throw 'На картинке нет QR-кода или он слишком мелкий'
+      if (!text) throw t('На картинке нет QR-кода или он слишком мелкий')
       onChange(toTotpLink(text))
     } catch (e) {
-      toast(typeof e === 'string' ? e : 'Картинка не открылась')
+      toast(typeof e === 'string' ? e : t('Картинка не открылась'))
     }
   }
   const paste = (e: ClipboardEvent) => {
@@ -31,8 +32,8 @@ export function TotpField({ value, onChange }: { value: string; onChange: (value
   return (
     <div className={s.totp} onPaste={paste}>
       <div className={s.totpRow}>
-        <PasswordInput name="totp" placeholder="Ключ, ссылка или снимок QR (Ctrl+V)" value={value} onChange={(e) => onChange(e.target.value)} />
-        <IconButton label="Картинка с QR-кодом" onClick={() => file.current?.click()} data-role="totp-file">
+        <PasswordInput name="totp" placeholder={t('Ключ, ссылка или снимок QR (Ctrl+V)')} value={value} onChange={(e) => onChange(e.target.value)} />
+        <IconButton label={t('Картинка с QR-кодом')} onClick={() => file.current?.click()} data-role="totp-file">
           <QrIcon />
         </IconButton>
         <input
@@ -49,7 +50,7 @@ export function TotpField({ value, onChange }: { value: string; onChange: (value
       </div>
       {value.trim() && (
         <Text size="s" tone={now ? 'muted' : 'danger'} data-role="totp-now">
-          {now ? `Код сейчас: ${spaced(now.code)} · ещё ${now.left} с` : 'Ключ не распознан'}
+          {now ? t('Код сейчас: {code} · ещё {left} с', { code: spaced(now.code), left: now.left }) : t('Ключ не распознан')}
         </Text>
       )}
     </div>

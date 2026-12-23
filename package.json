@@ -11,8 +11,9 @@
     "ui": "vite",
     "kit": "vite --open /kit.html",
     "build:ui": "vite build",
+    "i18n": "node scripts/i18n.mjs",
     "typecheck": "tsc -p renderer/tsconfig.json",
-    "build": "tsc -p renderer/tsconfig.json && vite build && node scripts/prepare.js && cargo tauri build",
+    "build": "tsc -p renderer/tsconfig.json && node scripts/i18n.mjs && vite build && node scripts/prepare.js && cargo tauri build",
     "prepare:core": "node scripts/prepare.js",
     "release": "node scripts/release.js",
     "synctest": "cargo run --release --manifest-path tools/synctest/Cargo.toml"

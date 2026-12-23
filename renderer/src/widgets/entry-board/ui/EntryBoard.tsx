@@ -21,7 +21,7 @@ import { ClashMark, HistoryButton } from '@/features/entry-history'
 import { SiteLink } from '@/features/open-site'
 import { PurgeButton, RestoreButton } from '@/features/trash-entry'
 import type { Entry, EntryVersion, Label, Scope } from '@/shared/api'
-import { plural } from '@/shared/lib'
+import { plural, t } from '@/shared/i18n'
 import { Button, Card, LockIcon, Select, Tabs, Tag, Text } from '@/shared/ui'
 import { EntryCard } from './EntryCard'
 import { useRowKeys } from '../model/useRowKeys'
@@ -97,7 +97,7 @@ export function EntryBoard({
   const mark = marks.some((m) => m.value === pickedMark) ? pickedMark : ''
   const marked = (e: Entry) => !mark || hasLabel(e, labels, mark)
 
-  const words = (e: Entry) => [e.scope === 'personal' ? 'личное' : vaultLabel(e.scope), ...labelsOf(e, labels).map((l) => l.name)].join(' ')
+  const words = (e: Entry) => [e.scope === 'personal' ? t('личное') : vaultLabel(e.scope), ...labelsOf(e, labels).map((l) => l.name)].join(' ')
   const shown = searchEntries(tabEntries.filter(marked), query, words).sort((a, b) =>
     tab === 'change' ? Number(a.change === 'done') - Number(b.change === 'done') : 0
   )
@@ -111,43 +111,44 @@ export function EntryBoard({
     // data-filtered: список короче полного — окно под него не ужимается (pages/vault/model/useFitWindow.ts)
     <div className={s.root} data-filtered={tab !== 'all' || !!mark || !!query.trim() || undefined}>
       <Tabs
-        label="Какие записи показать"
+        label={t('Какие записи показать')}
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: 'all', label: 'Все' },
+          { value: 'all', label: t('Все') },
           ...vaults.map((v) => ({
             value: v.scope,
             label: v.label,
-            ...(v.role === 'viewer' ? { icon: <LockIcon />, title: 'У вас здесь только просмотр' } : {})
+            ...(v.role === 'viewer' ? { icon: <LockIcon />, title: t('У вас здесь только просмотр') } : {})
           })),
-          { value: 'personal', label: 'Личное' },
-          ...(count.change > 0 ? [{ value: 'change', label: 'Что сменить', count: count.change - count.changed }] : []),
-          ...(tab === 'trash' ? [{ value: 'trash', label: 'Корзина', count: count.trash }] : [])
+          { value: 'personal', label: t('Личное') },
+          ...(count.change > 0 ? [{ value: 'change', label: t('Что сменить'), count: count.change - count.changed }] : []),
+          ...(tab === 'trash' ? [{ value: 'trash', label: t('Корзина'), count: count.trash }] : [])
         ]}
         extra={
           marks.length > 0 && (
             <Select
               className={s.marks}
               name="mark"
-              aria-label="Метка"
+              aria-label={t('Метка')}
               value={mark}
               onChange={(e) => setPickedMark(e.target.value)}
-              options={[{ value: '', label: 'Все метки' }, ...marks]}
+              options={[{ value: '', label: t('Все метки') }, ...marks]}
             />
           )
         }
       />
       {tab === 'change' ? (
         <Text size="s" data-role="change-summary">
-          Эти пароли знают те, у кого доступа больше нет{info?.changeAfter?.length ? `: ${info.changeAfter.join(', ')}` : ''}. Сюда же попадают записи,
-          перенесённые из другого сундука. Стереть пароль у человека нельзя — его надо сменить, а если в записи есть код 2FA, перевыпустить на сайте и его.
-          Запись отмечается сама, когда в ней меняют пароль. Сменено {count.changed} из {count.change}.
+          {t(
+            'Эти пароли знают те, у кого доступа больше нет{text}. Сюда же попадают записи, перенесённые из другого сундука. Стереть пароль у человека нельзя — его надо сменить, а если в записи есть код 2FA, перевыпустить на сайте и его. Запись отмечается сама, когда в ней меняют пароль. Сменено {changed} из {change}.',
+            { text: info?.changeAfter?.length ? `: ${info.changeAfter.join(', ')}` : '', changed: count.changed, change: count.change }
+          )}
         </Text>
       ) : (
         tab === 'trash' && (
           <Text tone="muted" size="s">
-            Удалённые записи. Вернуть может любой участник сундука, кроме «только просмотр». Навсегда: личные — вы сами, остальные — админ сундука.
+            {t('Удалённые записи. Вернуть может любой участник сундука, кроме «только просмотр». Навсегда: личные — вы сами, остальные — админ сундука.')}
           </Text>
         )
       )}
@@ -165,12 +166,12 @@ export function EntryBoard({
                 {!e.trashed && <ClashMark entry={e} mayWrite={mayWrite(e.scope)} show={showVersion} />}
                 {tab === 'change' && (
                   <Text size="s" tone={e.change === 'done' ? 'muted' : 'danger'} data-change={e.change}>
-                    {e.change === 'done' ? 'пароль сменён' : 'пароль надо сменить'}
+                    {e.change === 'done' ? t('пароль сменён') : t('пароль надо сменить')}
                   </Text>
                 )}
               </>
             }
-            where={!here && (e.scope === 'personal' ? 'Личное' : several && vaultLabel(e.scope))}
+            where={!here && (e.scope === 'personal' ? t('Личное') : several && vaultLabel(e.scope))}
             login={e.login && <CopyLogin login={e.login} />}
             password={
               <>
@@ -195,12 +196,12 @@ export function EntryBoard({
           <div className={s.empty}>
             <Text tone="muted">
               {query.trim() || mark
-                ? 'Ничего не нашлось'
+                ? t('Ничего не нашлось')
                 : tab === 'trash'
-                  ? 'Корзина пуста'
+                  ? t('Корзина пуста')
                   : tab === 'personal'
-                    ? 'Личных записей пока нет. Их видите только вы, на своих компьютерах'
-                    : 'Записей пока нет. Сохраните первый пароль кнопкой «Добавить»'}
+                    ? t('Личных записей пока нет. Их видите только вы, на своих компьютерах')
+                    : t('Записей пока нет. Сохраните первый пароль кнопкой «Добавить»')}
             </Text>
           </div>
         )}
@@ -214,7 +215,10 @@ export function EntryBoard({
           }}
           data-role="search-elsewhere"
         >
-          {shown.length > 0 ? 'Ещё' : 'Есть'} {plural(elsewhere, 'запись', 'записи', 'записей')} вне этой вкладки: показать все
+          {t('{text} {count} вне этой вкладки: показать все', {
+            text: shown.length > 0 ? t('Ещё') : t('Есть'),
+            count: plural(elsewhere, 'запись', 'записи', 'записей')
+          })}
         </Button>
       )}
       {opened && (
@@ -223,7 +227,7 @@ export function EntryBoard({
           mayWrite={mayWrite(opened.scope)}
           tags={
             <>
-              {opened.scope === 'personal' ? <Tag>Личное</Tag> : <Tag>{vaultLabel(opened.scope)}</Tag>}
+              {opened.scope === 'personal' ? <Tag>{t('Личное')}</Tag> : <Tag>{vaultLabel(opened.scope)}</Tag>}
               <LabelTags labels={labelsOf(opened, labels)} />
             </>
           }

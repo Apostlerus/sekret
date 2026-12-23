@@ -1,12 +1,14 @@
 import type { Role } from '@/shared/api'
+import { msg, t } from '@/shared/i18n'
 
-export const ROLE_LABEL: Record<Role, string> = {
-  admin: 'админ',
-  helper: 'помощник',
-  helper2: 'второй помощник',
-  member: 'участник',
-  viewer: 'только просмотр'
+const ROLE_LABEL: Record<Role, string> = {
+  admin: msg('админ'),
+  helper: msg('помощник'),
+  helper2: msg('второй помощник'),
+  member: msg('участник'),
+  viewer: msg('только просмотр')
 }
+export const roleLabel = (role: Role) => t(ROLE_LABEL[role])
 
 // Права — как в ядре (core/vault.js); здесь только чтобы не показывать кнопки, которые ядро всё равно отклонит
 export const canWrite = (role: Role | null | undefined) => role === 'admin' || role === 'helper' || role === 'helper2' || role === 'member'

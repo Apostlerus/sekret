@@ -1,4 +1,5 @@
 import { useState, type ComponentProps, type ReactNode } from 'react'
+import { t } from '@/shared/i18n'
 import { IconButton } from '../Button/Button'
 import { EyeIcon, EyeOffIcon } from '../icons'
 import { cx } from '../lib/cx'
@@ -38,7 +39,7 @@ export function PasswordInput({ extra, className, ...props }: Omit<InputProps, '
       action={
         <>
           {extra}
-          <IconButton size="s" label={shown ? 'Скрыть пароль' : 'Показать пароль'} aria-pressed={shown} onClick={() => setShown(!shown)} data-role="eye">
+          <IconButton size="s" label={shown ? t('Скрыть пароль') : t('Показать пароль')} aria-pressed={shown} onClick={() => setShown(!shown)} data-role="eye">
             {shown ? <EyeOffIcon /> : <EyeIcon />}
           </IconButton>
         </>

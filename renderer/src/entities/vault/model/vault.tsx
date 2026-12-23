@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, type Entry, type Label, type Role, type Scope, type VaultInfo } from '@/shared/api'
-import { find, isOpen, labelled, type Vault } from './list'
+import { useLang } from '@/shared/i18n'
+import { find, inLang, isOpen, labelled, type Vault } from './list'
 
 interface VaultState {
   info: VaultInfo | null
@@ -26,13 +27,15 @@ const VaultContext = createContext<VaultState | null>(null)
 
 // Открытый сундук: записи и состояние. Ядро сообщает об изменениях событием update — тогда перечитываем
 export function VaultProvider({ initial, children }: { initial: VaultInfo; children: ReactNode }) {
+  const lang = useLang()
   const [info, setInfo] = useState<VaultInfo | null>(initial)
   const [current, setCurrent] = useState<Scope | null>(null)
-  const all = useMemo(() => labelled(info), [info])
+  const all = useMemo(() => labelled(info), [info, lang])
   const vaults = useMemo(() => all.filter(isOpen), [all])
   const roleIn = useCallback((scope: Scope) => (scope === 'personal' ? 'admin' : (find(vaults, scope)?.role ?? null)), [vaults])
   const [entries, setEntries] = useState<Entry[]>([])
-  const [labels, setLabels] = useState<Label[]>([])
+  const [stored, setLabels] = useState<Label[]>([])
+  const labels = useMemo(() => inLang(stored), [stored, lang])
   const [stopped, setStopped] = useState(false)
   const [loaded, setLoaded] = useState(false)
 

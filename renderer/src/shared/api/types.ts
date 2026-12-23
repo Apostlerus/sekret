@@ -232,6 +232,8 @@ export interface UpdateStatus {
   current?: string
   version?: string
   notes?: string
+  // То же по-английски; у выпусков до 0.0.35 его нет
+  notesEn?: string
   done?: number
   total?: number | null
   error?: string

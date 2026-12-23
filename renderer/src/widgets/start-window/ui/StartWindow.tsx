@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from 'react'
+import { t } from '@/shared/i18n'
 import { Card, Heading, Logo, Text } from '@/shared/ui'
 import { useCompactWindow } from '../model/useCompactWindow'
 import s from './StartWindow.module.css'
@@ -24,7 +25,7 @@ export function StartWindow({ note, side, role, version, foot, children }: Start
         <div className={s.head}>
           <Logo size={56} />
           <div>
-            <Heading level={1}>Секретница</Heading>
+            <Heading level={1}>{t('Секретница')}</Heading>
             <Text tone="muted">{note}</Text>
           </div>
           {side && <span className={s.side}>{side}</span>}
@@ -34,7 +35,7 @@ export function StartWindow({ note, side, role, version, foot, children }: Start
           {foot}
           {/* Место занято и до ответа программы: иначе окно подпрыгнет, когда версия придёт */}
           <Text size="s" tone="muted" className={s.version} data-role="version">
-            {version ? 'версия ' + version : '\u00a0'}
+            {version ? t('версия ') + version : '\u00a0'}
           </Text>
         </div>
       </Card>

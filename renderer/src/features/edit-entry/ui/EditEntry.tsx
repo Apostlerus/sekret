@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { entryName, entryNote, FieldsEditor, filledFields, LabelChips, PasswordField } from '@/entities/entry'
 import { useVault } from '@/entities/vault'
 import { api, type Entry, type Field as EntryField } from '@/shared/api'
+import { t } from '@/shared/i18n'
 import { Banner, Button, Dialog, DialogActions, Field, Input, KeyIcon, Text, useToast } from '@/shared/ui'
 import s from './EditEntry.module.css'
 
@@ -37,25 +38,25 @@ export function EditEntry({ entry }: { entry: Entry }) {
   return (
     <>
       <Button size="s" variant="ghost" icon={<KeyIcon />} onClick={start} data-role="change">
-        Изменить
+        {t('Изменить')}
       </Button>
       {open && (
-        <Dialog title={'Изменить: ' + entryName(entry)} onClose={() => setOpen(false)} wide>
+        <Dialog title={t('Изменить: ') + entryName(entry)} onClose={() => setOpen(false)} wide>
           <Text tone="muted" size="s">
-            Прежние значения останутся в истории записи.
+            {t('Прежние значения останутся в истории записи.')}
           </Text>
           {entry.edit !== seen && (
             <Banner
               tone="danger"
-              title={`Запись изменили, пока форма открыта: ${entry.who || 'кто-то ещё'}`}
+              title={t('Запись изменили, пока форма открыта: {who}', { who: entry.who || t('кто-то ещё') })}
               action={
                 <Button onClick={start} data-role="edit-reload">
-                  Взять новую
+                  {t('Взять новую')}
                 </Button>
               }
             >
               <Text size="s" data-role="edit-stale">
-                «Взять новую» покажет свежую запись, ваши изменения в форме пропадут. Если сохранить так, чужая правка уйдёт в историю.
+                {t('«Взять новую» покажет свежую запись, ваши изменения в форме пропадут. Если сохранить так, чужая правка уйдёт в историю.')}
               </Text>
             </Banner>
           )}
@@ -80,26 +81,26 @@ export function EditEntry({ entry }: { entry: Entry }) {
               }
             }}
           >
-            <Field label="Сайт">
+            <Field label={t('Сайт')}>
               <Input name="site" placeholder="example.com, host:22, Wi-Fi" required value={form.site} onChange={set('site')} />
             </Field>
-            <Field label="Логин">
+            <Field label={t('Логин')}>
               <Input name="login" value={form.login} onChange={set('login')} />
             </Field>
-            <Field label="Пароль">
+            <Field label={t('Пароль')}>
               <PasswordField onPick={(password) => setForm({ ...form, password })} autoFocus name="password" value={form.password} onChange={set('password')} />
             </Field>
-            <Field label="Комментарий">
+            <Field label={t('Комментарий')}>
               <Input name="note" value={form.note} onChange={set('note')} />
             </Field>
             <FieldsEditor fields={fields} onChange={setFields} />
             <LabelChips labels={labels.filter((l) => l.scope === entry.scope)} value={marks} onChange={setMarks} />
             <DialogActions>
               <Button variant="ghost" onClick={() => setOpen(false)}>
-                Отмена
+                {t('Отмена')}
               </Button>
               <Button type="submit" variant="primary" disabled={!form.site.trim()} data-role="save">
-                Сохранить
+                {t('Сохранить')}
               </Button>
             </DialogActions>
           </form>

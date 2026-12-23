@@ -6,6 +6,7 @@ import { SetupPage } from '@/pages/setup'
 import { VaultPage } from '@/pages/vault'
 import { WaitPage } from '@/pages/wait'
 import { api, type UpdateStatus, type VaultInfo } from '@/shared/api'
+import { guessLang, t, useLang } from '@/shared/i18n'
 import { useCalled, useIdle } from '@/shared/lib'
 import { Text, ToastProvider } from '@/shared/ui'
 
@@ -22,12 +23,19 @@ type Screen =
 export function App() {
   const [screen, setScreen] = useState<Screen>({ kind: 'loading' })
   const [version, setVersion] = useState<string>()
+  // Весь текст окна зависит от языка: сменили — перерисовать отсюда. Программе он нужен для заголовка и меню значка
+  const lang = useLang()
+  const ready = screen.kind !== 'loading'
+  useEffect(() => {
+    if (ready) void api.setLang(lang).catch(() => {})
+  }, [ready, lang])
   // Здесь, а не в сундуке: клавишами зовут и запертое окно
   useCalled()
 
   const start = useCallback(async (way?: Way) => {
     try {
       const st = await api.status()
+      guessLang(st.exists)
       if (!st.exists) setScreen({ kind: 'setup', way })
       else if (!st.pin) setScreen({ kind: 'set-pin' })
       else setScreen({ kind: 'locked', wait: st.wait })
@@ -61,7 +69,7 @@ export function App() {
       {screen.kind === 'vault' && <OpenVault info={screen.info} version={version} onLock={lock} />}
       {screen.kind === 'error' && (
         <Text tone="danger" style={{ display: 'block', padding: 24 }}>
-          Ядро не открылось: {screen.message}
+          {t('Ядро не открылось: {message}', { message: screen.message })}
         </Text>
       )}
     </ToastProvider>

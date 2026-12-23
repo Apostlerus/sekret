@@ -1,24 +1,25 @@
 import { api } from '@/shared/api'
+import { msg } from '@/shared/i18n'
 
 // Скины, как в Winamp: каждый меняет не только цвета, но и шрифт, углы, рамки, тени и фон.
 // Скин выбирает признак data-skin у корня страницы; значения токенов — в skins.css.
 // Выбор запоминается на этом устройстве, в хранилище страницы; в ядро и на другие устройства не попадает.
 
 export const SKINS = [
-  { id: 'paper', title: 'Бумага', hint: 'Светлый и простой' },
-  { id: 'graphite', title: 'Графит', hint: 'Тёмный и простой' },
-  { id: 'forest', title: 'Лес', hint: 'Спокойный зелёный' },
-  { id: 'chest', title: 'Сундук', hint: 'Дерево и латунь, как на значке' },
-  { id: 'nord', title: 'Север', hint: 'Холодный сине-серый' },
-  { id: 'retro', title: 'Ретро', hint: 'Объёмные кнопки девяностых' },
-  { id: 'terminal', title: 'Терминал', hint: 'Зелёный фосфор на чёрном' },
-  { id: 'player', title: 'Плеер', hint: 'Металл и жидкокристаллический экран' },
-  { id: 'synthwave', title: 'Синтвейв', hint: 'Неоновый закат' },
-  { id: 'cyberpunk', title: 'Киберпанк', hint: 'Жёлтый неон, срезанные углы' },
-  { id: 'wood', title: 'Орех и латунь', hint: 'Тёмное дерево, кремовая бумага и латунные кнопки' },
-  { id: 'metal', title: 'Стальной сейф', hint: 'Светлая сталь и синие акценты' },
-  { id: 'stone', title: 'Гранит', hint: 'Тёмный камень с лавандовыми акцентами' },
-  { id: 'gold', title: 'Золото и эмаль', hint: 'Чёрная эмаль и тёплое золото' }
+  { id: 'paper', title: msg('Бумага'), hint: msg('Светлый и простой') },
+  { id: 'graphite', title: msg('Графит'), hint: msg('Тёмный и простой') },
+  { id: 'forest', title: msg('Лес'), hint: msg('Спокойный зелёный') },
+  { id: 'chest', title: msg('Сундук'), hint: msg('Дерево и латунь, как на значке') },
+  { id: 'nord', title: msg('Север'), hint: msg('Холодный сине-серый') },
+  { id: 'retro', title: msg('Ретро'), hint: msg('Объёмные кнопки девяностых') },
+  { id: 'terminal', title: msg('Терминал'), hint: msg('Зелёный фосфор на чёрном') },
+  { id: 'player', title: msg('Плеер'), hint: msg('Металл и жидкокристаллический экран') },
+  { id: 'synthwave', title: msg('Синтвейв'), hint: msg('Неоновый закат') },
+  { id: 'cyberpunk', title: msg('Киберпанк'), hint: msg('Жёлтый неон, срезанные углы') },
+  { id: 'wood', title: msg('Орех и латунь'), hint: msg('Тёмное дерево, кремовая бумага и латунные кнопки') },
+  { id: 'metal', title: msg('Стальной сейф'), hint: msg('Светлая сталь и синие акценты') },
+  { id: 'stone', title: msg('Гранит'), hint: msg('Тёмный камень с лавандовыми акцентами') },
+  { id: 'gold', title: msg('Золото и эмаль'), hint: msg('Чёрная эмаль и тёплое золото') }
 ] as const
 
 export type SkinId = (typeof SKINS)[number]['id']
