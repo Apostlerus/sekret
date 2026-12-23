@@ -79,6 +79,9 @@
   /* Шапка окна */
   --color-header: var(--color-surface);
   --color-on-header: var(--color-text);
+  /* Главная кнопка на этой шапке: своя, если обычная сливается с фоном */
+  --color-header-button: var(--color-accent-fill);
+  --color-on-header-button: var(--color-on-accent);
   /* Системная шапка с крестиком (Windows 11): ровный цвет #rrggbb, без переходов и прозрачности */
   --color-titlebar: var(--color-header);
   --color-on-titlebar: var(--color-on-header);
@@ -386,6 +389,8 @@
   --color-scroll: rgb(0 240 255 / 35%);
   --color-header: #fcee0a;
   --color-on-header: #07070c;
+  --color-header-button: #07070c;
+  --color-on-header-button: #fcee0a;
   --radius-s: 0;
   --radius-m: 0;
   --radius-l: 0;

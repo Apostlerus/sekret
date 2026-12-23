@@ -16,6 +16,8 @@
   background: var(--color-header);
   color: var(--color-on-header);
   --icon-color: var(--color-on-header);
+  --color-accent-fill: var(--color-header-button);
+  --color-on-accent: var(--color-on-header-button);
   border-bottom: var(--border-width) var(--border-style) var(--color-border);
   box-shadow: var(--shadow-card);
 }
