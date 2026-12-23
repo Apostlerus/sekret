@@ -2,7 +2,7 @@ export { LOCK_AFTER_OPTIONS, lockAfterMinutes, setLockAfterMinutes, useHoldLock,
 export { leaveAfterCopy, setLeaveAfterCopy, useCalled } from './leave'
 export { dialogsSize, followSize, tall } from './fitWindow'
 export { readQr, readQrFrame } from './qr'
-export { mod, modKey } from './keys'
+export { mod, modKey, shortcutLabel, shortcutOf } from './keys'
 export { CLEAR_AFTER_OPTIONS, clearAfterSeconds, setClearAfterSeconds, useCopy, useCopySecret } from './useCopy'
 
 // «1 запись», «2 записи», «5 записей»

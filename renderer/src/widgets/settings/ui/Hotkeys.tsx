@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react'
 import { api, type HotkeyStatus } from '@/shared/api'
-import { leaveAfterCopy, modKey, setLeaveAfterCopy } from '@/shared/lib'
-import { Checkbox, Select, Text } from '@/shared/ui'
+import { leaveAfterCopy, modKey, setLeaveAfterCopy, shortcutLabel, shortcutOf } from '@/shared/lib'
+import { Checkbox, Input, Select, Text } from '@/shared/ui'
 import s from './Settings.module.css'
 
-const KEYS = [
-  { value: 'CmdOrCtrl+Alt+KeyP', label: `${modKey}+Alt+P` },
-  { value: 'CmdOrCtrl+Alt+Space', label: `${modKey}+Alt+Пробел` },
-  { value: 'CmdOrCtrl+Shift+Space', label: `${modKey}+Shift+Пробел` },
-  { value: '', label: 'Выключено' }
-]
+// Нажимают одной левой рукой: правая остаётся на мыши
+const LEFT = 'CmdOrCtrl+Alt+KeyX'
+const KEYS = ['CmdOrCtrl+Alt+KeyP', LEFT, 'CmdOrCtrl+Shift+Space', 'CmdOrCtrl+Alt+Space']
+const OWN = 'own'
 const LIST = [
   [`${modKey}+F`, 'поиск'],
   ['↑ ↓', 'выбрать запись'],
@@ -26,24 +24,47 @@ const LIST = [
 export function Hotkeys() {
   const [state, setState] = useState<HotkeyStatus>()
   const [error, setError] = useState('')
+  const [own, setOwn] = useState(false)
   useEffect(() => {
     api.hotkeyStatus().then(setState, () => {})
   }, [])
   const change = async (key: string) => {
+    setOwn(key === OWN)
     setError('')
+    if (key === OWN) return
     try {
       setState(await api.hotkeySet(key))
     } catch (e) {
       setError(String(e))
     }
   }
-  const problem = error || state?.error
+  const problem = error || (!own && state?.error)
+  const keys = state?.key && !KEYS.includes(state.key) ? [...KEYS, state.key] : KEYS
   return (
     <>
       {state?.can && (
         <div className={s.row}>
-          <Text>Открыть Секретницу из любой программы</Text>
-          <Select name="hotkey" value={state.key} onChange={(e) => change(e.target.value)} options={KEYS} />
+          <Text>Открыть из любой программы</Text>
+          <Select
+            name="hotkey"
+            value={own ? OWN : state.key}
+            onChange={(e) => change(e.target.value)}
+            options={[
+              ...keys.map((k) => ({ value: k, label: shortcutLabel(k) + (k === LEFT ? ' (левой рукой)' : '') })),
+              { value: OWN, label: 'Свои…' },
+              { value: '', label: 'Выключено' }
+            ]}
+          />
+          {own && (
+            <OwnShortcut
+              onPick={change}
+              onError={setError}
+              onCancel={() => {
+                setOwn(false)
+                setError('')
+              }}
+            />
+          )}
         </div>
       )}
       {problem && (
@@ -51,7 +72,7 @@ export function Hotkeys() {
           {problem}
         </Text>
       )}
-      {state?.can && state.key && <LeaveAfterCopy />}
+      {state?.can && state.key && !own && <LeaveAfterCopy />}
       <dl className={s.keys} data-role="hotkey-list">
         {LIST.map(([key, what]) => (
           <div key={key}>
@@ -65,6 +86,28 @@ export function Hotkeys() {
         ))}
       </dl>
     </>
+  )
+}
+
+// Свои клавиши: нажимают их прямо здесь. Esc — оставить прежние
+function OwnShortcut({ onPick, onError, onCancel }: { onPick: (key: string) => void; onError: (text: string) => void; onCancel: () => void }) {
+  return (
+    <Input
+      autoFocus
+      readOnly
+      name="hotkey-own"
+      placeholder="Нажмите клавиши"
+      onKeyDown={(e) => {
+        if (e.key === 'Tab') return
+        e.preventDefault()
+        e.stopPropagation()
+        if (e.key === 'Escape') return onCancel()
+        const pressed = shortcutOf(e.nativeEvent)
+        if (!pressed) return
+        if ('error' in pressed) onError(pressed.error)
+        else onPick(pressed.key)
+      }}
+    />
   )
 }
 
