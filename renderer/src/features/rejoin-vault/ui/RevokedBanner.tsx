@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { InviteField } from '@/entities/invite'
 import { isOpen, useVault, type Vault } from '@/entities/vault'
 import { api } from '@/shared/api'
-import { t, tr } from '@/shared/i18n'
+import { quoted, t, tr } from '@/shared/i18n'
 import { Banner, Button, Input, Text, useToast } from '@/shared/ui'
 import s from './RevokedBanner.module.css'
 
@@ -10,7 +10,7 @@ import s from './RevokedBanner.module.css'
 // не открылся. Остальные сундуки и личные записи при этом на месте
 export function RevokedBanner() {
   const { all } = useVault()
-  return all.filter((v) => !isOpen(v)).map((v) => <VaultNotice key={v.scope} vault={v} where={all.length > 1 && v.title ? ` «${v.title}»` : ''} />)
+  return all.filter((v) => !isOpen(v)).map((v) => <VaultNotice key={v.scope} vault={v} where={all.length > 1 && v.title ? ' ' + quoted(v.title) : ''} />)
 }
 
 function VaultNotice({ vault, where }: { vault: Vault; where: string }) {

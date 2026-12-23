@@ -9,6 +9,7 @@ import {
   labelKey,
   labelsIn,
   labelsOf,
+  fieldName,
   labelTone,
   searchEntries,
   type ScopeFilter
@@ -177,7 +178,7 @@ export function EntryBoard({
               <>
                 <CopyPassword password={e.password} />
                 {e.fields.filter(isTotp).map((f, i) => (
-                  <CopyTotp key={i} link={f.value} label={f.name || undefined} />
+                  <CopyTotp key={i} link={f.value} label={fieldName(f) || undefined} />
                 ))}
               </>
             }

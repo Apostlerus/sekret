@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react'
 import { roleLabel } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { api, type JoinRequest } from '@/shared/api'
-import { t } from '@/shared/i18n'
+import { quoted, t } from '@/shared/i18n'
 import { Banner, Button, useToast } from '@/shared/ui'
 import s from './JoinRequests.module.css'
 
 // «Мария, ноутбук просит войти — пустить?» Чужих видят админ и помощник, своё новое устройство — каждый (решает ядро)
 export function JoinRequests() {
   const { refresh, vaults } = useVault()
-  const where = (r: JoinRequest) => (vaults.length > 1 ? `«${vaults.find((v) => v.scope === r.scope)?.label ?? t('Общее')}»` : t('сундук'))
+  const where = (r: JoinRequest) => (vaults.length > 1 ? quoted(vaults.find((v) => v.scope === r.scope)?.label ?? t('Общее')) : t('сундук'))
   const toast = useToast()
   const [requests, setRequests] = useState<JoinRequest[]>([])
 

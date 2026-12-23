@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useVault } from '@/entities/vault'
 import { api, type Elsewhere, type Member, type Scope } from '@/shared/api'
-import { plural, t } from '@/shared/i18n'
+import { plural, quoted, t } from '@/shared/i18n'
 import { Button, Checkbox, Dialog, DialogActions, Text, useToast } from '@/shared/ui'
 import s from './Members.module.css'
 
@@ -43,7 +43,7 @@ export function RevokeDialog({ scope, member, devices, many, onClose, onRevoke }
   const found = there?.found ?? []
   const mine = found.filter((f) => f.may === 'yes')
   const chosen = mine.filter((f) => take.includes(f.key))
-  const titles = (may: string) => [...new Set(found.filter((f) => f.may === may).map((f) => `«${f.title}»`))].join(', ')
+  const titles = (may: string) => [...new Set(found.filter((f) => f.may === may).map((f) => quoted(f.title)))].join(', ')
   const scopes = new Set([scope, ...chosen.map((f) => f.scope)])
   const seen = entries.filter((e) => scopes.has(e.scope)).length
 
@@ -81,7 +81,7 @@ export function RevokeDialog({ scope, member, devices, many, onClose, onRevoke }
       {there && there.unsure.length > 0 && (
         <Text tone="muted" size="s" data-role="elsewhere-unsure">
           {t('Проверьте сами: {unsure}. Узнать его там нельзя, пока не у всех стоит новая Секретница.', {
-            unsure: there.unsure.map((t) => `«${t}»`).join(', ')
+            unsure: there.unsure.map((t) => quoted(t)).join(', ')
           })}
         </Text>
       )}

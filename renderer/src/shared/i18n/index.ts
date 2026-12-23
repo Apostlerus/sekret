@@ -7,6 +7,7 @@ import { en, enCore } from './en'
 //   t(…)        текст на языке окна
 //   msg(…)      то же слово для списка на уровне модуля: язык там ещё не выбран, поэтому переводят при показе — t(x.title)
 //   plural(…)   «1 запись», «2 записи», «5 записей»; в en.ts ключ — 'запись|записи|записей', перевод — 'entry|entries'
+//   quoted(…)   название в кавычках
 //   tr(…)       ошибка ядра или программы: они приходят по-русски (shared/api/bridge.ts)
 export type Lang = 'ru' | 'en'
 export const LANGS: { id: Lang; title: string }[] = [
@@ -55,6 +56,9 @@ export function plural(n: number, one: string, few: string, many: string) {
   const h = n % 100
   return `${n} ${d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many}`
 }
+
+// Название в кавычках языка: «Команда» и “Команда”
+export const quoted = (name: string) => (lang === 'en' ? `“${name}”` : `«${name}»`)
 
 // Дата и числа — по правилам языка
 export const locale = () => (lang === 'en' ? 'en-GB' : 'ru-RU')

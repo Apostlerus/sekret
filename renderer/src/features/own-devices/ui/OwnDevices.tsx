@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { InviteField, InviteQr } from '@/entities/invite'
 import { useVault } from '@/entities/vault'
 import { api, type OwnDevice } from '@/shared/api'
-import { dateTime, t, tr } from '@/shared/i18n'
+import { dateTime, quoted, t, tr } from '@/shared/i18n'
 import { useCopy } from '@/shared/lib'
 import { Button, CopyIcon, Dialog, DialogActions, Input, PlusIcon, Text, useToast } from '@/shared/ui'
 import s from './OwnDevices.module.css'
@@ -73,7 +73,7 @@ export function OwnDevices() {
                     ? t('получит новый ключ, когда появится в сети')
                     : !d.inShared
                       ? t('первого сундука этого компьютера на нём нет')
-                      : t('ещё не дошли сундуки: ') + d.missing.map((title) => `«${title || t('без названия')}»`).join(', ')}
+                      : t('ещё не дошли сундуки: ') + d.missing.map((title) => quoted(title || t('без названия'))).join(', ')}
                 </Text>
               )}
             </div>
@@ -126,7 +126,7 @@ export function OwnDevices() {
                   toast(
                     ask.length > 0
                       ? t('От личных записей отключён. Из сундуков его отзовёт админ или помощник, скажите им: {ask}', {
-                          ask: ask.map((t) => `«${t}»`).join(', ')
+                          ask: ask.map((t) => quoted(t)).join(', ')
                         })
                       : t('Компьютер отключён')
                   )
