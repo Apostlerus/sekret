@@ -29,6 +29,13 @@
   width: auto;
   margin: 0 0 var(--space-1) auto;
   padding-block: 4px;
+  color: var(--color-text-muted);
+}
+
+.marks:not(:hover, :focus) {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .pair {

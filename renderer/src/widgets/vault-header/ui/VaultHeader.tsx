@@ -4,7 +4,7 @@ import { MembersButton } from '@/features/manage-members'
 import { ManageEnvsButton, ManageTabsButton } from '@/features/manage-tabs'
 import { ManageVaults } from '@/features/manage-vaults'
 import { modKey } from '@/shared/lib'
-import { Bar, Button, Input, Logo, Menu, PlusIcon, SearchIcon, TrashIcon } from '@/shared/ui'
+import { Bar, Button, Input, Menu, PlusIcon, SearchIcon, TrashIcon } from '@/shared/ui'
 import { SettingsButton } from '@/widgets/settings'
 import s from './VaultHeader.module.css'
 
@@ -24,7 +24,6 @@ export function VaultHeader({
 }) {
   return (
     <Bar>
-      <Logo size={28} />
       <Input
         className={s.search}
         icon={<SearchIcon />}

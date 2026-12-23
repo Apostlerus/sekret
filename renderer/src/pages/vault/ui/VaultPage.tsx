@@ -13,7 +13,7 @@ import { useFitWindow } from '../model/useFitWindow'
 import { usePageKeys } from '../model/usePageKeys'
 import s from './VaultPage.module.css'
 
-// Открытый сундук: шапка, записи, внизу время запуска и версия
+// Открытый сундук: шапка, записи, внизу состояние и версия
 export function VaultPage({ info, version, onLock }: { info: VaultInfo; version?: string; onLock: () => void }) {
   const [query, setQuery] = useState('')
   const [tab, setTab] = useState<ScopeFilter>('all')
@@ -36,7 +36,7 @@ export function VaultPage({ info, version, onLock }: { info: VaultInfo; version?
   )
 }
 
-// Время от запуска окна до первого списка: замеряем, когда записи прочитаны
+// Время от запуска окна до первого списка замеряем, когда записи прочитаны; оно в подсказке у версии
 function Footer({ version }: { version?: string }) {
   const { loaded } = useVault()
   useFitWindow(loaded)
@@ -49,10 +49,12 @@ function Footer({ version }: { version?: string }) {
       <Text tone="muted">
         <VaultStatus />
       </Text>
-      <Text size="s" tone="muted" data-role="timing">
-        {uptime !== null ? `от запуска до списка: ${(uptime / 1000).toFixed(2).replace('.', ',')} с` : ''}
-      </Text>
-      <Text size="s" tone="muted" data-role="version">
+      <Text
+        size="s"
+        tone="muted"
+        title={uptime !== null ? `от запуска до списка: ${(uptime / 1000).toFixed(2).replace('.', ',')} с` : undefined}
+        data-role="version"
+      >
         {version ? 'версия ' + version : ''}
       </Text>
     </footer>

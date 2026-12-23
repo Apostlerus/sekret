@@ -65,7 +65,7 @@
   background: none;
   font: inherit;
   text-align: left;
-  color: var(--color-accent);
+  color: var(--link-color, var(--color-accent));
   cursor: pointer;
 }
 

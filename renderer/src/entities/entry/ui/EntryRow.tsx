@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { Entry } from '@/shared/api'
-import { ChevronIcon, IconButton, LetterBadge, StarIcon, Text } from '@/shared/ui'
-import { entryName, entryNote } from '../model/site'
+import { ChevronIcon, IconButton, StarIcon, Text } from '@/shared/ui'
+import { entryNote } from '../model/site'
 import { when } from '../model/version'
 import s from './EntryRow.module.css'
 
@@ -22,8 +22,8 @@ export function EntryRow({
   site: ReactNode
   // Рядом с сайтом: среда, «две правки сразу», «сменить пароль»
   marks?: ReactNode
-  // Из какого сундука, если их несколько
-  where?: ReactNode
+  // «Личное» или имя сундука, если их несколько
+  where?: string | false
   login: ReactNode
   password: ReactNode
   // Вместо стрелки: кнопки корзины
@@ -36,8 +36,8 @@ export function EntryRow({
   useEffect(() => {
     if (selected) row.current?.scrollIntoView({ block: 'nearest' })
   }, [selected])
-  const personal = entry.scope === 'personal'
   const note = entry.trashed ? `удалено ${when(entry.trashed.at)}` : entryNote(entry)
+  const under = [where, note].filter(Boolean).join(' · ')
   return (
     <div
       ref={row}
@@ -50,7 +50,6 @@ export function EntryRow({
         if (row.current?.contains(on) && !on.closest('button, a')) onOpen?.()
       }}
     >
-      <LetterBadge text={entryName(entry)} personal={personal} />
       <div className={s.title}>
         <div className={s.name}>
           {site}
@@ -61,9 +60,9 @@ export function EntryRow({
           )}
           {marks}
         </div>
-        {(note || where) && (
-          <Text tone="muted" size="s" truncate title={note} data-role="note">
-            {where} {note}
+        {under && (
+          <Text tone="muted" size="s" truncate title={under} data-role="note">
+            {under}
           </Text>
         )}
       </div>
@@ -71,9 +70,11 @@ export function EntryRow({
       <div className={s.cell}>{password}</div>
       <div className={s.actions}>
         {actions ?? (
-          <IconButton label="Открыть запись" size="s" onClick={onOpen} data-role="entry-open">
-            <ChevronIcon />
-          </IconButton>
+          <span className={s.open}>
+            <IconButton label="Открыть запись" size="s" onClick={onOpen} data-role="entry-open">
+              <ChevronIcon />
+            </IconButton>
+          </span>
         )}
       </div>
     </div>

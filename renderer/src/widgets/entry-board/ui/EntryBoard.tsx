@@ -158,8 +158,8 @@ export function EntryBoard({
                 )}
               </>
             }
-            where={!here && (e.scope === 'personal' ? <Tag tone="personal">личное</Tag> : several && <Tag>{vaultLabel(e.scope)}</Tag>)}
-            login={<CopyLogin login={e.login} />}
+            where={!here && (e.scope === 'personal' ? 'Личное' : several && vaultLabel(e.scope))}
+            login={e.login && <CopyLogin login={e.login} />}
             password={
               <>
                 <CopyPassword password={e.password} />
@@ -211,7 +211,7 @@ export function EntryBoard({
           mayWrite={mayWrite(opened.scope)}
           tags={
             <>
-              {opened.scope === 'personal' ? <Tag tone="personal">личное</Tag> : <Tag>{vaultLabel(opened.scope)}</Tag>}
+              {opened.scope === 'personal' ? <Tag>Личное</Tag> : <Tag>{vaultLabel(opened.scope)}</Tag>}
               <EnvTag env={envOf(opened, envs)} />
               {(opened.tabs || [])
                 .filter((id) => tabName.has(opened.scope + ':' + id))

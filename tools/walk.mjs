@@ -722,6 +722,6 @@ if (!oldNote.toLowerCase().includes('общее: это устройство б�
 const newNote = flat(await b.eval(text('[data-role=handover]')))
 say(`лист восстановления: b по 24 словам стал админом за ${recoverMs} мс, записи на месте; у прежнего админа «${oldNote}»; у нового «${newNote}»`)
 
-say('время до списка: main «' + (await main.eval(text('[data-role=timing]'))) + '», b «' + (await b.eval(text('[data-role=timing]'))) + '»')
+say('время до списка: main «' + (await main.eval(`document.querySelector('[data-role=version]').title`)) + '», b «' + (await b.eval(`document.querySelector('[data-role=version]').title`)) + '»')
 console.log('ПРОХОД ПРОЙДЕН')
 process.exit(0)

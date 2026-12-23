@@ -2,7 +2,7 @@ import { ROLE_LABEL } from '@/entities/member'
 import { Text } from '@/shared/ui'
 import { useVault } from '../model/vault'
 
-// Строка состояния: сколько устройств на связи, принято ли это устройство, длина журнала
+// Строка состояния: кто вы в сундуке и сколько устройств на связи. Длина журнала — в подсказке
 export function VaultStatus() {
   const { info, vaults, current, stopped } = useVault()
   if (stopped)
@@ -16,13 +16,13 @@ export function VaultStatus() {
   if (!vault && vaults.length > 1)
     return (
       <Text size="s" data-role="status">
-        сундуков: {vaults.length} · на связи: {vaults.reduce((n, v) => n + v.peers, 0)}
+        на связи: {vaults.reduce((n, v) => n + v.peers, 0)}
       </Text>
     )
   const now = vault ?? info
   return (
-    <Text size="s" data-role="status">
-      {now.role ? 'вы: ' + ROLE_LABEL[now.role] : 'ждёт приёма'} · в сети: {now.peers} · записей в журнале: {now.length}
+    <Text size="s" title={`Записей в журнале: ${now.length}`} data-role="status">
+      {now.role ? 'вы: ' + ROLE_LABEL[now.role] : 'ждёт приёма'} · на связи: {now.peers}
     </Text>
   )
 }

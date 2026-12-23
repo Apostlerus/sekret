@@ -1,13 +1,41 @@
 .root {
   display: grid;
   grid-template-columns:
-    32px minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr)
+    minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr)
     auto;
   align-items: center;
   gap: var(--space-3);
-  padding: 10px var(--space-3);
+  padding: 10px var(--space-4);
   border-bottom: var(--border-width) var(--border-style) var(--color-border);
   transition: background var(--motion-fast);
+  /* В покое строка — просто текст: ссылка и черта «щёлкни, скопируется» видны под мышью */
+  --link-color: currentColor;
+  --copy-line: transparent;
+}
+
+.root:hover,
+.root:focus-within,
+.selected {
+  --link-color: var(--color-accent);
+  --copy-line: var(--color-text-muted);
+}
+
+/* Глаз и стрелка — тоже только под мышью, с клавиатуры и у выбранной строки. Открытый пароль свой глаз не прячет */
+@media (hover: hover) {
+  .open,
+  .cell button[aria-pressed='false'] {
+    opacity: 0;
+    transition: opacity var(--motion-fast);
+  }
+
+  .root:hover .open,
+  .root:focus-within .open,
+  .selected .open,
+  .root:hover .cell button[aria-pressed='false'],
+  .root:focus-within .cell button[aria-pressed='false'],
+  .selected .cell button[aria-pressed='false'] {
+    opacity: 1;
+  }
 }
 
 .root:hover {
@@ -54,9 +82,12 @@
 
 @media (max-width: 640px) {
   .root {
-    grid-template-columns: 32px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .cell {
-    grid-column: 2;
+    grid-column: 1;
+  }
+  .cell:empty {
+    display: none;
   }
 }
