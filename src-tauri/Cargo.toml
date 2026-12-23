@@ -1,6 +1,6 @@
 [package]
 name = "sekret"
-version = "0.0.30"
+version = "0.0.31"
 description = "Секретница — общее хранилище паролей команды"
 edition = "2021"
 publish = false
