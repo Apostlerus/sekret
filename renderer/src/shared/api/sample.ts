@@ -237,7 +237,7 @@ export function sampleBackend(
       if (command === 'save_copy') return ('C:\\Users\\vladimir\\Documents\\' + String(args?.name)) as T
       if (command === 'update_status' || command === 'update_check') return update as T
       if (command === 'tray_status') return { on: true, can: true } as T
-      if (command === 'tray_skin' || command === 'set_lang') return undefined as T
+      if (command === 'tray_skin' || command === 'window_frame' || command === 'set_lang') return undefined as T
       if (command === 'hotkey_status') return { key: 'CmdOrCtrl+Alt+KeyP', can: true, error: null } as T
       if (command === 'hotkey_set') return { key: String(args?.key), can: true, error: null } as T
       if (command === 'update_now' || command === 'tray_set' || command === 'leave_window' || command === 'fit_window' || command === 'compact_window')

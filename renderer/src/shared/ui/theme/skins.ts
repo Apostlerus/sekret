@@ -38,9 +38,18 @@ export function currentSkin(): SkinId {
   }
 }
 
+// Цвет скина как #rrggbb. Сборка сокращает запись (#fff, navy), а холст отдаёт любой цвет в одном виде
+function token(name: string): string {
+  const canvas = document.createElement('canvas').getContext('2d')
+  if (!canvas) return ''
+  canvas.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  return String(canvas.fillStyle)
+}
+
 export function applySkin(skin: SkinId) {
   document.documentElement.dataset.skin = skin
   void api.traySkin(skin).catch((err) => console.warn('Не удалось сменить значок в трее', err))
+  void api.windowFrame(token('--color-titlebar'), token('--color-on-titlebar')).catch((err) => console.warn('Не удалось покрасить шапку окна', err))
 }
 
 export function saveSkin(skin: SkinId) {

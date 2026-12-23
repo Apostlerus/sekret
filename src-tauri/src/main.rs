@@ -29,6 +29,7 @@ use std::os::windows::process::CommandExt;
 mod clip;
 mod device;
 mod fit;
+mod frame;
 mod hotkey;
 mod lang;
 #[cfg(windows)]
@@ -303,7 +304,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, clip::copy_secret, fit::compact_window, fit::fit_window, hotkey::hotkey_status, hotkey::hotkey_set, lang::set_lang, save::save_copy, tray::leave_window, tray::tray_status, tray::tray_set, tray::tray_skin, update::update_status, update::update_now, update::update_check])
+        .invoke_handler(tauri::generate_handler![core_call, uptime_ms, open_site, clip::copy_secret, fit::compact_window, fit::fit_window, frame::window_frame, hotkey::hotkey_status, hotkey::hotkey_set, lang::set_lang, save::save_copy, tray::leave_window, tray::tray_status, tray::tray_set, tray::tray_skin, update::update_status, update::update_now, update::update_check])
         .setup(move |app| {
             let data = app.path().app_data_dir()?.join(&name);
             std::fs::create_dir_all(&data)?;
@@ -330,21 +331,30 @@ fn main() {
             {
                 let skin = app.state::<prefs::Prefs>().get("traySkin");
                 let skin = skin.as_str().unwrap_or("paper");
-                let window = builder.icon(tray::skin_icon(skin))?.build()?;
+                // Окно покажется, когда шапка уже в цветах скина
+                let window = builder.icon(tray::skin_icon(skin))?.visible(false).build()?;
                 if let Err(err) = windows_icons::set_large(window.hwnd()?, skin) {
                     eprintln!("Не удалось установить значок окна: {err}");
                 }
+                frame::paint(&window, &app.state::<prefs::Prefs>());
+                window.show()?;
             }
             #[cfg(not(windows))]
             builder.build()?;
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } => {
                 if tray::hide(window) {
                     api.prevent_close();
                 }
             }
+            WindowEvent::ThemeChanged(_) => {
+                if let (Some(main), Some(prefs)) = (window.get_webview_window("main"), window.try_state::<prefs::Prefs>()) {
+                    frame::paint(&main, &prefs);
+                }
+            }
+            _ => {}
         })
         .build(tauri::generate_context!())
         .expect("не собралось приложение");

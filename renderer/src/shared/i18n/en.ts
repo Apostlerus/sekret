@@ -826,6 +826,9 @@ export const enCore: Record<string, string> = {
   // src-tauri/src/fit.rs
   'Размер окна — не число': 'The window size is not a number',
 
+  // src-tauri/src/frame.rs
+  'Не цвет #rrggbb: {1} {2}': 'Not a #rrggbb colour: {1} {2}',
+
   // src-tauri/src/hotkey.rs
   'Эти клавиши уже заняла другая программа: выберите другие': 'Another program already uses these keys: choose others',
   'Общие клавиши в этой системе не работают': 'Global shortcuts do not work in this system',

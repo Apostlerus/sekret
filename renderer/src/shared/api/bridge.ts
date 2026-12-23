@@ -148,6 +148,8 @@ export const api = {
   // Язык меню значка и заголовка окна
   setLang: async (lang: 'ru' | 'en') => (await current()).invoke<void>('set_lang', { lang }),
   traySkin: async (skin: string) => (await current()).invoke<void>('tray_skin', { skin }),
+  // Цвет системной шапки окна и текста на ней, #rrggbb. Видно в Windows 11
+  windowFrame: async (caption: string, text: string) => (await current()).invoke<void>('window_frame', { caption, text }),
   // Уйти с экрана, не запирая сундук: вперёд выйдет программа, из которой окно позвали
   leaveWindow: async () => (await current()).invoke<void>('leave_window'),
   uptimeMs: async () => (await current()).invoke<number>('uptime_ms'),
