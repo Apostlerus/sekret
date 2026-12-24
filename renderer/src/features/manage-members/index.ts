@@ -1,1 +1,1 @@
-export { MembersButton } from './ui/Members'
+export { MembersButton, MembersDialog } from './ui/Members'

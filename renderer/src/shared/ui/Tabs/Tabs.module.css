@@ -29,7 +29,8 @@
   align-self: center;
 }
 
-.tab:hover {
+.tab:hover,
+.marked {
   color: var(--color-text);
 }
 

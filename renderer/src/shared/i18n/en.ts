@@ -326,6 +326,9 @@ export const en: Record<string, string> = {
   'В каждом сундуке свои записи и свои участники. Кого не пригласили, тот о сундуке не узнает.':
     'Each vault has its own entries and its own members. Anyone who was not invited will not know the vault exists.',
   'Сундук назван': 'Vault renamed',
+  'Переименовать «{label}»': 'Rename “{label}”',
+  'Название сундука': 'Vault name',
+  'Новое название увидят все участники.': 'All members will see the new name.',
   'Сундук создан': 'Vault created',
   'Название: «Прод», «Семья»': 'Name: “Production”, “Family”',
   Создать: 'Create',

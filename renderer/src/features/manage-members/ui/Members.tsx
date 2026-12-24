@@ -20,10 +20,11 @@ export function MembersButton() {
   )
 }
 
-function MembersDialog({ onClose }: { onClose: () => void }) {
+// only — позвали с вкладки этого сундука
+export function MembersDialog({ only, onClose }: { only?: Scope; onClose: () => void }) {
   const { refresh } = useVault()
-  const { vault, pick } = usePickVault()
-  const scope = vault?.scope ?? 'shared'
+  const { vault, pick, several } = usePickVault(undefined, only)
+  const scope = only ?? vault?.scope ?? 'shared'
   const toast = useToast()
   const [members, setMembers] = useState<Member[] | null>(null)
   const [name, setName] = useState('')
@@ -70,7 +71,7 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog title={pick ? t('Участники: {label}', { label: vault?.label }) : t('Участники сундука')} onClose={onClose} wide>
+    <Dialog title={several || only ? t('Участники: {label}', { label: vault?.label }) : t('Участники сундука')} onClose={onClose} wide>
       {pick}
       <div className={s.list} data-role="member-list">
         {members?.map((m) => (
@@ -116,7 +117,7 @@ function MembersDialog({ onClose }: { onClose: () => void }) {
           scope={scope}
           member={revoking}
           devices={devicesOf(revoking).length}
-          many={!!pick}
+          many={several}
           onClose={() => setRevoking(null)}
           onRevoke={(all, also) => revoke(revoking, all, also)}
         />

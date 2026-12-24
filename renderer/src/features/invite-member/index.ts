@@ -1,1 +1,1 @@
-export { InviteButton } from './ui/InviteButton'
+export { InviteButton, InviteDialog } from './ui/InviteButton'

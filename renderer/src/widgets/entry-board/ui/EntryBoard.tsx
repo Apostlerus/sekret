@@ -28,6 +28,7 @@ import { plural, t } from '@/shared/i18n'
 import { Button, Card, LockIcon, Select, Tabs, Tag, Text, type MenuPoint } from '@/shared/ui'
 import { EntryCard } from './EntryCard'
 import { EntryMenu, type Ask } from './EntryMenu'
+import { useVaultMenu } from './useVaultMenu'
 import { keyOf, useRowKeys } from '../model/useRowKeys'
 import s from './EntryBoard.module.css'
 
@@ -119,6 +120,7 @@ export function EntryBoard({
     },
     menu: (e, at) => setMenu({ key: keyOf(e), at })
   })
+  const vaultMenu = useVaultMenu()
   const [openKey, setOpenKey] = useState<string | null>(null)
   const opened = live.find((e) => keyOf(e) === openKey)
 
@@ -134,6 +136,8 @@ export function EntryBoard({
           ...vaults.map((v) => ({
             value: v.scope,
             label: v.label,
+            marked: vaultMenu.marked === v.scope,
+            onMenu: (at: MenuPoint) => vaultMenu.open(v.scope, at),
             ...(v.role === 'viewer' ? { icon: <LockIcon />, title: t('У вас здесь только просмотр') } : {})
           })),
           { value: 'personal', label: t('Личное') },
@@ -265,6 +269,7 @@ export function EntryBoard({
           onClose={() => setMenu(null)}
         />
       )}
+      {vaultMenu.view}
       {askFor && ask.what === 'edit' && <EditDialog entry={askFor} onClose={stopAsking} />}
       {askFor && ask.what === 'copy' && <AddEntry tab={tab} like={askFor} onClose={stopAsking} />}
       {askFor && ask.what === 'move' && <MoveDialog entry={askFor} onClose={stopAsking} />}
