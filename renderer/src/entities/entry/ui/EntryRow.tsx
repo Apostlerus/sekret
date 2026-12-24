@@ -53,6 +53,10 @@ export function EntryRow({
         const on = e.target as HTMLElement
         if (row.current?.contains(on) && !on.closest('button, a')) onOpen?.()
       }}
+      onMouseDown={(e) => {
+        // Правая кнопка не уводит курсор из поиска: закрыли меню — можно печатать дальше
+        if (e.button === 2 && onMenu && row.current?.contains(e.target as HTMLElement)) e.preventDefault()
+      }}
       onContextMenu={(e) => {
         if (!onMenu || !row.current?.contains(e.target as HTMLElement)) return
         e.preventDefault()
