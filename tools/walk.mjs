@@ -535,8 +535,17 @@ await main.eval(fill(`${ADD} [name=site]`, 'db.prod.example'))
 await main.eval(fill(`${ADD} [name=password]`, 'prod-secret'))
 await main.eval(`(document.querySelector('${ADD}').requestSubmit(), true)`)
 await main.until('запись в «Проде»', `${text(LIST)}.includes('db.prod.example')`, 10000)
-await main.eval(click('[data-role=invite]'))
-await main.until('приглашение в «Прод»', `document.querySelector('dialog[open] [name=vault]')?.value === '${prod}'`, 5000)
+// Меню по правой кнопке на вкладке: окно сразу о её сундуке, без выбора
+const tabMenu = async (page, scope, what) => {
+  await page.eval(`(document.querySelector('[role=tablist] [data-tab="${scope}"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })), true)`)
+  await page.until('меню на вкладке', has('dialog[data-menu] [data-role=menu-members]'), 3000)
+  const items = await page.eval(`[...document.querySelectorAll('dialog[data-menu] button')].map((el) => el.dataset.role.replace('menu-', '')).join(' ')`)
+  if (what) await page.eval(click(`[data-role=menu-${what}]`))
+  else await page.eval(`(document.querySelector('dialog[data-menu]').dispatchEvent(new Event('cancel', { cancelable: true })), true)`)
+  return items
+}
+await tabMenu(main, prod, 'invite')
+await main.until('приглашение в «Прод»', `${text('dialog[open] h2')}.includes('Прод') && !${has('dialog[open] [name=vault]')}`, 5000)
 await main.eval(fill('dialog[open] [name=inviteRole]', 'viewer'))
 await main.eval(click('[data-role=invite-create]'))
 await main.until('код', has('[name=inviteCode]'), 5000)
@@ -558,6 +567,19 @@ await b.until('у b вкладка «Прод» с замком', `!!${tabOf('п
 await b.eval(`(${tabOf('прод')}.click(), true)`)
 await b.until('запись «Прода» у b', `${text(LIST)}.includes('db.prod.example')`, 60000)
 say(`второй сундук: «${prodAsk}»; вкладки b: ${await tabs(b)}`)
+
+// Меню на вкладке: у читателя только «Участники»; новое имя сундука доходит до b. Номер вкладки у каждого компьютера свой
+const viewerMenu = await tabMenu(b, await b.eval(`${tabOf('прод')}.dataset.tab`))
+if (viewerMenu !== 'members') throw new Error('меню вкладки у читателя: ' + viewerMenu)
+for (const title of ['Боевой', 'Прод']) {
+  await tabMenu(main, prod, 'rename')
+  await main.until('поле имени', has('[name=vaultRename]'), 3000)
+  await main.eval(fill('[name=vaultRename]', title))
+  await main.until('кнопка открыта', `!document.querySelector('[data-role=vault-rename-confirm]').disabled`, 3000)
+  await main.eval(click('[data-role=vault-rename-confirm]'))
+  await b.until(`у b вкладка «${title}»`, `!!${tabOf(title.toLowerCase())}`, 30000)
+}
+say('меню на вкладке: у читателя «Участники», новое имя сундука у b')
 await main.eval(click('[role=tablist] [data-tab=shared]'))
 await main.until('запись первого сундука', `!!${row('mail.example.com')}`, 5000)
 await openCard(main, 'mail.example.com')
@@ -648,9 +670,7 @@ if (await main.eval(has('[data-role=lock-page]'))) {
   await main.eval(fill('[data-role=unlock-form] [name=pin]', PIN_A))
   await main.until('main открыт', has(LIST), 10000)
 }
-await main.eval(click('[data-role=members]'))
-await main.until('выбор сундука', has('dialog[open] [name=vault]'), 5000)
-await main.eval(fill('dialog[open] [name=vault]', prod))
+await tabMenu(main, prod, 'members')
 await main.until('b в «Проде»', has('[data-member] [data-role=revoke]'), 5000)
 await main.eval(click('[data-member] [data-role=revoke]'))
 await main.until('«Склад» отмечен', `document.querySelector('[data-role=elsewhere] [name="${store}"]')?.checked`, 10000)
