@@ -70,11 +70,12 @@
       const v = Math.min(...bgs(el).map((b) => cr(over(c, b), b)))
       if (v < low && (!(key in out) || v < out[key][0])) out[key] = [Math.round(v * 100) / 100, ex]
     }
-    const w = document.createTreeWalker(document.querySelector('#root'), NodeFilter.SHOW_TEXT)
+    // Вся страница, а не #root: диалоги и меню лежат рядом с ним, в конце body
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     while (w.nextNode()) {
       const n = w.currentNode,
         el = n.parentElement
-      if (!n.data.trim() || !el.checkVisibility() || el.closest(':disabled')) continue
+      if (!n.data.trim() || /^(SCRIPT|STYLE)$/.test(el.tagName) || !el.checkVisibility() || el.closest(':disabled')) continue
       const c = fg(el)
       if (c[3] < 0.05) continue
       one(el, c, name(el), n.data.trim().slice(0, 22))

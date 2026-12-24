@@ -109,6 +109,7 @@ export const en: Record<string, string> = {
   // features/add-entry
   Личное: 'Personal',
   'Новая запись': 'New entry',
+  'Копия: ': 'Copy of ',
   'Добавлено: ': 'Added: ',
   Сайт: 'Site',
   Логин: 'Login',
@@ -513,7 +514,12 @@ export const en: Record<string, string> = {
   'Загрузить {count}': 'Import {count}',
 
   // features/trash-entry
-  'В корзину': 'Move to trash',
+  Удалить: 'Delete',
+  'Удалить {name}?': 'Delete {name}?',
+  'Запись уйдёт в корзину. Вернуть её можно оттуда: меню «⋯» → «Корзина».':
+    'The entry will go to the trash. You can restore it from there: menu “⋯” → “Trash”.',
+  'Запись пропадёт у всех участников «{label}» и уйдёт в корзину. Вернуть её можно оттуда: меню «⋯» → «Корзина».':
+    'The entry will disappear for all members of “{label}” and go to the trash. You can restore it from there: menu “⋯” → “Trash”.',
   'В корзине: ': 'In the trash: ',
   'Вернул: ': 'Restored: ',
   Вернуть: 'Restore',
@@ -625,6 +631,12 @@ export const en: Record<string, string> = {
   'пароль сменён': 'password changed',
   'пароль надо сменить': 'password needs changing',
   'Ничего не нашлось': 'Nothing found',
+  'Скопировать пароль': 'Copy password',
+  'Скопировать код 2FA': 'Copy 2FA code',
+  'Открыть сайт': 'Open site',
+  'Сделать копию': 'Duplicate',
+  'Удалить…': 'Delete…',
+  'Удалить навсегда…': 'Delete forever…',
   'Корзина пуста': 'The trash is empty',
   'Личных записей пока нет. Их видите только вы, на своих компьютерах': 'No personal entries yet. Only you can see them, on your computers',
   'Записей пока нет. Сохраните первый пароль кнопкой «Добавить»': 'No entries yet. Save your first password with the “Add” button',
@@ -641,6 +653,7 @@ export const en: Record<string, string> = {
   'скопировать логин': 'copy the login',
   'скопировать код 2FA': 'copy the 2FA code',
   'открыть сайт': 'open the site',
+  'удалить запись': 'delete the entry',
   'новая запись': 'new entry',
   запереть: 'lock',
   'очистить поиск': 'clear the search',

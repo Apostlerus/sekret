@@ -7,7 +7,7 @@ import { VaultPage } from '@/pages/vault'
 import { WaitPage } from '@/pages/wait'
 import { api, type UpdateStatus, type VaultInfo } from '@/shared/api'
 import { guessLang, t, useLang } from '@/shared/i18n'
-import { useCalled, useIdle } from '@/shared/lib'
+import { useCalled, useIdle, useNoBrowserMenu } from '@/shared/lib'
 import { Text, ToastProvider } from '@/shared/ui'
 
 type Screen =
@@ -31,6 +31,7 @@ export function App() {
   }, [ready, lang])
   // Здесь, а не в сундуке: клавишами зовут и запертое окно
   useCalled()
+  useNoBrowserMenu()
 
   const start = useCallback(async (way?: Way) => {
     try {

@@ -7,7 +7,7 @@ import { PersonalBanner } from '@/features/own-devices'
 import { RevokedBanner } from '@/features/rejoin-vault'
 import { api, type VaultInfo } from '@/shared/api'
 import { decimal, t } from '@/shared/i18n'
-import { Text } from '@/shared/ui'
+import { Text, useToast } from '@/shared/ui'
 import { EntryBoard } from '@/widgets/entry-board'
 import { VaultHeader } from '@/widgets/vault-header'
 import { useFitWindow } from '../model/useFitWindow'
@@ -21,6 +21,9 @@ export function VaultPage({ info, version, onLock }: { info: VaultInfo; version?
   const [adding, setAdding] = useState(false)
   const main = useRef<HTMLElement>(null)
   usePageKeys(onLock, () => setAdding(true))
+  // Заперли — «Вернуть» в сообщении внизу уже ни к чему, и имени записи на замке не место
+  const toast = useToast()
+  useEffect(() => () => toast(null), [toast])
   return (
     <VaultProvider initial={info}>
       <div className={s.root}>

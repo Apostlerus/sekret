@@ -17,7 +17,8 @@ export { Dialog, DialogActions } from './Dialog/Dialog'
 export { Field } from './Field/Field'
 export { Choice, type ChoiceProps } from './Choice/Choice'
 export { Menu } from './Menu/Menu'
-export { ToastProvider, useToast } from './Toast/Toast'
+export { ContextMenu, MenuItem, MenuLine, type MenuPoint } from './Menu/ContextMenu'
+export { ToastProvider, useToast, type ToastAction } from './Toast/Toast'
 export { Logo } from './Logo/Logo'
 
 export {
@@ -31,9 +32,11 @@ export {
   CameraIcon,
   InviteIcon,
   KeyIcon,
+  LinkIcon,
   LockIcon,
   MoveIcon,
   PaletteIcon,
+  PencilIcon,
   PlusIcon,
   QrIcon,
   RestoreIcon,
@@ -42,5 +45,6 @@ export {
   StarIcon,
   TagIcon,
   TrashIcon,
+  UserIcon,
   UsersIcon
 } from './icons'

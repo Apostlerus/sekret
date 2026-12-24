@@ -17,6 +17,7 @@ export function EntryRow({
   password,
   actions,
   onOpen,
+  onMenu,
   selected = false
 }: {
   entry: Entry
@@ -30,6 +31,8 @@ export function EntryRow({
   // Вместо стрелки: кнопки корзины
   actions?: ReactNode
   onOpen?: () => void
+  // Правая кнопка: где открыть меню
+  onMenu?: (at: { x: number; y: number }) => void
   // Выбрана стрелками: Enter скопирует её пароль
   selected?: boolean
 }) {
@@ -49,6 +52,11 @@ export function EntryRow({
         // Кнопки в строке делают своё; события из диалогов сюда тоже всплывают
         const on = e.target as HTMLElement
         if (row.current?.contains(on) && !on.closest('button, a')) onOpen?.()
+      }}
+      onContextMenu={(e) => {
+        if (!onMenu || !row.current?.contains(e.target as HTMLElement)) return
+        e.preventDefault()
+        onMenu({ x: e.clientX, y: e.clientY })
       }}
     >
       <div className={s.title}>

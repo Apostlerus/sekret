@@ -1,0 +1,74 @@
+.root {
+  position: fixed;
+  margin: 0;
+  padding: 0;
+  max-width: calc(100vw - 8px);
+  max-height: calc(100vh - 8px);
+  overflow: auto;
+  border: var(--border-width) var(--border-style) var(--color-border);
+  border-radius: var(--radius-m);
+  /* У части скинов поверхность полупрозрачная: под меню кладём цвет окна */
+  background: var(--color-bg);
+  color: var(--color-text);
+  box-shadow: var(--shadow-dialog);
+}
+
+.root::backdrop {
+  background: transparent;
+}
+
+.panel {
+  display: grid;
+  min-width: 250px;
+  padding: var(--space-1);
+  outline: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  text-transform: var(--heading-case);
+  letter-spacing: var(--heading-spacing);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--color-hover);
+}
+
+.risky {
+  color: var(--color-danger-text);
+}
+
+.name {
+  flex: 1;
+}
+
+.hint {
+  padding-left: var(--space-4);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-s);
+  font-weight: normal;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.line {
+  width: 100%;
+  margin: var(--space-1) 0;
+  border: 0;
+  /* От цвета текста: в «Ретро» цвет рамки совпадает с фоном */
+  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}

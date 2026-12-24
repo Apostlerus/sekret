@@ -16,6 +16,7 @@ const LIST = [
   ['Shift+Enter', msg('скопировать логин')],
   ['Alt+Enter', msg('скопировать код 2FA')],
   [`${modKey}+Enter`, msg('открыть сайт')],
+  ['Delete', msg('удалить запись')],
   [`${modKey}+N`, msg('новая запись')],
   [`${modKey}+L`, msg('запереть')],
   ['Esc', msg('очистить поиск')]

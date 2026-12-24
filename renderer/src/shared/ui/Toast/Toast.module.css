@@ -12,10 +12,25 @@
   clip-path: var(--clip-button);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--motion), transform var(--motion);
+  transition:
+    opacity var(--motion),
+    transform var(--motion);
 }
 
 .root[data-on='true'] {
   opacity: 0.94;
   transform: translate(-50%, 0);
+}
+
+.action {
+  margin-left: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  pointer-events: auto;
 }

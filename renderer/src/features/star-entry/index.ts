@@ -1,1 +1,1 @@
-export { StarButton } from './ui/StarButton'
+export { StarButton, starLabel, useStar } from './ui/StarButton'

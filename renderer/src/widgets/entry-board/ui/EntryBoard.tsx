@@ -18,14 +18,17 @@ import { canWrite, isAdmin } from '@/entities/member'
 import { useVault } from '@/entities/vault'
 import { AddEntry } from '@/features/add-entry'
 import { CopyLogin, CopyPassword, CopyTotp, FieldList } from '@/features/copy-secret'
+import { EditDialog } from '@/features/edit-entry'
 import { ClashMark, HistoryButton } from '@/features/entry-history'
+import { MoveDialog } from '@/features/move-entry'
 import { SiteLink } from '@/features/open-site'
-import { PurgeButton, RestoreButton } from '@/features/trash-entry'
+import { PurgeButton, PurgeDialog, RestoreButton, TrashDialog } from '@/features/trash-entry'
 import type { Entry, EntryVersion, Label, Scope } from '@/shared/api'
 import { plural, t } from '@/shared/i18n'
-import { Button, Card, LockIcon, Select, Tabs, Tag, Text } from '@/shared/ui'
+import { Button, Card, LockIcon, Select, Tabs, Tag, Text, type MenuPoint } from '@/shared/ui'
 import { EntryCard } from './EntryCard'
-import { useRowKeys } from '../model/useRowKeys'
+import { EntryMenu, type Ask } from './EntryMenu'
+import { keyOf, useRowKeys } from '../model/useRowKeys'
 import s from './EntryBoard.module.css'
 
 // Версия в истории целиком: пароль под точками, копируется щелчком, как в списке
@@ -104,9 +107,20 @@ export function EntryBoard({
   )
   // Нашлось и за пределами открытой вкладки или метки
   const elsewhere = query.trim() && tab !== 'trash' ? searchEntries(live, query, words).filter((e) => !shown.includes(e)).length : 0
-  const selected = useRowKeys(shown, query)
+  // Меню записи и окно, которое из него открыли. Запись ищем заново: её могли изменить или убрать, пока окно открыто
+  const [menu, setMenu] = useState<{ key: string; at: MenuPoint } | null>(null)
+  const [ask, setAsk] = useState<{ key: string; what: Ask } | null>(null)
+  const menuFor = menu && shown.find((e) => keyOf(e) === menu.key)
+  const askFor = ask && entries.find((e) => keyOf(e) === ask.key)
+  const stopAsking = () => setAsk(null)
+  const { selected, select } = useRowKeys(shown, query, {
+    remove: (e) => {
+      if (e.trashed ? mayPurge(e.scope) : mayWrite(e.scope)) setAsk({ key: keyOf(e), what: e.trashed ? 'purge' : 'trash' })
+    },
+    menu: (e, at) => setMenu({ key: keyOf(e), at })
+  })
   const [openKey, setOpenKey] = useState<string | null>(null)
-  const opened = live.find((e) => e.scope + e.id === openKey)
+  const opened = live.find((e) => keyOf(e) === openKey)
 
   return (
     // data-filtered: список короче полного — окно под него не ужимается (pages/vault/model/useFitWindow.ts)
@@ -157,9 +171,9 @@ export function EntryBoard({
       <Card className={s.list} data-role="list">
         {shown.map((e) => (
           <EntryRow
-            key={e.scope + e.id}
+            key={keyOf(e)}
             entry={e}
-            selected={selected === e.scope + e.id}
+            selected={selected === keyOf(e)}
             site={<SiteLink entry={e} />}
             marks={
               <>
@@ -182,7 +196,11 @@ export function EntryBoard({
                 ))}
               </>
             }
-            onOpen={e.trashed ? undefined : () => setOpenKey(e.scope + e.id)}
+            onOpen={e.trashed ? undefined : () => setOpenKey(keyOf(e))}
+            onMenu={(at) => {
+              select(e)
+              setMenu({ key: keyOf(e), at })
+            }}
             actions={
               e.trashed ? (
                 <>
@@ -236,6 +254,22 @@ export function EntryBoard({
           onClose={() => setOpenKey(null)}
         />
       )}
+      {menu && menuFor && (
+        <EntryMenu
+          key={`${menu.key} ${menu.at.x} ${menu.at.y}`}
+          entry={menuFor}
+          at={menu.at}
+          mayWrite={mayWrite(menuFor.scope)}
+          mayPurge={mayPurge(menuFor.scope)}
+          onAsk={(what) => setAsk({ key: menu.key, what })}
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {askFor && ask.what === 'edit' && <EditDialog entry={askFor} onClose={stopAsking} />}
+      {askFor && ask.what === 'copy' && <AddEntry tab={tab} like={askFor} onClose={stopAsking} />}
+      {askFor && ask.what === 'move' && <MoveDialog entry={askFor} onClose={stopAsking} />}
+      {askFor && ask.what === 'trash' && <TrashDialog entry={askFor} onClose={stopAsking} />}
+      {askFor && ask.what === 'purge' && <PurgeDialog entry={askFor} onClose={stopAsking} />}
     </div>
   )
 }

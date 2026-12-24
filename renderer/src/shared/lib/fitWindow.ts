@@ -8,13 +8,14 @@ export interface WindowSize {
 // Высота с долями точки: offsetHeight округляет вниз, и при масштабе 125 % не хватает последней
 export const tall = (el: Element) => el.getBoundingClientRect().height
 
-// Сколько места просят открытые диалоги, вместе с полями вокруг них: обычный и широкий, см. shared/ui/Dialog
+// Сколько места просят открытые диалоги, вместе с полями вокруг них: обычный и широкий — shared/ui/Dialog, меню — shared/ui/Menu
 export function dialogsSize(): WindowSize {
   const size = { width: 0, height: 0 }
   for (const d of document.querySelectorAll<HTMLElement>('dialog[open]')) {
-    size.width = Math.max(size.width, d.dataset.wide === undefined ? 452 : 712)
-    // 48 — рамка диалога и отступ, который браузер оставляет ему сверху и снизу
-    size.height = Math.max(size.height, tall(d.firstElementChild!) + 48)
+    const menu = d.dataset.menu !== undefined
+    size.width = Math.max(size.width, menu ? 0 : d.dataset.wide === undefined ? 452 : 712)
+    // 48 — рамка диалога и отступ, который браузер оставляет ему сверху и снизу; меню встаёт почти к краю
+    size.height = Math.max(size.height, tall(d.firstElementChild!) + (menu ? 16 : 48))
   }
   return size
 }

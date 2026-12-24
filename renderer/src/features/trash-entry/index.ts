@@ -1,1 +1,1 @@
-export { PurgeButton, RestoreButton, TrashButton } from './ui/Trash'
+export { PurgeButton, PurgeDialog, RestoreButton, TrashButton, TrashDialog, useRestore } from './ui/Trash'
