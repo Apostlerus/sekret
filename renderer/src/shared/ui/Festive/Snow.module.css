@@ -20,6 +20,10 @@
   animation: fall linear infinite;
 }
 
+.still .flake {
+  animation-play-state: paused;
+}
+
 @keyframes fall {
   from {
     transform: translate(0, 0) rotate(0);

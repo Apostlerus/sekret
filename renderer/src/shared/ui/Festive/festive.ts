@@ -46,3 +46,15 @@ function subscribe(f: () => void) {
 }
 
 export const useFestive = () => useSyncExternalStore(subscribe, now)
+
+function onFocus(f: () => void) {
+  window.addEventListener('focus', f)
+  window.addEventListener('blur', f)
+  return () => {
+    window.removeEventListener('focus', f)
+    window.removeEventListener('blur', f)
+  }
+}
+
+// Огни и снег движутся, только пока с окном работают: в трее оно висит неделями и зря грузить процессор не должно
+export const useAwake = () => useSyncExternalStore(onFocus, () => document.hasFocus())

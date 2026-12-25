@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { cx } from '../lib/cx'
-import { useFestive } from './festive'
+import { useAwake, useFestive } from './festive'
 import s from './Garland.module.css'
 
 // Дуга провода с тремя лампочками. Высота лампочки — точка на самой дуге
@@ -10,10 +10,11 @@ const LAMPS = [0.17, 0.5, 0.83].map((at) => ({ at, y: 2 * at * (1 - at) * SAG - 
 // Гирлянда по верхнему краю блока-хозяина. Места не занимает и щелчков не ловит. span — ширина дуги; live — огни медленно переливаются
 export function Garland({ width, span = 80, live, className }: { width: number; span?: number; live?: boolean; className?: string }) {
   const id = useId()
+  const awake = useAwake()
   if (!useFestive()) return null
   const spans = Array.from({ length: Math.ceil(width / span) }, (_, i) => i)
   return (
-    <span className={cx(s.root, live && s.live, className)} aria-hidden="true" data-role="garland">
+    <span className={cx(s.root, live && s.live, live && !awake && s.still, className)} aria-hidden="true" data-role="garland">
       <svg width={spans.length * span} height={30}>
         <defs>
           {[0, 1, 2, 3].map((n) => (

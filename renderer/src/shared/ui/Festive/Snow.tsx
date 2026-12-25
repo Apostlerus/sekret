@@ -1,4 +1,5 @@
-import { useFestive } from './festive'
+import { cx } from '../lib/cx'
+import { useAwake, useFestive } from './festive'
 import s from './Snow.module.css'
 
 // Место в полосе справа от названия, размер, срок падения и сдвиг во времени: подобраны руками, чтобы снег шёл редко и не строем
@@ -14,9 +15,10 @@ const FLAKES = [
 
 // Редкий снег в пустом месте справа от названия. На текст не заходит: на тёмных скинах подпись поверх снежинки не прочесть
 export function Snow() {
+  const awake = useAwake()
   if (!useFestive()) return null
   return (
-    <span className={s.root} aria-hidden="true" data-role="snow">
+    <span className={cx(s.root, !awake && s.still)} aria-hidden="true" data-role="snow">
       {FLAKES.map(([left, size, fall, shift]) => (
         <svg
           key={left}

@@ -66,6 +66,11 @@
   animation-delay: -3.6s;
 }
 
+.still .glass,
+.still .halo {
+  animation-play-state: paused;
+}
+
 @keyframes glow {
   50% {
     opacity: 0.45;

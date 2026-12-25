@@ -218,8 +218,7 @@ function LockAfter() {
   )
 }
 
-// Раздел «Крестик»: убирать окно в трей или закрывать программу. Нет трея в системе — нет и раздела
-// Вне сезона выключать нечего
+// Раздел «Новый год»: выключатель украшения. Вне сезона выключать нечего, раздела нет
 function NewYear() {
   const [on, setOn] = useState(festiveAllowed)
   if (!season()) return null
@@ -241,6 +240,7 @@ function NewYear() {
   )
 }
 
+// Раздел «Крестик»: убирать окно в трей или закрывать программу. Нет трея в системе — нет и раздела
 function CloseToTray() {
   const [on, setOn] = useState<boolean>()
   const [error, setError] = useState('')
