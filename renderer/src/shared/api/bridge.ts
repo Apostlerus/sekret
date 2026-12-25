@@ -162,6 +162,8 @@ export const api = {
   // Окно убрали в трей: сундук пора запереть
   onTrayHidden: async (handler: () => void) => (await current()).listen<null>('tray-hidden', handler),
   // Нажали общие клавиши. called: true — окно позвали из другой программы, false — оно и так было впереди
+  // Окно убрали с экрана (true) или показали снова
+  onAway: async (handler: (away: boolean) => void) => (await current()).listen<boolean>('window-away', handler),
   onHotkey: async (handler: (called: boolean) => void) => (await current()).listen<boolean>('hotkey', handler),
   onUpdate: async (handler: (status: UpdateStatus) => void) => (await current()).listen<UpdateStatus>('update', handler)
 }

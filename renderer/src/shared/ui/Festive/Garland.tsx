@@ -1,6 +1,7 @@
 import { useId } from 'react'
+import { useAwake } from '@/shared/lib/awake'
 import { cx } from '../lib/cx'
-import { useAwake, useFestive } from './festive'
+import { useFestive } from './festive'
 import s from './Garland.module.css'
 
 // Дуга провода с тремя лампочками. Высота лампочки — точка на самой дуге

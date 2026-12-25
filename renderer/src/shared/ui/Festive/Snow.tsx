@@ -1,5 +1,6 @@
+import { useAwake } from '@/shared/lib/awake'
 import { cx } from '../lib/cx'
-import { useAwake, useFestive } from './festive'
+import { useFestive } from './festive'
 import s from './Snow.module.css'
 
 // Место в полосе справа от названия, размер, срок падения и сдвиг во времени: подобраны руками, чтобы снег шёл редко и не строем

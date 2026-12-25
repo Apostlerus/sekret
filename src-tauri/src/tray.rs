@@ -119,6 +119,7 @@ pub fn show(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.set_focus();
     }
+    let _ = app.emit("window-away", false);
 }
 
 // Крестик: true — окно ушло в трей, закрывать программу не надо
@@ -128,6 +129,7 @@ pub fn hide(window: &Window) -> bool {
         return false;
     }
     let _ = window.emit("tray-hidden", ());
+    let _ = window.emit("window-away", true);
     window.hide().is_ok()
 }
 
@@ -137,6 +139,7 @@ pub fn hide(window: &Window) -> bool {
 #[tauri::command]
 pub fn leave_window(app: AppHandle, tray: State<'_, Tray>) -> Result<(), String> {
     let window = app.get_webview_window("main").ok_or("Нет окна")?;
+    let _ = app.emit("window-away", true);
     if tray.icon.is_none() || !tray.on.load(Ordering::SeqCst) {
         return window.minimize().map_err(|e| e.to_string());
     }
