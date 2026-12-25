@@ -10,7 +10,7 @@ import { usePickVault } from '@/entities/vault'
 import { api } from '@/shared/api'
 import { currentLang, LANGS, plural, t, setLang, type Lang } from '@/shared/i18n'
 import { CLEAR_AFTER_OPTIONS, clearAfterSeconds, LOCK_AFTER_OPTIONS, lockAfterMinutes, setClearAfterSeconds, setLockAfterMinutes } from '@/shared/lib'
-import { Button, Checkbox, Dialog, Heading, IconButton, Select, SettingsIcon, Tabs, Text } from '@/shared/ui'
+import { Button, Checkbox, Dialog, festiveAllowed, Heading, IconButton, season, Select, setFestiveAllowed, SettingsIcon, Tabs, Text } from '@/shared/ui'
 import { Hotkeys } from './Hotkeys'
 import s from './Settings.module.css'
 
@@ -65,6 +65,7 @@ function SettingsDialog({ unlocked, admin, onClose }: { unlocked: boolean; admin
             <Section title={t('Скин')}>
               <SkinPicker />
             </Section>
+            <NewYear />
             <CloseToTray />
           </>
         )}
@@ -214,6 +215,28 @@ function LockAfter() {
         options={LOCK_AFTER_OPTIONS.map((n) => ({ value: String(n), label: minutes(n) }))}
       />
     </div>
+  )
+}
+
+// Раздел «Новый год»: выключатель украшения. Вне сезона выключать нечего, раздела нет
+function NewYear() {
+  const [on, setOn] = useState(festiveAllowed)
+  if (!season()) return null
+  return (
+    <Section title={t('Новый год')}>
+      <Checkbox
+        name="festive"
+        checked={on}
+        onChange={(e) => {
+          setFestiveAllowed(e.target.checked)
+          setOn(e.target.checked)
+        }}
+        label={t('Гирлянда и снег')}
+      />
+      <Text tone="muted" size="s">
+        {t('Сами появляются 23 декабря и пропадают 10 января.')}
+      </Text>
+    </Section>
   )
 }
 

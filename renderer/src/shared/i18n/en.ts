@@ -544,6 +544,11 @@ export const en: Record<string, string> = {
 
   // pages/lock
   'Задайте пин-код для этого устройства': 'Set a PIN for this device',
+  'С наступающим!': 'Happy holidays!',
+  'С Новым годом!': 'Happy New Year!',
+  'Новый год': 'New Year',
+  'Гирлянда и снег': 'String lights and snow',
+  'Сами появляются 23 декабря и пропадают 10 января.': 'They appear on December 23 and go away on January 10 by themselves.',
   Заблокировано: 'Locked',
   'С версии 0.0.9 сундук на устройстве зашифрован пин-кодом, а окно закрывается после простоя. Задайте пин-код один раз — записи останутся на месте.':
     'Since version 0.0.9 the vault on the device is encrypted with a PIN, and the window locks after a period of inactivity. Set the PIN once, your entries stay in place.',

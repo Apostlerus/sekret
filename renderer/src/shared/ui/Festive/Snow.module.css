@@ -1,0 +1,43 @@
+.root {
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: 28%;
+  height: 100px;
+  overflow: hidden;
+  pointer-events: none;
+  /* До поля пин-кода снег не долетает: там печатают */
+  mask-image: linear-gradient(#000 60px, transparent);
+}
+
+.flake {
+  position: absolute;
+  top: -16px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--snow);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  animation: fall linear infinite;
+}
+
+.still .flake {
+  animation-play-state: paused;
+}
+
+@keyframes fall {
+  from {
+    transform: translate(0, 0) rotate(0);
+  }
+  50% {
+    transform: translate(10px, 58px) rotate(90deg);
+  }
+  to {
+    transform: translate(0, 116px) rotate(180deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root {
+    display: none;
+  }
+}

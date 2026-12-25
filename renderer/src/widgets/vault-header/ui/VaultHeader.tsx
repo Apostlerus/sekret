@@ -7,7 +7,7 @@ import { ManageLabelsButton } from '@/features/manage-labels'
 import { ManageVaultsButton } from '@/features/manage-vaults'
 import { t } from '@/shared/i18n'
 import { modKey } from '@/shared/lib'
-import { Bar, Button, Input, Menu, PlusIcon, SearchIcon, TrashIcon } from '@/shared/ui'
+import { Bar, Button, Garland, Input, Menu, PlusIcon, SearchIcon, TrashIcon } from '@/shared/ui'
 import { SettingsButton } from '@/widgets/settings'
 import s from './VaultHeader.module.css'
 
@@ -27,7 +27,7 @@ export function VaultHeader({
 }) {
   const { vaults } = useVault()
   return (
-    <Bar>
+    <Bar className={s.bar}>
       <Input
         className={s.search}
         icon={<SearchIcon />}
@@ -57,6 +57,7 @@ export function VaultHeader({
         </Button>
         <SettingsButton labeled unlocked admin={vaults.some((v) => isAdmin(v.role))} />
       </Menu>
+      <Garland width={3840} span={120} className={s.garland} />
     </Bar>
   )
 }

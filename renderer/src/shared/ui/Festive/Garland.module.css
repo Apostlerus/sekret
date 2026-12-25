@@ -1,0 +1,90 @@
+.root {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 30px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.root svg {
+  display: block;
+}
+
+.wire {
+  fill: none;
+  stroke: var(--garland-wire);
+  stroke-width: 1.4;
+}
+
+.cap {
+  fill: var(--garland-wire);
+}
+
+.glass {
+  fill: var(--lamp);
+}
+
+.shine {
+  fill: none;
+  stroke: rgb(255 255 255 / 65%);
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.halo {
+  opacity: var(--garland-glow);
+}
+
+.lamp0 {
+  --lamp: var(--lamp-1);
+}
+.lamp1 {
+  --lamp: var(--lamp-2);
+}
+.lamp2 {
+  --lamp: var(--lamp-3);
+}
+.lamp3 {
+  --lamp: var(--lamp-4);
+}
+
+/* Огни загораются по очереди, волной по цветам */
+.live .glass,
+.live .halo {
+  animation: glow 4.8s ease-in-out infinite;
+}
+.live .halo {
+  animation-name: halo;
+}
+.live .lamp1 > * {
+  animation-delay: -1.2s;
+}
+.live .lamp2 > * {
+  animation-delay: -2.4s;
+}
+.live .lamp3 > * {
+  animation-delay: -3.6s;
+}
+
+.still .glass,
+.still .halo {
+  animation-play-state: paused;
+}
+
+@keyframes glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes halo {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live .glass,
+  .live .halo {
+    animation: none;
+  }
+}
