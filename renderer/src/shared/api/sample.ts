@@ -211,6 +211,9 @@ const devices: OwnDevice[] = [
   { key: 'd2', name: 'Владимир, ноутбук', me: false, moving: false, inShared: true, missing: ['Семья'] }
 ]
 
+// &slow — ядро ещё грузится: видно экран загрузки и «Запускаем…» на кнопке
+const started = location.search.includes('slow') ? new Promise((resolve) => setTimeout(resolve, 4000)) : undefined
+
 export function sampleBackend(
   update: UpdateStatus = {
     state: 'available',
@@ -243,6 +246,7 @@ export function sampleBackend(
       if (command === 'update_now' || command === 'tray_set' || command === 'leave_window' || command === 'fit_window' || command === 'compact_window')
         return undefined as T
       if (command !== 'core_call') throw new Error('Нет такой команды: ' + command)
+      await started
       const method = args?.method
       const params = args?.params as NewEntry | undefined
       switch (method) {

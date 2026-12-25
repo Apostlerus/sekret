@@ -534,6 +534,7 @@ export const en: Record<string, string> = {
   // features/unlock
   'Подождите {time}': 'Wait {time}',
   'Проверяем…': 'Checking…',
+  'Запускаем…': 'Starting…',
   'Задать пин-код': 'Set PIN',
   'Забыли пин-код?': 'Forgot your PIN?',
   'Забыли пин-код': 'Forgot PIN',
@@ -848,14 +849,14 @@ export const enCore: Record<string, string> = {
   'Размер окна — не число': 'The window size is not a number',
 
   // src-tauri/src/frame.rs
-  'Не цвет #rrggbb: {1} {2}': 'Not a #rrggbb colour: {1} {2}',
+  'Не цвет #rrggbb: {1} {2} {3}': 'Not a #rrggbb colour: {1} {2} {3}',
 
   // src-tauri/src/hotkey.rs
   'Эти клавиши уже заняла другая программа: выберите другие': 'Another program already uses these keys: choose others',
   'Общие клавиши в этой системе не работают': 'Global shortcuts do not work in this system',
 
   // src-tauri/src/main.rs
-  'Ядро остановлено': 'The core is stopped',
+  'Не запустилось ядро: {1}': 'The core did not start: {1}',
   'Ядро не ответило на {1}': 'The core did not respond to {1}',
   'Не похоже на адрес сайта': 'This does not look like a site address',
   'Ядро остановилось': 'The core has stopped',

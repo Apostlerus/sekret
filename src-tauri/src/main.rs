@@ -6,7 +6,8 @@
 //
 // Где что лежит:
 //   при разработке  bare.exe из node_modules/bare-runtime-<система>, ядро — core/main.js в папке проекта
-//   в установке     sekret-core.exe рядом с sekret.exe (externalBin), ядро — в ресурсах, core/core/main.js
+//   в установке     sekret-core.exe рядом с sekret.exe (externalBin), ядро — в ресурсах, engine/core.bundle: один файл,
+//                   собранный из core/ и пакетов (scripts/prepare.js)
 //
 // Несколько экземпляров на одном компьютере (для проверки синхронизации): sekret.exe --name b
 // У каждого имени своя папка данных.
@@ -25,6 +26,8 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
+#[cfg(windows)]
+use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOW};
 
 mod clip;
 mod device;
@@ -36,6 +39,7 @@ mod lang;
 mod icon_ids;
 mod prefs;
 mod save;
+mod start;
 mod tray;
 mod update;
 #[cfg(windows)]
@@ -43,9 +47,17 @@ mod windows_icons;
 
 type Waiting = Arc<Mutex<HashMap<u64, Sender<Result<Value, String>>>>>;
 
+// Запросы ядру. Оно запускается в своём потоке, и окно его не ждёт: до запуска запросы копятся здесь
+enum Input {
+    Starting(Vec<u8>),
+    Open(ChildStdin),
+    // Почему ядра нет: это увидит человек
+    Closed(String),
+}
+
 pub struct Core {
-    stdin: Mutex<Option<ChildStdin>>,
-    child: Mutex<Option<Child>>,
+    input: Arc<Mutex<Input>>,
+    child: Arc<Mutex<Option<Child>>>,
     waiting: Waiting,
     next: AtomicU64,
     started: Instant,
@@ -64,6 +76,7 @@ impl Core {
 // не может отдать окну событие (emit тоже ждёт главный поток) — взаимная блокировка, окно остаётся пустым
 #[tauri::command]
 async fn core_call(app: AppHandle, core: State<'_, Core>, method: String, params: Option<Value>) -> Result<Value, String> {
+    start::step("страница");
     let mut params = params.unwrap_or(Value::Null);
     // Где вводится пин-код, ядру нужен и ключ устройства из хранилища системы
     if matches!(method.as_str(), "open" | "setPin" | "unlock" | "changePin") {
@@ -87,10 +100,11 @@ async fn core_call(app: AppHandle, core: State<'_, Core>, method: String, params
     core.waiting.lock().unwrap().insert(id, tx);
     let line = json!({ "id": id, "method": method, "params": params }).to_string() + "\n";
     {
-        let mut guard = core.stdin.lock().unwrap();
-        let stdin = guard.as_mut().ok_or("Ядро остановлено")?;
-        stdin.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
-        stdin.flush().map_err(|e| e.to_string())?;
+        match &mut *core.input.lock().unwrap() {
+            Input::Starting(queue) => queue.extend_from_slice(line.as_bytes()),
+            Input::Open(stdin) => stdin.write_all(line.as_bytes()).and_then(|_| stdin.flush()).map_err(|_| "Ядро остановилось".to_string())?,
+            Input::Closed(why) => return Err(why.clone()),
+        }
     }
     tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(60)))
         .await
@@ -145,7 +159,7 @@ fn core_paths(app: &AppHandle) -> (PathBuf, PathBuf) {
     let dir = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
     let exe = if cfg!(windows) { "sekret-core.exe" } else { "sekret-core" };
     let resources = app.path().resource_dir().unwrap();
-    (plain(dir.join(exe)), plain(resources.join("core").join("core").join("main.js")))
+    (plain(dir.join(exe)), plain(resources.join("engine").join("core.bundle")))
 }
 
 // Подключение к трубе ядра. Ядро — её сервер, окно — единственный клиент
@@ -183,14 +197,15 @@ fn start_core(app: &AppHandle, data: PathBuf) -> Core {
     cmd.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::from(log));
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: без чёрного окна консоли
-    let mut child = cmd.spawn().unwrap_or_else(|e| panic!("Не запустилось ядро {}: {}", bare.display(), e));
-    let stdin = child.stdin.take().unwrap();
     let waiting: Waiting = Arc::new(Mutex::new(HashMap::new()));
 
     let started = Instant::now();
     let winlog = Arc::new(Mutex::new(std::fs::File::create(data.join("window.log")).expect("не создался window.log")));
     let reader_waiting = waiting.clone();
     let reader_log = winlog.clone();
+    let input = Arc::new(Mutex::new(Input::Starting(vec![])));
+    let child = Arc::new(Mutex::new(None::<Child>));
+    let (core_input, core_child) = (input.clone(), child.clone());
     // События окну отдаёт отдельный поток: emit может ждать окно, а чтение ядра ждать не должно
     let handle = app.clone();
     let (events_tx, events_rx) = channel::<Value>();
@@ -203,17 +218,45 @@ fn start_core(app: &AppHandle, data: PathBuf) -> Core {
         let log = |s: &str| {
             let _ = writeln!(reader_log.lock().unwrap(), "{:>7} {}", started.elapsed().as_millis(), s);
         };
-        // Ядро открывает трубу не сразу: пробуем подключиться до 15 секунд
-        let deadline = Instant::now() + Duration::from_secs(15);
+        // Ядра больше нет: ошибка всем, кто ждёт ответа, и всем следующим
+        let fail = |error: Result<Value, String>| {
+            *core_input.lock().unwrap() = Input::Closed(error.clone().unwrap_err());
+            for (_, tx) in reader_waiting.lock().unwrap().drain() {
+                let _ = tx.send(error.clone());
+            }
+        };
+        // Свежий файл ядра система сначала проверяет: запуск идёт здесь, а не в главном потоке
+        let started_core = cmd.spawn().and_then(|mut core| {
+            let mut stdin = core.stdin.take().unwrap();
+            let mut input = core_input.lock().unwrap();
+            // Closed — программу закрыли раньше, чем ядро запустилось: без stdin оно выйдет само
+            if let Input::Starting(queue) = &mut *input {
+                stdin.write_all(queue)?;
+                stdin.flush()?;
+                *core_child.lock().unwrap() = Some(core);
+                *input = Input::Open(stdin);
+            }
+            Ok(())
+        });
+        if let Err(e) = started_core {
+            log(&format!("не запустилось ядро {}: {}", bare.display(), e));
+            fail(Err(format!("Не запустилось ядро: {}", e)));
+            return;
+        }
+        start::step("ядро запущено");
+        // Ядро открывает трубу, когда загрузит свои модули: ждём, пока оно живо, но не дольше минуты
+        let deadline = Instant::now() + Duration::from_secs(60);
+        let gone = || !matches!(core_child.lock().unwrap().as_mut().map(|c| c.try_wait()), Some(Ok(None)));
         let mut attempts = 0;
         let out = loop {
             attempts += 1;
             match open_pipe(&pipe_name) {
                 Ok(file) => {
+                    start::step("ядро готово");
                     log(&format!("подключились к трубе ядра, попытка {}", attempts));
                     break Some(file);
                 }
-                Err(e) if Instant::now() < deadline => {
+                Err(e) if Instant::now() < deadline && !gone() => {
                     if attempts == 1 {
                         log(&format!("труба ещё не готова: {}", e));
                     }
@@ -249,17 +292,14 @@ fn start_core(app: &AppHandle, data: PathBuf) -> Core {
                 let _ = events_tx.send(msg);
             }
         }
-        // Ядро закрылось: всем, кто ждёт ответа, — ошибка
         log("ядро закрыло stdout");
-        for (_, tx) in reader_waiting.lock().unwrap().drain() {
-            let _ = tx.send(Err("Ядро остановилось".to_string()));
-        }
+        fail(Err("Ядро остановилось".to_string()));
         let _ = events_tx.send(json!({ "event": "stopped" }));
     });
 
     Core {
-        stdin: Mutex::new(Some(stdin)),
-        child: Mutex::new(Some(child)),
+        input,
+        child,
         waiting,
         next: AtomicU64::new(1),
         started,
@@ -269,7 +309,7 @@ fn start_core(app: &AppHandle, data: PathBuf) -> Core {
 
 // Закрыть stdin — ядро само закрывает базу и выходит. Ждём до 5 секунд, потом снимаем
 pub fn stop_core(core: &Core) {
-    drop(core.stdin.lock().unwrap().take());
+    *core.input.lock().unwrap() = Input::Closed("Ядро остановилось".into());
     if let Some(mut child) = core.child.lock().unwrap().take() {
         let deadline = Instant::now() + Duration::from_secs(5);
         while Instant::now() < deadline {
@@ -294,6 +334,7 @@ fn forget_forms(app: &AppHandle) {
 }
 
 fn main() {
+    start::begin();
     let name = instance_name();
     let mut builder = tauri::Builder::default();
     // Повторный запуск показывает окно, которое уже открыто или убрано в трей. Экземпляры с --name живут отдельно
@@ -308,6 +349,8 @@ fn main() {
         .setup(move |app| {
             let data = app.path().app_data_dir()?.join(&name);
             std::fs::create_dir_all(&data)?;
+            start::write_to(&app.path().app_data_dir()?.join(format!("start-{}.log", name)));
+            app.manage(prefs::Prefs::load(app.path().app_data_dir()?.join(format!("window-{}.json", name))));
             let core = start_core(app.handle(), data);
             app.manage(core);
             app.manage(clip::Clip::default());
@@ -317,22 +360,32 @@ fn main() {
             forget_forms(app.handle());
             // Обновления — только у основного экземпляра собранной программы
             update::start(app.handle(), !cfg!(debug_assertions) && name == "main");
-            app.manage(prefs::Prefs::load(app.path().app_data_dir()?.join(format!("window-{}.json", name))));
             let title = lang::title(app.handle());
-            tray::start(app.handle(), &title);
-            hotkey::start(app.handle(), name == "main");
-            let builder = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
-                .title(title)
+            let back = frame::back(&app.state::<prefs::Prefs>());
+            let mut builder = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
+                .title(&title)
                 .general_autofill_enabled(false)
                 // Первым будет экран входа: окно сразу маленькое, точный размер даст compact_window
                 .inner_size(400.0, 214.0)
                 .center();
+            if let Some([r, g, b]) = back {
+                builder = builder.background_color(tauri::window::Color(r, g, b, 255));
+            }
             #[cfg(windows)]
             {
                 let skin = app.state::<prefs::Prefs>().get("traySkin");
                 let skin = skin.as_str().unwrap_or("paper");
-                // Окно покажется, когда шапка уже в цветах скина
+                // Окно покажется, когда шапка уже в цветах скина, но браузера не дождётся (src/start.rs)
+                let handle = app.handle().clone();
+                start::early::on_window(move |hwnd| {
+                    frame::paint_handle(hwnd, &handle.state::<prefs::Prefs>());
+                    start::early::fill(hwnd, back.unwrap_or([255; 3]));
+                    let _ = unsafe { ShowWindow(hwnd, SW_SHOW) };
+                    start::step("окно");
+                });
                 let window = builder.icon(tray::skin_icon(skin))?.visible(false).build()?;
+                start::early::done();
+                start::step("браузер");
                 if let Err(err) = windows_icons::set_large(window.hwnd()?, skin) {
                     eprintln!("Не удалось установить значок окна: {err}");
                 }
@@ -341,6 +394,11 @@ fn main() {
             }
             #[cfg(not(windows))]
             builder.build()?;
+            start::step("окно");
+            // Значок и клавиши — после окна: занятая система отвечает на них не сразу
+            tray::start(app.handle(), &title);
+            hotkey::start(app.handle(), name == "main");
+            start::step("трей");
             Ok(())
         })
         .on_window_event(|window, event| match event {

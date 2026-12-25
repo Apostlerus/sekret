@@ -32,7 +32,7 @@
       "binaries/sekret-core"
     ],
     "resources": {
-      "../dist-core/": "core/"
+      "../dist-core/": "engine/"
     },
     "macOS": {
       "signingIdentity": "-",
@@ -48,7 +48,8 @@
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
         "installMode": "currentUser",
-        "compression": "lzma"
+        "compression": "lzma",
+        "installerHooks": "installer.nsh"
       }
     },
     "createUpdaterArtifacts": true

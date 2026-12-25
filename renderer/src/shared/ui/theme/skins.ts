@@ -46,10 +46,22 @@ function token(name: string): string {
   return String(canvas.fillStyle)
 }
 
+// Ровный цвет под формой входа: им залито окно, пока страница не загрузилась. Полупрозрачное ложится на фон,
+// а градиент холст не примет, и останется один фон
+function backdrop(): string {
+  const canvas = document.createElement('canvas').getContext('2d')
+  if (!canvas) return ''
+  for (const name of ['--color-bg', '--color-surface']) {
+    canvas.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+    canvas.fillRect(0, 0, 1, 1)
+  }
+  return '#' + [...canvas.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((n) => n.toString(16).padStart(2, '0')).join('')
+}
+
 export function applySkin(skin: SkinId) {
   document.documentElement.dataset.skin = skin
   void api.traySkin(skin).catch((err) => console.warn('Не удалось сменить значок в трее', err))
-  void api.windowFrame(token('--color-titlebar'), token('--color-on-titlebar')).catch((err) => console.warn('Не удалось покрасить шапку окна', err))
+  void api.windowFrame(token('--color-titlebar'), token('--color-on-titlebar'), backdrop()).catch((err) => console.warn('Не удалось покрасить шапку окна', err))
 }
 
 export function saveSkin(skin: SkinId) {

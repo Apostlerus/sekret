@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { UpdateBanner } from '@/features/apply-update'
 import type { Way } from '@/features/open-vault'
+import { LoadingPage } from '@/pages/loading'
 import { LockPage } from '@/pages/lock'
 import { SetupPage } from '@/pages/setup'
 import { VaultPage } from '@/pages/vault'
@@ -19,9 +20,14 @@ type Screen =
   | { kind: 'vault'; info: VaultInfo }
   | { kind: 'error'; message: string }
 
+// В прошлый раз здесь был сундук с пин-кодом: показываем поле сразу. Пока человек набирает пин-код, ядро догружается,
+// а если сундука уже нет, экран сменится, когда оно ответит
+const PIN_KEY = 'sekret.pin-set'
+const firstScreen = (): Screen => (localStorage.getItem(PIN_KEY) ? { kind: 'locked', wait: 0 } : { kind: 'loading' })
+
 // Корень окна: плашка обновления над всеми экранами, дальше — первый запуск, пин-код или сундук
 export function App() {
-  const [screen, setScreen] = useState<Screen>({ kind: 'loading' })
+  const [screen, setScreen] = useState<Screen>(firstScreen)
   const [version, setVersion] = useState<string>()
   // Весь текст окна зависит от языка: сменили — перерисовать отсюда. Программе он нужен для заголовка и меню значка
   const lang = useLang()
@@ -37,6 +43,8 @@ export function App() {
     try {
       const st = await api.status()
       guessLang(st.exists)
+      if (st.exists && st.pin) localStorage.setItem(PIN_KEY, '1')
+      else localStorage.removeItem(PIN_KEY)
       if (!st.exists) setScreen({ kind: 'setup', way })
       else if (!st.pin) setScreen({ kind: 'set-pin' })
       else setScreen({ kind: 'locked', wait: st.wait })
@@ -63,6 +71,7 @@ export function App() {
   return (
     <ToastProvider>
       <UpdateBanner onStatus={onStatus} />
+      {screen.kind === 'loading' && <LoadingPage version={version} />}
       {screen.kind === 'setup' && <SetupPage first={screen.way} version={version} onOpen={open} />}
       {screen.kind === 'set-pin' && <LockPage mode="set" version={version} onOpen={open} onReset={start} />}
       {screen.kind === 'locked' && <LockPage mode="unlock" wait={screen.wait} version={version} onOpen={open} onReset={start} />}

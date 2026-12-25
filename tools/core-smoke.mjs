@@ -1,7 +1,7 @@
 // Проверка ядра на macOS и Linux без окна: так, как его запускает окно Tauri.
 // Ядро получает третьим аргументом путь к сокету Unix, открывает его сервером, ответы пишет туда;
 // запросы идут через stdin. Проверяем ping и создание сундука.
-// Запуск (после npm ci): node tools/core-smoke.mjs. Bare — из node_modules/bare-runtime-<система>.
+// Запуск (после npm ci и scripts/prepare.js — проверяем тот самый файл, что едет в установщик): node tools/core-smoke.mjs. Bare — из node_modules/bare-runtime-<система>.
 // На Windows не годится: трубы, которые Node создаёт ребёнку, ядро на Bare там не читает (см. README).
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -22,7 +22,7 @@ const sock = path.join(os.tmpdir(), `sekret-smoke-${process.pid}.sock`)
 // npm ставит Bare без права на запуск
 fs.chmodSync(bare, 0o755)
 
-const core = spawn(bare, [path.join(root, 'core', 'main.js'), data, sock], { stdio: ['pipe', 'ignore', 'inherit'] })
+const core = spawn(bare, [path.join(root, 'dist-core', 'core.bundle'), data, sock], { stdio: ['pipe', 'ignore', 'inherit'] })
 const fail = (text) => {
   console.error('ЯДРО НЕ ПРОШЛО: ' + text)
   core.kill()
@@ -70,7 +70,13 @@ const invite = await call('invite', { role: 'member' })
 if (!invite || invite.role !== 'member' || !(invite.code?.length > 50)) fail('invite вернул ' + JSON.stringify(invite))
 // Пин-код: под замком записи не отдаются, после верного пин-кода — снова да (Argon2id и secretbox на этой системе)
 await call('lock')
-if (!(await call('list').then(() => false, () => true))) fail('под замком ядро отдало записи')
+if (
+  !(await call('list').then(
+    () => false,
+    () => true
+  ))
+)
+  fail('под замком ядро отдало записи')
 if ((await call('unlock', { pin: '000000' })).ok) fail('неверный пин-код принят')
 if (!(await call('unlock', { pin: '271828' })).ok) fail('верный пин-код не принят')
 await call('put', { scope: 'shared', title: 'Проверка', site: 'example.com', login: 'a', password: 'b' })

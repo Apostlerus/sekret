@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { pauseText, PinFields, pinProblem, wrongPinText } from '@/entities/pin'
 import { api, type VaultInfo } from '@/shared/api'
 import { t } from '@/shared/i18n'
-import { Button, Dialog, DialogActions, LockIcon, PasswordInput, Text, useToast } from '@/shared/ui'
+import { Button, Dialog, DialogActions, LockIcon, PasswordInput, Spinner, Text, useToast } from '@/shared/ui'
 import s from './Unlock.module.css'
 
 // Ввод пин-кода. Длина известна — проверяем сразу после последнего знака, «Открыть» жать не надо. После десяти неверных подряд — пауза, растёт ступенями: кнопка ждёт, пока она пройдёт
@@ -10,6 +10,8 @@ export function UnlockForm({ onUnlock, initialWait = 0 }: { onUnlock: (info: Vau
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // Ядро ответило. До этого пин-код уже принимаем: проверит, как только загрузится
+  const [ready, setReady] = useState(false)
   const [until, setUntil] = useState(initialWait ? Date.now() + initialWait : 0)
   const [, tick] = useState(0)
   const size = useRef(0)
@@ -61,7 +63,9 @@ export function UnlockForm({ onUnlock, initialWait = 0 }: { onUnlock: (info: Vau
   useEffect(() => {
     api.status().then(
       (st) => {
+        setReady(true)
         size.current = st.size
+        if (st.wait) setUntil(Date.now() + st.wait)
         // Набрали раньше, чем узнали длину
         const signs = [...typed.current.normalize('NFC')]
         if (!st.size || signs.length < st.size) return
@@ -84,8 +88,8 @@ export function UnlockForm({ onUnlock, initialWait = 0 }: { onUnlock: (info: Vau
       }}
     >
       <PasswordInput autoFocus name="pin" placeholder={t('Пин-код')} autoComplete="off" value={pin} readOnly={busy} onChange={(e) => change(e.target.value)} />
-      <Button type="submit" variant="primary" icon={<LockIcon />} disabled={busy || !!wait || pin.length === 0} data-role="unlock">
-        {wait ? t('Подождите {time}', { time: pauseText(wait) }) : busy ? t('Проверяем…') : t('Открыть')}
+      <Button type="submit" variant="primary" icon={busy ? <Spinner /> : <LockIcon />} disabled={busy || !!wait || pin.length === 0} data-role="unlock">
+        {wait ? t('Подождите {time}', { time: pauseText(wait) }) : busy ? (ready ? t('Проверяем…') : t('Запускаем…')) : t('Открыть')}
       </Button>
       {error && (
         <Text tone="danger" size="s" className={s.wide} data-role="pin-error">

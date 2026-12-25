@@ -1,0 +1,29 @@
+.root {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: turn 0.8s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* Движение выключено в системе: круг не вертится, а медленно мерцает */
+@media (prefers-reduced-motion: reduce) {
+  .root {
+    animation: fade 1.6s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes fade {
+  to {
+    opacity: 0.35;
+  }
+}

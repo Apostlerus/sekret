@@ -6,7 +6,7 @@
 // устройства (src/prefs.rs), чтобы при запуске шапка была нужного цвета ещё до загрузки страницы
 use crate::prefs::Prefs;
 use serde_json::json;
-use tauri::{State, WebviewWindow};
+use tauri::{window::Color, State, WebviewWindow};
 
 // #rrggbb
 fn parse(color: &str) -> Option<[u8; 3]> {
@@ -16,25 +16,38 @@ fn parse(color: &str) -> Option<[u8; 3]> {
 }
 
 #[tauri::command]
-pub fn window_frame(window: WebviewWindow, prefs: State<'_, Prefs>, caption: String, text: String) -> Result<(), String> {
-    if parse(&caption).is_none() || parse(&text).is_none() {
-        return Err(format!("Не цвет #rrggbb: {} {}", caption, text));
-    }
-    let next = json!([caption, text]);
+pub fn window_frame(window: WebviewWindow, prefs: State<'_, Prefs>, caption: String, text: String, back: String) -> Result<(), String> {
+    let ([Some(_), Some(_)], Some([r, g, b])) = ([parse(&caption), parse(&text)], parse(&back)) else {
+        return Err(format!("Не цвет #rrggbb: {} {} {}", caption, text, back));
+    };
+    let next = json!([caption, text, back]);
     if prefs.get("frame") != next {
         prefs.set("frame", next)?;
     }
+    window.set_background_color(Some(Color(r, g, b, 255))).map_err(|e| e.to_string())?;
     paint(&window, &prefs);
     Ok(())
+}
+
+// Цвет окна, пока страница не загрузилась
+pub fn back(prefs: &Prefs) -> Option<[u8; 3]> {
+    prefs.get("frame")[2].as_str().and_then(parse)
 }
 
 // Покрасить в последние цвета: при запуске и после смены светлой и тёмной темы Windows
 #[cfg(windows)]
 pub fn paint(window: &WebviewWindow, prefs: &Prefs) {
+    if let Ok(hwnd) = window.hwnd() {
+        paint_handle(hwnd, prefs);
+    }
+}
+
+#[cfg(windows)]
+pub fn paint_handle(hwnd: windows::Win32::Foundation::HWND, prefs: &Prefs) {
     use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE};
     let saved = prefs.get("frame");
     let color = |i: usize| saved[i].as_str().and_then(parse);
-    let (Some(caption), Some(text), Ok(hwnd)) = (color(0), color(1), window.hwnd()) else { return };
+    let (Some(caption), Some(text)) = (color(0), color(1)) else { return };
     // COLORREF: синий, зелёный, красный
     let bgr = |[r, g, b]: [u8; 3]| u32::from_be_bytes([0, b, g, r]);
     let light = |[r, g, b]: [u8; 3]| 299 * u32::from(r) + 587 * u32::from(g) + 114 * u32::from(b);

@@ -79,6 +79,8 @@ fn place(window: &WebviewWindow, monitor: &Monitor, frame: Size, next: Size, cen
 // width и height — сколько места нужно форме, в точках страницы
 #[tauri::command]
 pub fn compact_window(window: WebviewWindow, fit: State<'_, Fit>, width: f64, height: f64) -> Result<(), String> {
+    // Первый размер форма просит, когда нарисована
+    crate::start::step("форма");
     if !(width.is_finite() && height.is_finite()) {
         return Err("Размер окна — не число".into());
     }
