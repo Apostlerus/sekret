@@ -1,3 +1,12 @@
+.bar {
+  position: relative;
+}
+
+/* Висит под шапкой, в пустой полосе над списком */
+.garland {
+  top: 100%;
+}
+
 .search {
   flex: 1;
   min-width: 160px;

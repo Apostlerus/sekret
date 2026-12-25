@@ -1,0 +1,93 @@
+/* Цвета новогоднего украшения (Festive): огни, провод, снег. У необычных скинов огни из их же палитры */
+
+:root,
+[data-skin] {
+  --lamp-1: #e5484d;
+  --lamp-2: #f2ae2e;
+  --lamp-3: #2f9e64;
+  --lamp-4: #3b82e0;
+  --garland-wire: #40584b;
+  --garland-glow: 0.32;
+  --snow: #c3d5e8;
+  --snow-edge: #a3bbd3;
+}
+
+[data-skin='graphite'],
+[data-skin='nord'],
+[data-skin='player'],
+[data-skin='stone'] {
+  --lamp-1: #ff6b6b;
+  --lamp-2: #ffc857;
+  --lamp-3: #4fd08a;
+  --lamp-4: #6aa8ff;
+  --garland-wire: #7f8b86;
+  --garland-glow: 0.52;
+  --snow: rgb(255 255 255 / 38%);
+  --snow-edge: #c3d3e2;
+}
+
+[data-skin='chest'],
+[data-skin='wood'] {
+  --lamp-1: #c8402f;
+  --lamp-2: #e0a02c;
+  --lamp-3: #4e8a4a;
+  --lamp-4: #3f7ea6;
+  --garland-wire: #5a4327;
+  --snow: #d8c9ab;
+  --snow-edge: #b9ab93;
+}
+
+[data-skin='retro'] {
+  --lamp-1: #ff0000;
+  --lamp-2: #ffff00;
+  --lamp-3: #008000;
+  --lamp-4: #0000ff;
+  --garland-wire: #000000;
+  --garland-glow: 0;
+  --snow: #ffffff;
+  --snow-edge: #808080;
+}
+
+[data-skin='terminal'] {
+  --lamp-1: #41ff7a;
+  --lamp-2: #ffb000;
+  --lamp-3: #41ff7a;
+  --lamp-4: #1fa34a;
+  --garland-wire: #1f8a45;
+  --garland-glow: 0.56;
+  --snow: rgb(65 255 122 / 32%);
+  --snow-edge: #41ff7a;
+}
+
+[data-skin='synthwave'] {
+  --lamp-1: #ff3ea5;
+  --lamp-2: #f9a23b;
+  --lamp-3: #2de2e6;
+  --lamp-4: #a66bff;
+  --garland-wire: #8a5fb8;
+  --garland-glow: 0.68;
+  --snow: rgb(45 226 230 / 34%);
+  --snow-edge: #9fdff0;
+}
+
+[data-skin='cyberpunk'] {
+  --lamp-1: #ff003c;
+  --lamp-2: #fcee0a;
+  --lamp-3: #00f0ff;
+  --lamp-4: #ff2bd6;
+  --garland-wire: #6d7480;
+  --garland-glow: 0.64;
+  --snow: rgb(0 240 255 / 30%);
+  --snow-edge: #9fc9d6;
+}
+
+[data-skin='gold'] {
+  --lamp-1: #ffe3a1;
+  --lamp-2: #f2c571;
+  --lamp-3: #e3aa50;
+  --lamp-4: #fff3d1;
+  --garland-wire: #8b6a34;
+  --garland-glow: 0.6;
+  --snow: rgb(244 211 138 / 34%);
+  --snow-edge: #d9c6a0;
+}

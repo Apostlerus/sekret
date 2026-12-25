@@ -1,7 +1,7 @@
 import { ForgotPin, SetPinForm, UnlockForm } from '@/features/unlock'
 import type { VaultInfo } from '@/shared/api'
 import { t } from '@/shared/i18n'
-import { Text } from '@/shared/ui'
+import { Text, useFestive } from '@/shared/ui'
 import { SettingsButton } from '@/widgets/settings'
 import { StartWindow } from '@/widgets/start-window'
 
@@ -15,10 +15,13 @@ interface LockPageProps {
 
 // Замок: ввести пин-код (mode unlock) или задать его сундуку, созданному до пин-кода (mode set)
 export function LockPage({ mode, wait, version, onOpen, onReset }: LockPageProps) {
+  const festive = useFestive()
+  const locked = festive === 'before' ? t('С наступающим!') : festive === 'after' ? t('С Новым годом!') : t('Заблокировано')
   return (
     <StartWindow
       role={mode === 'set' ? 'set-pin-page' : 'lock-page'}
-      note={mode === 'set' ? t('Задайте пин-код для этого устройства') : t('Заблокировано')}
+      note={mode === 'set' ? t('Задайте пин-код для этого устройства') : locked}
+      snow={mode === 'unlock'}
       side={<SettingsButton />}
       version={version}
       foot={mode === 'unlock' && <ForgotPin onReset={onReset} />}

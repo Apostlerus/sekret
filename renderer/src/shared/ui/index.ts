@@ -3,6 +3,7 @@
 //
 // Как устроен набор и как добавить скин — README.md рядом.
 import './theme/skins.css'
+import './theme/festive.css'
 import './theme/base.css'
 
 export { applySkin, currentSkin, DEFAULT_SKIN, saveSkin, SKINS, type SkinId } from './theme/skins'
@@ -20,6 +21,9 @@ export { Menu } from './Menu/Menu'
 export { ContextMenu, MenuItem, MenuLine, type MenuPoint } from './Menu/ContextMenu'
 export { ToastProvider, useToast, type ToastAction } from './Toast/Toast'
 export { Logo } from './Logo/Logo'
+export { Garland } from './Festive/Garland'
+export { Snow } from './Festive/Snow'
+export { festiveAllowed, season, setFestiveAllowed, setToday, useFestive, type Season } from './Festive/festive'
 
 export {
   ChevronIcon,

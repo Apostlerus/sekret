@@ -5,10 +5,18 @@
 }
 
 .card {
+  position: relative;
+  /* Украшение за содержимым, но поверх самой карточки */
+  isolation: isolate;
   width: min(460px, 100%);
   display: grid;
   gap: var(--space-5);
   padding: var(--space-5);
+}
+
+.card > [data-role='snow'],
+.card > [data-role='garland'] {
+  z-index: -1;
 }
 
 .head {
