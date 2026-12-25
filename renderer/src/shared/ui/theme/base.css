@@ -29,6 +29,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Страница загрузилась, но ещё пуста: цвет как у окна и формы входа, иначе на миг мелькнёт фон сундука */
+body:has(#root:empty) {
+  background: var(--color-surface);
+}
+
 h1,
 h2,
 h3 {

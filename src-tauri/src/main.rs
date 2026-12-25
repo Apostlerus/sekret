@@ -26,8 +26,6 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
-#[cfg(windows)]
-use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOW};
 
 mod clip;
 mod device;
@@ -379,8 +377,7 @@ fn main() {
                 let handle = app.handle().clone();
                 start::early::on_window(move |hwnd| {
                     frame::paint_handle(hwnd, &handle.state::<prefs::Prefs>());
-                    start::early::fill(hwnd, back.unwrap_or([255; 3]));
-                    let _ = unsafe { ShowWindow(hwnd, SW_SHOW) };
+                    start::early::show(hwnd, back.unwrap_or([255; 3]));
                     start::step("окно");
                 });
                 let window = builder.icon(tray::skin_icon(skin))?.visible(false).build()?;

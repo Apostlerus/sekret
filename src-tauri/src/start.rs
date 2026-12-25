@@ -102,10 +102,11 @@ pub mod early {
     use std::cell::Cell;
     use windows::core::{w, BOOL};
     use windows::Win32::Foundation::{COLORREF, HWND, LPARAM};
-    use windows::Win32::Graphics::Gdi::{CreateSolidBrush, InvalidateRect};
+    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_CLOAK};
+    use windows::Win32::Graphics::Gdi::{CreateSolidBrush, RedrawWindow, RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE, RDW_UPDATENOW};
     use windows::Win32::System::Threading::GetCurrentThreadId;
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumThreadWindows, FindWindowExW, GetClassNameW, KillTimer, SetClassLongPtrW, SetTimer, GCLP_HBRBACKGROUND,
+        EnumThreadWindows, FindWindowExW, GetClassNameW, KillTimer, SetClassLongPtrW, SetTimer, ShowWindow, GCLP_HBRBACKGROUND, SW_SHOW,
     };
 
     type Ready = Box<dyn FnOnce(HWND)>;
@@ -145,14 +146,22 @@ pub mod early {
         (!ours).into()
     }
 
-    // Место под страницу браузер сам не закрашивает: до первой отрисовки там чернота
-    pub fn fill(window: HWND, [r, g, b]: [u8; 3]) {
+    // Место под страницу браузер сам не закрашивает: до первой отрисовки там белое или чёрное
+    pub fn show(window: HWND, [r, g, b]: [u8; 3]) {
         unsafe {
-            let Ok(place) = FindWindowExW(Some(window), None, w!("WRY_WEBVIEW"), None) else { return };
-            // Кисть живёт, пока жив класс окна, то есть до выхода из программы
-            let brush = CreateSolidBrush(COLORREF(u32::from_be_bytes([0, b, g, r])));
-            SetClassLongPtrW(place, GCLP_HBRBACKGROUND, brush.0 as isize);
-            let _ = InvalidateRect(Some(place), None, true);
+            if let Ok(place) = FindWindowExW(Some(window), None, w!("WRY_WEBVIEW"), None) {
+                // Кисть живёт, пока жив класс окна, то есть до выхода из программы
+                let brush = CreateSolidBrush(COLORREF(u32::from_be_bytes([0, b, g, r])));
+                SetClassLongPtrW(place, GCLP_HBRBACKGROUND, brush.0 as isize);
+            }
+            // Спрятанное окно Windows не рисует: показываем его под накидкой и снимаем её, когда цвет уже на месте
+            let cloak = |on: u32| {
+                let _ = DwmSetWindowAttribute(window, DWMWA_CLOAK, (&raw const on).cast(), 4);
+            };
+            cloak(1);
+            let _ = ShowWindow(window, SW_SHOW);
+            let _ = RedrawWindow(Some(window), None, None, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+            cloak(0);
         }
     }
 }
